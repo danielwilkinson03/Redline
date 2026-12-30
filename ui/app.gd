@@ -14,6 +14,7 @@ const SCREENS := {
 	"money": "team",
 	"calendar": "season",
 	"standings": "season",
+	"event": "",
 	"prep": "",
 	"qualifying": "",
 	"race": "",
@@ -33,7 +34,7 @@ const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "rac
 const ACTION_SOUNDS := {
 	"sign_sponsor": "ui_money", "hire_staff": "ui_money", "renew_staff": "ui_money", "make_offer": "ui_money",
 	"release_driver": "ui_money", "join_academy": "ui_money", "take_loan": "ui_money",
-	"build_part": "ui_upgrade", "expand_building": "ui_upgrade", "fit_part": "ui_upgrade",
+	"build_part": "ui_upgrade", "expand_building": "ui_upgrade", "enter_event": "ui_money", "fit_part": "ui_upgrade",
 }
 
 var game: UiGame

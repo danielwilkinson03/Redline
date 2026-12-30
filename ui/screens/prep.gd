@@ -51,6 +51,9 @@ func handle_back() -> bool:
 
 func _track() -> void:
 	var p := page()
+	var event: Dictionary = data.get("event", {})
+	if not event.is_empty():
+		p.add_child(Ui.panel(Ui.col([Ui.text("Special event: %s" % event.title, "head"), Ui.text(event.text, "body", Look.MUTED)], 12)))
 	var map := TrackMap.make(data.track.points, 520)
 	map.road = Look.CREAM
 	map.road_width = 11
@@ -106,7 +109,7 @@ func _cars() -> void:
 	var p := page()
 	p.add_child(_pick_car())
 	if data.get("setup_locked", false):
-		p.add_child(Ui.text("Setup is fixed once qualifying is over. Tires and plans can still change.", "body", Look.MUTED))
+		p.add_child(Ui.text("Setup is fixed once %s. Tires and plans can still change." % ("the grid is set" if data.get("no_qualifying", false) else "qualifying is over"), "body", Look.MUTED))
 	else:
 		var s := Choice.make(data.setups, _setup[_car], true)
 		s.picked.connect(func(id: String) -> void:
@@ -138,6 +141,6 @@ func _plans() -> void:
 			StintBar.make(plan.stints),
 		], 24))
 	p.add_child(Ui.text("Stops in the plan are booked for you, and you can change or cancel any of them during the race.", "small", Look.MUTED))
-	footer([Tap.words("Back to the grid" if data.get("setup_locked", false) else "Go to qualifying", "main").then(func() -> void:
+	footer([Tap.words("Back to the grid" if data.get("setup_locked", false) else ("See the grid" if data.get("no_qualifying", false) else "Go to qualifying"), "main").then(func() -> void:
 		act("ready", {"setup": _setup, "start_tire": _tire, "plan": _plan})
 		go("qualifying"))])

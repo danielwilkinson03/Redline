@@ -208,7 +208,8 @@ func _finish() -> void:
 		if race["race_id"] == race_id:
 			for row: Dictionary in race.get("order", []):
 				points[row["driver_id"]] = int(row["points"])
-	app.game.last_race = {"result": done["result"], "setup": _sim.setup, "earned": earned, "points": points}
+	app.game.last_race = {"result": done["result"], "setup": _sim.setup, "earned": earned, "points": points,
+		"event": _sim.setup.get("event", ""), "tier": SeasonFormat.tier(series)}
 	app.game.news(done["events"])
 	_keep()
 

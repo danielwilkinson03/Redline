@@ -218,6 +218,17 @@ func on_race_result(result: Dictionary, ctx: Dictionary = {}) -> Array:
 	return _take_events()
 
 
+## Pays a special event's fee. `terms` in both comes from SpecialEvents.terms().
+func enter_event(team_id: String, terms: Dictionary) -> Dictionary:
+	return _answer(EventRules.enter(self, team(team_id), terms.fee))
+
+
+## A special event the player's team ran. No points, no sponsors, and rivals are left as they were.
+func on_event_result(result: Dictionary, terms: Dictionary) -> Array:
+	EventRules.after_event(self, team(state.player_team_id), result, terms)
+	return _take_events()
+
+
 func _car_index(row: Dictionary) -> int:
 	var cars: Array = team(row.team_id).cars
 	for i in cars.size():
