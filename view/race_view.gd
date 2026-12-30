@@ -1,0 +1,308 @@
+class_name RaceView
+extends Control
+## The live 3D race. It fills whatever space its parent gives it, and only draws what it
+## is told. It never decides anything about the race.
+##
+##     var view: RaceView = preload("res://view/race_view.tscn").instantiate()
+##     slot.add_child(view)
+##     view.setup(race_setup)
+##     # Each frame, with a RaceClock turning pause and speed into race time:
+##     sim.advance(clock.tick(delta))
+##     view.show_events(sim.take_events())
+##     view.show_state(sim.state())
+
+## Someone tapped a car. The view does not follow it unless told to.
+signal car_tapped(car_id: String)
+
+const RAIN_SHADER := preload("res://view/shaders/rain.gdshader")
+const RAIN_STREAKS := 700
+const TAP_REACH := 110.0
+const TAP_SLIP := 24.0
+## Close-up moments worth cutting to when they happen to the followed car.
+const CLOSE_EVENTS := ["overtake", "pass"]
+## What each level turns on. `sharpness` is the share of the screen's own resolution.
+const QUALITY := {
+	"low": {"sharpness": 0.6, "smooth_edges": Viewport.MSAA_DISABLED, "glow": false, "spray": false},
+	"medium": {"sharpness": 0.75, "smooth_edges": Viewport.MSAA_2X, "glow": true, "spray": true},
+	"high": {"sharpness": 1.0, "smooth_edges": Viewport.MSAA_4X, "glow": true, "spray": true},
+}
+
+var _screen := SubViewport.new()
+var _picture := TextureRect.new()
+var _tags := CarTags.new()
+var _world := Node3D.new()
+var _camera := RaceCamera.new()
+var _fleet: CarFleet
+var _crews: PitCrews
+var _made_track: TrackModel
+var _plain_track: GeneratedTrack
+var _environment := Environment.new()
+var _rain_node := MultiMeshInstance3D.new()
+var _rain_look := ShaderMaterial.new()
+var _quality := "medium"
+var _followed := ""
+var _known_time := -1.0
+var _last_frame := 0
+var _rate := 0.0
+var _moment := 0.0
+var _rain := 0.0
+var _wetness := 0.0
+var _touches := {}
+var _tap_from := Vector2.INF
+
+
+func _init() -> void:
+	clip_contents = true
+	_screen.own_world_3d = true
+	_screen.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	add_child(_screen)
+	_picture.texture = _screen.get_texture()
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_picture)
+	add_child(_tags)
+	for layer: Control in [_picture, _tags]:
+		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_screen.add_child(_world)
+	_screen.add_child(_camera)
+	_build_sky()
+	_build_rain()
+	resized.connect(_fit)
+
+
+func _ready() -> void:
+	_fit()
+
+
+## Builds the track and cars for a race_setup. Call again to show a different race.
+func setup(race: Dictionary) -> void:
+	for old in _world.get_children():
+		_world.remove_child(old)
+		old.queue_free()
+	_made_track = null
+	_plain_track = null
+	_known_time = -1.0
+	var places := CarPlaces.new(race)
+	var track_id: String = race["track"]["id"]
+	if TrackModel.exists(track_id):
+		_made_track = TrackModel.create(track_id)
+		_paint_garages(race["entries"], places)
+		_world.add_child(_made_track)
+	else:
+		_plain_track = GeneratedTrack.new()
+		_plain_track.build(race, places)
+		_world.add_child(_plain_track)
+	_fleet = CarFleet.new()
+	_fleet.build(race["entries"], places)
+	_world.add_child(_fleet)
+	_crews = PitCrews.new()
+	_crews.build(race["entries"], places)
+	_world.add_child(_crews)
+	_tags.queue_free()
+	_tags = CarTags.new()
+	_tags.build(race["entries"])
+	add_child(_tags)
+	_tags.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_camera.build(places)
+	_followed = race["entries"][0]["car_id"]
+	for entry: Dictionary in race["entries"]:
+		if entry["is_player"]:
+			_followed = entry["car_id"]
+			break
+	_set_night(race["track"].get("scenery", {}))
+	set_quality(_quality)
+
+
+## Draws one race_state. Call it every frame, including while paused.
+func show_state(state: Dictionary) -> void:
+	var now := Time.get_ticks_usec()
+	var delta := clampf((now - _last_frame) / 1000000.0, 0.0, 0.1)
+	_last_frame = now
+	show_state_after(state, delta)
+
+
+## The same, for a caller that already knows how many seconds passed since the last call.
+func show_state_after(state: Dictionary, delta: float) -> void:
+	if _fleet == null:
+		push_error("Call setup() before show_state()")
+		return
+	var race_time := float(state["t"])
+	var fresh := _known_time < 0.0 or race_time < _known_time
+	var moved := 0.0 if fresh else race_time - _known_time
+	_known_time = race_time
+	_rate = moved / delta if delta > 0.0 else 0.0
+	# Effects slow down and stop with the race, but don't go wild when it is sped up.
+	var seconds := delta * minf(_rate, 1.5)
+	_moment += seconds
+	_show_weather(state, 1.0 if fresh else 1.0 - exp(-delta * 2.0))
+	var cars: Array = state["cars"]
+	_fleet.show_cars(cars, race_time, seconds)
+	_crews.show_cars(cars, seconds)
+	var followed: Dictionary = cars[0]
+	for car: Dictionary in cars:
+		if car["car_id"] == _followed:
+			followed = car
+	_camera.follow(followed, _fleet.place_of(followed["car_id"]), _rate, delta)
+	_rain_look.set_shader_parameter("reach",
+			clampf(_camera.global_position.distance_to(_fleet.place_of(followed["car_id"]).origin) * 1.3, 26.0, 160.0))
+	_tags.show_cars(cars, _followed, _camera, _fleet, size.x / maxf(_screen.size.x, 1.0))
+
+
+## Lets "auto" react to what just happened.
+func show_events(events: Array) -> void:
+	for event: Dictionary in events:
+		if event["car_id"] == _followed and event["type"] in CLOSE_EVENTS:
+			_camera.look_closer()
+
+
+func follow(car_id: String) -> void:
+	if _fleet != null and _fleet.has_car(car_id):
+		_followed = car_id
+
+
+func followed_car() -> String:
+	return _followed
+
+
+## "auto", "high", "chase", "trackside" or "map".
+func set_camera(mode: String) -> void:
+	_camera.set_mode(mode)
+
+
+## "low", "medium" or "high".
+func set_quality(level: String) -> void:
+	if not QUALITY.has(level):
+		push_error("There is no quality called %s" % level)
+		return
+	_quality = level
+	var choice: Dictionary = QUALITY[level]
+	_screen.msaa_3d = choice["smooth_edges"]
+	_environment.glow_enabled = choice["glow"]
+	if _fleet != null:
+		_fleet.spray_enabled = choice["spray"]
+	_fit()
+
+
+func _fit() -> void:
+	var sharpness: float = QUALITY[_quality]["sharpness"]
+	# Sizes here are in design units, and the phone may use more or fewer real pixels.
+	var pixels := size * get_viewport_transform().get_scale() * sharpness if is_inside_tree() else size * sharpness
+	_screen.size = Vector2i(pixels).max(Vector2i(2, 2))
+
+
+func _paint_garages(entries: Array, places: CarPlaces) -> void:
+	var teams := places.boxes.keys()
+	for entry: Dictionary in entries:
+		var garage := teams.find(entry["team_id"])
+		if garage < _made_track.pit_boxes.size():
+			var paint := TeamPaint.new(entry)
+			_made_track.set_team(garage, paint.primary, paint.secondary, paint.ribbon)
+
+
+# --- Sky and weather ----------------------------------------------------------
+
+func _build_sky() -> void:
+	_environment.background_mode = Environment.BG_COLOR
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_environment.ambient_light_color = Color("8fa6cc")
+	_environment.ambient_light_energy = 0.55
+	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_environment.glow_intensity = 0.55
+	_environment.glow_bloom = 0.02
+	_environment.fog_enabled = true
+	_environment.fog_sky_affect = 0.0
+	var holder := WorldEnvironment.new()
+	holder.environment = _environment
+	_screen.add_child(holder)
+	var moon := DirectionalLight3D.new()
+	moon.rotation_degrees = Vector3(-55, 35, 0)
+	moon.light_energy = 1.1
+	moon.light_color = Color("dfe8ff")
+	_screen.add_child(moon)
+
+
+func _set_night(scenery: Dictionary) -> void:
+	var palette: Array = scenery.get("palette", ["#0E1420"])
+	var sky := Color(str(palette[0])).darkened(0.25)
+	_environment.background_color = sky
+	_environment.fog_light_color = sky.lightened(0.08)
+
+
+func _build_rain() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 1
+	var streak := QuadMesh.new()
+	var copies := MultiMesh.new()
+	copies.transform_format = MultiMesh.TRANSFORM_3D
+	copies.mesh = streak
+	copies.instance_count = RAIN_STREAKS
+	for i in RAIN_STREAKS:
+		copies.set_instance_transform(i, Transform3D(Basis.IDENTITY,
+				Vector3(random.randf(), random.randf(), random.randf())))
+	copies.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
+	_rain_look.shader = RAIN_SHADER
+	_rain_node.multimesh = copies
+	_rain_node.material_override = _rain_look
+	_rain_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rain_node.visible = false
+	_screen.add_child(_rain_node)
+
+
+func _show_weather(state: Dictionary, share: float) -> void:
+	_rain = lerpf(_rain, float(state["rain"]), share)
+	_wetness = lerpf(_wetness, float(state["wetness"]), share)
+	_rain_node.visible = _rain > 0.02
+	_rain_node.multimesh.visible_instance_count = int(RAIN_STREAKS * clampf(0.25 + _rain, 0.0, 1.0))
+	_rain_look.set_shader_parameter("amount", smoothstep(0.0, 0.35, _rain))
+	_rain_look.set_shader_parameter("moment", _moment)
+	_environment.fog_density = 0.0005 + 0.0014 * _rain
+	_fleet.set_weather(_wetness, _moment)
+	if _made_track != null:
+		_made_track.set_wetness(_wetness)
+	else:
+		_plain_track.set_wetness(_wetness)
+
+
+# --- Touch --------------------------------------------------------------------
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+			_tap_from = event.position if _touches.size() == 1 else Vector2.INF
+		else:
+			_touches.erase(event.index)
+			if _tap_from.is_finite() and _tap_from.distance_to(event.position) < TAP_SLIP and not event.canceled:
+				_tap(event.position)
+			_tap_from = Vector2.INF
+	elif event is InputEventScreenDrag and _touches.has(event.index):
+		if _touches.size() == 2:
+			var other: Vector2 = _touches[_touches.keys().filter(func(i: int) -> bool: return i != event.index)[0]]
+			var before: float = _touches[event.index].distance_to(other)
+			var after: float = event.position.distance_to(other)
+			if before > 1.0 and after > 1.0:
+				_camera.zoom = clampf(_camera.zoom * before / after, RaceCamera.ZOOM_MIN, RaceCamera.ZOOM_MAX)
+		_touches[event.index] = event.position
+
+
+func _tap(at: Vector2) -> void:
+	var car := car_at(at)
+	if car != "":
+		car_tapped.emit(car)
+
+
+## The car nearest a point in this view, or "" if none is within a thumb's reach.
+func car_at(at: Vector2) -> String:
+	if _fleet == null:
+		return ""
+	var shrink := size.x / _screen.size.x
+	var best := ""
+	var nearest := TAP_REACH
+	for id in _fleet.car_ids():
+		var spot := _fleet.place_of(id).origin
+		if _camera.is_position_in_frustum(spot):
+			var away := at.distance_to(_camera.unproject_position(spot) * shrink)
+			if away < nearest:
+				nearest = away
+				best = id
+	return best
