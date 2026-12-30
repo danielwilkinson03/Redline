@@ -5,6 +5,8 @@ extends UiScreen
 func build() -> void:
 	header("Choose your team", true)
 	var p := page()
+	if data.get("problem", "") != "":
+		p.add_child(Ui.text(data.problem, "strong", Look.LIMIT))
 	p.add_child(Ui.text(data.intro, "body", Look.MUTED))
 	var list := Ui.col([], 16)
 	for t: Dictionary in data.teams:

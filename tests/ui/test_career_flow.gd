@@ -94,6 +94,58 @@ func test_a_damaged_career_is_explained_and_kept() -> void:
 	check(not DirAccess.get_files_at(folder).is_empty(), "the damaged career was erased")
 
 
+func test_a_full_phone_never_costs_the_old_career() -> void:
+	app.game.start_career("copper_finch")
+	# A file where the new career's folder would go makes every write to it fail.
+	var block := FileAccess.open(ROOT.path_join(Game.NEXT_SLOT), FileAccess.WRITE)
+	block.close()
+	app.go("new_career")
+	await _press("Gorsebank Racing")
+	await _press("Take charge")
+	await _press("Erase it and start")
+	check_equal(app.current, "new_career")
+	check(app.screen.data.problem != "", "no reason given")
+	check_equal(app.game.team_id(), "copper_finch")
+	DirAccess.remove_absolute(ROOT.path_join(Game.NEXT_SLOT))
+	_open_app()
+	check(app.game.open_career(), "the old career is gone")
+	check_equal(app.game.team_id(), "copper_finch")
+
+
+func test_closing_halfway_through_replacing_a_career() -> void:
+	app.game.start_career("gorsebank")
+	SaveStore.new(ROOT).move(Game.SLOT, Game.NEXT_SLOT)
+	check(not SaveStore.new(ROOT).exists(Game.SLOT), "the setup is wrong")
+	_open_app()
+	check(app.game.open_career(), "the new career was lost")
+	check_equal(app.game.team_id(), "gorsebank")
+
+
+func test_news_is_never_lost_and_your_own_driver_leaving_is_news() -> void:
+	app.game.start_career("copper_finch")
+	var mine: String = app.game.session.team.team_drivers("copper_finch")[0].id
+	var events := []
+	for i in 8:
+		events.append({"type": "driver_signed", "team_id": "gorsebank", "text": "News %d" % i, "data": {"driver_id": "x"}})
+	events.append({"type": "driver_signed", "team_id": "solenne", "text": "Yours", "data": {"driver_id": mine}})
+	events.append({"type": "driver_signed", "team_id": "solenne", "text": "Far away", "data": {"driver_id": "x"}})
+	app.game.news(events)
+	app.go("home")
+	check(app.screen.data.inbox[0].text.begins_with("Yours"), "own news is not first")
+	await _press("OK")
+	check_equal(app.screen.data.inbox[0].text, "News 5\nNews 6\nNews 7")
+
+
+func test_sample_screens_say_so_in_a_real_career() -> void:
+	app.game.start_career("copper_finch")
+	for id: String in UiApp.SCREENS:
+		if id in ["season_end", "job_offers"]:
+			continue  # Only reached when they are due.
+		app.go(id)
+		var connected := ResourceLoader.exists("res://ui/connect/%s.gd" % app.current)
+		check_equal(app._sample_note.visible, not connected, app.current)
+
+
 func test_two_seasons_on_real_screens() -> void:
 	app.game.start_career("copper_finch")
 	app.go("home")

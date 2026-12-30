@@ -34,6 +34,7 @@ var connector: UiConnector
 var _history: Array[String] = []
 var _host := Control.new()
 var _nav := NavBar.new()
+var _sample_note := MarginContainer.new()
 
 
 static func new_screen(id: String) -> UiScreen:
@@ -61,6 +62,11 @@ func _ready() -> void:
 	_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_host.clip_contents = true
 	stack.add_child(_host)
+	var note := Ui.text("Still being built: this screen shows made-up data.", "small", Look.MUTED)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sample_note.add_child(Ui.pad(note, Look.MARGIN, 16, Look.MARGIN, 16))
+	_sample_note.visible = false
+	stack.add_child(_sample_note)
 	stack.add_child(_nav)
 	_nav.picked.connect(func(id: String) -> void: go(id))
 	if ResourceLoader.exists("res://ui/connect/game.gd"):
@@ -133,6 +139,8 @@ func _open(asked: String) -> void:
 			connector = found
 			connector.app = self
 			connector.screen = next
+	# In a real career, never pass sample data off as real.
+	_sample_note.visible = connector == null and game != null and game.session != null
 	next.action.connect(_on_action.bind(next))
 	refresh()
 	if old != null:

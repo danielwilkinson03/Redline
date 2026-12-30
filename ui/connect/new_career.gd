@@ -23,6 +23,7 @@ func get_data() -> Dictionary:
 	teams.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.starter if a.starter != b.starter else a.place < b.place)
 	return {
+		"problem": app.game.problem,
 		"intro": "Every career begins in the %s, with a small team and a long way to go." % SeasonFormat.SERIES_NAMES[SeasonFormat.SERIES_ORDER[0]],
 		"teams": teams,
 		"replaces": app.game.about() if app.game.has_career() else "",
@@ -31,7 +32,9 @@ func get_data() -> Dictionary:
 
 func on_action(name: String, payload: Dictionary) -> bool:
 	if name == "start_career":
-		app.game.start_career(payload.id)
-		app.go("home")
+		if app.game.start_career(payload.id):
+			app.go("home")
+		else:
+			app.refresh.call_deferred()
 		return true
 	return false

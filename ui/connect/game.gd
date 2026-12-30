@@ -2,6 +2,9 @@ extends UiGame
 ## Opens, starts, saves and erases the one career the phone holds.
 
 const SLOT := "career"
+## Holds a new career until the one it replaces is gone.
+const NEXT_SLOT := "career_next"
+const NEWS_AT_ONCE := 6
 ## Season news the season end and job offers screens already tell.
 const TOLD_ELSEWHERE: Array[String] = ["season_over", "season_started", "team_lost", "team_taken_over", "final_prize"]
 const NOTICES := {
@@ -33,6 +36,9 @@ var _save_failed := false
 
 func opened() -> void:
 	_store = SaveStore.new(root)
+	if _store.exists(NEXT_SLOT) and not _store.exists(SLOT):
+		# The game stopped while replacing a career, after the old one was erased.
+		_store.move(NEXT_SLOT, SLOT)
 
 
 # --- The career ---
@@ -73,18 +79,29 @@ func draft() -> TeamWorld:
 	return _draft
 
 
-## Starts a career with one of the draft's teams. Erases any other career, so ask first.
-func start_career(new_team_id: String) -> void:
+## Starts a career with one of the draft's teams, in place of any other, so ask first.
+## The old career is only erased once the new one is safely written. Returns false, with the
+## reason in `problem`, if it could not be started.
+func start_career(new_team_id: String) -> bool:
 	var team := draft()
-	session = null
-	last_race = {}
-	notices.clear()
-	problem = ""
-	_store.erase(SLOT)
-	var career := Career.create(_draft_seed, new_team_id, world().tracks, team)
-	session = GameSession.start(_store, SLOT, _parts(), career, team).session
 	_draft = null
+	var career := Career.create(_draft_seed, new_team_id, world().tracks, team)
+	_store.erase(NEXT_SLOT)
+	var first: GameSession = GameSession.start(_store, NEXT_SLOT, _parts(), career, team).session
+	if first == null or first.save(_now(), _version()) != OK:
+		_store.erase(NEXT_SLOT)
+		problem = "The new career could not be saved, so nothing was changed. The phone may be out of space."
+		return false
+	erase_career()
+	session = GameSession.start(_store, SLOT, _parts(), career, team).session
+	if session == null:
+		problem = "The old career could not be erased, so the new one was not started."
+		_store.erase(NEXT_SLOT)
+		return false
 	save()
+	if not _save_failed:
+		_store.erase(NEXT_SLOT)
+	return true
 
 
 func erase_career() -> void:
@@ -92,17 +109,26 @@ func erase_career() -> void:
 	last_race = {}
 	notices.clear()
 	problem = ""
+	_save_failed = false
 	_store.erase(SLOT)
 
 
 func save() -> void:
 	if session == null:
 		return
-	var version := str(ProjectSettings.get_setting("application/config/version", ""))
-	var failed := session.save(int(Time.get_unix_time_from_system()), version if version != "" else "dev") != OK
+	var failed := session.save(_now(), _version()) != OK
 	if failed and not _save_failed:
 		notices.append("Your career could not be saved. The phone may be out of space. Your last save is safe.")
 	_save_failed = failed
+
+
+func _now() -> int:
+	return int(Time.get_unix_time_from_system())
+
+
+func _version() -> String:
+	var version := str(ProjectSettings.get_setting("application/config/version", ""))
+	return version if version != "" else "dev"
 
 
 func route(id: String) -> String:
@@ -145,18 +171,34 @@ func series_name() -> String:
 
 func news(events: Array) -> void:
 	var career := session.career
+	var my_drivers: Array = session.team.team_drivers(team_id()).map(func(d: Dictionary) -> String: return d.id)
 	for e: Dictionary in events:
 		var about_team: String = e.get("team_id", "")
+		# One of the player's drivers signing elsewhere is the player's news.
+		if e.get("data", {}).get("driver_id", "") in my_drivers:
+			about_team = team_id()
 		# A signing in another series is no news here.
 		var near: bool = about_team == "" or career.series_of.get(about_team, "") == career.player_series()
 		if near and e.get("text", "") != "" and not e.type in TOLD_ELSEWHERE:
 			career.news.append({"type": e.type, "team_id": about_team, "text": e.text})
 
 
+## The news to show now, the player's own first. The rest waits its turn.
+func latest_news() -> Array:
+	var all := session.career.news
+	var own := all.filter(func(n: Dictionary) -> bool: return n.team_id in ["", team_id()])
+	return (own + all.filter(func(n: Dictionary) -> bool: return not n in own)).slice(0, NEWS_AT_ONCE)
+
+
+func news_read() -> void:
+	for item: Dictionary in latest_news():
+		session.career.news.erase(item)
+
+
 # --- Moving on ---
 
 func next_week() -> void:
-	session.career.news.clear()
+	news_read()
 	news(session.career.advance_week(session.team))
 	save()
 
@@ -167,7 +209,7 @@ func next_season() -> void:
 
 
 func take_over(new_team_id: String) -> void:
-	session.career.news.clear()
+	news_read()
 	news(session.career.take_over(new_team_id, session.team))
 	save()
 
@@ -180,7 +222,15 @@ func go_racing() -> void:
 		return
 	# Until the race screens are connected, the race is decided from the ratings.
 	var setup := session.career.race_setup(session.team)
-	news(session.career.finish_race(QuickRace.run(session.career.due_race(), setup.entries, setup.laps, str(setup.seed)), session.team))
+	var result := QuickRace.run(session.career.due_race(), setup.entries, setup.laps, str(setup.seed))
+	var places := []
+	for row: Dictionary in result.classification:
+		if row.team_id == team_id():
+			var how := Look.ordinal(int(row.position)) if row.status == "finished" else "out"
+			places.append("%s %s" % [session.team.driver(row.driver_id).name, how])
+	news([{"type": "race_result", "team_id": team_id(), "text": "%s: %s. The race screens are still being built, so this race was decided from the ratings."
+		% [setup.track.name, ", ".join(places)]}])
+	news(session.career.finish_race(result, session.team))
 	save()
 	app.go("home")
 	if app.current == "home":

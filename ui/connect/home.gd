@@ -10,7 +10,6 @@ const TO_DO := {
 	"driver_contract": ["drivers", "Contract ending", "See drivers"],
 	"prospect": ["drivers", "Young driver found", "See drivers"],
 }
-const MOST_NEWS := 6
 
 ## To-do items put off this week, kept while the game is open.
 static var _later := {}
@@ -62,7 +61,7 @@ func _answer(id: String, option: String) -> void:
 	if id == "notice":
 		app.game.notices.pop_front()
 	elif id == "news":
-		app.game.session.career.news.clear()
+		app.game.news_read()
 		app.game.save()
 	elif option == "later":
 		_later[id] = _this_week()
@@ -77,10 +76,7 @@ func _inbox(career: Career, team: TeamWorld) -> Array:
 	for notice: String in app.game.notices:
 		items.append({"id": "notice", "title": "Saved game", "text": notice, "options": []})
 	if not career.news.is_empty():
-		# The player's own team first.
-		var own := career.news.filter(func(n: Dictionary) -> bool: return n.team_id in ["", career.player_team_id])
-		var rest := career.news.filter(func(n: Dictionary) -> bool: return not n in own)
-		var lines: Array = (own + rest).slice(0, MOST_NEWS).map(func(n: Dictionary) -> String: return n.text)
+		var lines: Array = app.game.latest_news().map(func(n: Dictionary) -> String: return n.text)
 		items.append({"id": "news", "title": "News", "text": "\n".join(lines), "options": []})
 	for job: Dictionary in team.to_do(career.player_team_id):
 		var id := "%s %s" % [job.type, job.id]
