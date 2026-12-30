@@ -69,7 +69,7 @@ One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, drive
 - `color`: the team's ribbon of light. `paint` and `trim`: the car's two body colors, made from `color` when missing.
 - `driver`: `id, name, code` (3 letters), `speed, tire_care, racecraft, wet, nerve, trust`
 - `car`: `power, grip, cooling, reliability`
-- `crew`: `engineer` (how narrow the forecasts are) and `pit_crew`
+- `crew`: `engineer` (how narrow the forecasts are), `pit_crew`, and `engineer_trait?` and `chief_trait?` from `data/staff.json`
 - `habits`: `rain_gamble, early_pit, aggression`, all 0 to 1, where 0.5 is neutral
 - `setup`: -1 to 1. `plan`: `[{lap, tire}]`
 
@@ -96,8 +96,9 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 `t, lap, type, car_id, other_id?, reason?, data?`
 
 ### race_result
-`race_id, track_id, classification, pole_driver_id, fastest_lap_driver_id, events, lap_log, weather`
+`race_id, track_id, classification, pole_driver_id, fastest_lap_driver_id, events, lap_log, weather, wet?`
 - `classification`, winner first: `{position, car_id, team_id, driver_id, status, laps, time, best_lap, grid, dnf, dnf_cause, orders_against, points?}`
+- `wet`: true if tires had to cope with a wet track. Drivers learn wet driving from it.
 - `core/race` leaves out `points`. `core/career` adds it before passing the result to `core/team`.
 
 ### save
@@ -110,11 +111,11 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 
 ## Entry points
 - **Race:** `RaceSim.create(setup)`, `advance(seconds)`, `command(command)`, `state()` (a race_state, smooth between steps), `take_events()` (events since the last call), `is_finished()` and `result()`. `QualifyingSim` is alike and returns the grid.
-- **Team:** static functions on `TeamWorld` in `core/team/team_world.gd`. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
+- **Team:** a `TeamWorld` object from `core/team/team_world.gd`, made with `TeamWorld.create(seed, series, world)`. It holds every team, and all calls into `core/team` go through it. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
 - **Career:** `GameSession` in `core/career/game_session.gd` holds the `Career`, the `TeamWorld` and any live race, and is what `ui` talks to. `Career.phase` says what the player can do next. `start_live()` and `finish_live()` run a race weekend; `save()` and `resume()` keep it safe. `GameData.load_all()` reads `data/`.
 - **Quick results:** races the player doesn't watch are decided by `QuickRace` from the `rating` that `TeamWorld.race_entries()` adds to each entry.
 - **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.
-- **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly.
+- **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly. `ui/connect/<screen>.gd` joins one screen to the rules; see `docs/UI.md`.
 - **Live race:** `RaceView` in `view/race_view.tscn` is a Control that fills its parent. Call `setup(race_setup)`, then each frame `show_events(events)` and `show_state(race_state)`, including while paused. `RaceClock` turns pause and speed into the seconds to pass to `RaceSim.advance()`. Also `follow(car_id)`, `set_camera(mode)`, `set_quality(level)`, `covered_top` and the `car_tapped` signal. A car's stop is at `box_first_m + n * box_gap_m` along the pit lane, where `n` is its team's order of first appearance in `entries`. It plays the race's own sounds and music.
 - **Sound:** the `Sound` autoload in `assets/audio/sound.gd`. Only `ui` and `view` call it.
 

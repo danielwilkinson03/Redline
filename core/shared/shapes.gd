@@ -62,7 +62,7 @@ const SHAPES := {
 	"race_result": {
 		"race_id": "text", "track_id": "text", "classification": "[result_row]",
 		"pole_driver_id": "text", "fastest_lap_driver_id": "text", "events": "[event]",
-		"lap_log": "any", "weather": "any",
+		"lap_log": "any", "weather": "any", "wet?": "bool",
 	},
 	"save": {
 		"format": "whole", "app_version": "text", "saved_at": "number", "about": "dict",
