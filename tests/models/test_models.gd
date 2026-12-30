@@ -127,6 +127,22 @@ func test_track_and_scenery_stay_in_budget() -> void:
 	check(draws < 100, "the whole track needs %d draw calls" % draws)
 
 
+func test_every_pit_piece_loads_by_name() -> void:
+	for piece: String in ["garage", "pit_stand", "crew_wheel_gun", "crew_tire", "crew_jack", "crew_board",
+			"crew_ready", "tire_cart", "loose_tire"]:
+		var item: MeshInstance3D = _keep(TrackModel.pit_piece(piece))
+		check(item.mesh != null, "%s has no shape" % piece)
+
+
+func test_a_new_track_starts_dry() -> void:
+	var world: TrackModel = _keep(TrackModel.create(TRACK_ID))
+	world.set_wetness(1.0)
+	world.set_rubber(1.0)
+	_keep(TrackModel.create(TRACK_ID))
+	check_equal(TrackModel.ROAD.get_shader_parameter("wetness"), 0.0, "wetness")
+	check_equal(TrackModel.ROAD.get_shader_parameter("rubber"), TrackModel.DEFAULT_RUBBER, "rubber")
+
+
 func test_missing_track_is_reported_not_crashed() -> void:
 	check(TrackModel.exists(TRACK_ID), "the first track has no model")
 	check(not TrackModel.exists("no_such_track"), "a made-up id should have no model")

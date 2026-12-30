@@ -14,6 +14,7 @@ const ROAD := preload("res://assets/models/materials/road.tres")
 const WATER := preload("res://assets/models/materials/water.tres")
 # Set here, not in the .tres files: models are imported before the texture is.
 const NOISE := preload("res://assets/models/materials/noise.png")
+const DEFAULT_RUBBER := 0.55
 const PATH := "res://assets/models/tracks/%s.glb"
 
 ## Where each garage's car stops, front along -Z.
@@ -69,6 +70,9 @@ func _build(geometry: Node3D) -> void:
 	add_child(geometry)
 	ROAD.set_shader_parameter(&"noise", NOISE)
 	WATER.set_shader_parameter(&"noise", NOISE)
+	# The road material outlives each race, so clear what the last one left behind
+	set_wetness(0.0)
+	set_rubber(DEFAULT_RUBBER)
 	var marker := geometry.find_child("track_data", true, false)
 	var extras: Dictionary = marker.get_meta("extras")
 	var info: Dictionary = JSON.parse_string(extras["redline"])

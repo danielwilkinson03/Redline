@@ -160,7 +160,7 @@ def crew(pose, prop=None):
     return mb
 
 
-def loose_wheel():
+def loose_tire():
     """One wheel with its centre at the origin, turning about x, to carry on or off a car."""
     mb = MeshBuilder()
     mb.cylinder_x((0, 0, 0), 0.35, 0.36, 16, RUBBER, STEEL,
@@ -192,7 +192,7 @@ PIECES = {
     "crew_board": lambda: crew("signal", "board"),
     "crew_ready": lambda: crew("stand"),
     "tire_cart": tire_cart,
-    "loose_wheel": loose_wheel,
+    "loose_tire": loose_tire,
 }
 
 
