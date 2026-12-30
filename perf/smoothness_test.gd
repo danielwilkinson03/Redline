@@ -81,6 +81,7 @@ func _make_race() -> Dictionary:
 	var teams := TeamWorld.create(1, series, world)
 	var in_series: Array = world["teams"].filter(
 		func(team: Dictionary) -> bool: return team["series_id"] == SERIES)
+	teams.set_player_team(in_series[0]["id"])
 	var track := _read(TRACK)
 	return {
 		"race_id": "smoothness_test", "series_id": SERIES, "seed": 1, "laps": int(track["race_laps"]),
@@ -105,7 +106,8 @@ func _process(delta: float) -> void:
 		for screen in _screens:
 			_gpu_ms_sum += RenderingServer.viewport_get_measured_render_time_gpu(screen)
 	if _running:
-		_elapsed += frame_seconds
+		# One long load must not use up the warm-up before every camera has had its turn.
+		_elapsed += minf(frame_seconds, 0.1) if _elapsed < warmup_seconds else frame_seconds
 	if _running and _elapsed >= warmup_seconds + test_seconds:
 		_finish()
 	_show_camera()
@@ -148,6 +150,7 @@ func _finish() -> void:
 	_verdict_label.text = "SMOOTH" if smooth else "NOT SMOOTH ENOUGH"
 	_verdict_label.modulate = Color("7dff5c") if smooth else Color("ffa23a")
 	var frames := maxi(_recorder.count(), 1)
+	var drawing := "%.1f ms" % (_gpu_ms_sum / frames) if _gpu_ms_sum > 0.0 else "time not reported"
 	var refresh := DisplayServer.screen_get_refresh_rate()
 	var refresh_text := " at %.0f Hz" % refresh if is_finite(refresh) and refresh > 0.0 else ""
 	_detail_label.text = "\n".join([
@@ -157,8 +160,7 @@ func _finish() -> void:
 		"Held 60 for %.1f%% of the time" % (_recorder.on_time_share(TARGET_FPS) * 100.0),
 		"Slow frames: %s" % _slow_frames(),
 		"Longest frame: %.0f ms" % (_recorder.longest() * 1000.0),
-		"Drawing %.1f ms, race rules %.1f ms per frame" % [
-			_gpu_ms_sum / frames, _rules_usec_sum / 1000.0 / frames],
+		"Drawing %s, race rules %.1f ms per frame" % [drawing, _rules_usec_sum / 1000.0 / frames],
 		"Screen: %d x %d%s" % [get_window().size.x, get_window().size.y, refresh_text],
 	])
 	_status_label.text = "Done. A screenshot of this is all Claude needs."
