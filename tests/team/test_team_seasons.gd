@@ -95,3 +95,40 @@ func test_the_real_teams_and_drivers_play_a_sound_career() -> void:
 	for year in 2:
 		p.play_season()
 		check_equal(p.w.validate(), [] as Array[String])
+
+
+## A player who presses everything, in any order, can't break the world.
+func test_random_choices_never_break_the_rules() -> void:
+	for world_seed in [41, 42]:
+		var p := SeasonPlayer.new(world_seed)
+		var me: String = p.w.ranked_teams("low")[3]
+		p.w.set_player_team(me)
+		var pick := RandomNumberGenerator.new()
+		pick.seed = world_seed
+		var any := func(list: Array) -> Variant: return list[pick.randi_range(0, list.size() - 1)]
+		p.manager = func(w: TeamWorld, _week: int) -> void:
+			if pick.randf() < 0.3:
+				w.team(me).money += 3_000_000
+			for i in 8:
+				var seats: Array = w.team(me).cars.map(func(c): return c.driver_id)
+				match pick.randi_range(0, 9):
+					0: w.start_project(me, any.call(TeamBalance.AREAS), pick.randf() < 0.5)
+					1: w.fit_part(me, pick.randi_range(0, 1), any.call(w.team(me).designs.keys()))
+					2: w.start_building(me, any.call(TeamBalance.FACILITIES))
+					3: w.release_driver(me, any.call(seats + w.academy_drivers(me).map(func(d): return d.id)))
+					4: w.join_academy(me, any.call(w.state.drivers.keys()))
+					5: w.hire_staff(me, any.call(w.state.staff.keys()), pick.randi_range(0, 4))
+					6: w.take_loan(me)
+					7: w.renew_staff(me, any.call(w.state.staff.keys()), 1)
+					_:
+						var offer := {"start": any.call(["now", "next"]), "seasons": pick.randi_range(1, 3),
+							"lead": pick.randf() < 0.3, "replaces": any.call(seats)}
+						var id: String = any.call(w.state.drivers.keys())
+						offer.salary = w.ask_driver(me, id, offer).get("salary", 1)
+						w.offer_driver(me, id, offer)
+				check(DriverMarket.next_lineup(w, me).size() <= 2, "too many drivers next season")
+				check(w.team_drivers(me).size() == 2, "an empty seat")
+				check(w.team_drivers(me).filter(func(d): return d.contract.lead).size() < 2, "two number ones")
+		for year in 3:
+			p.play_season()
+			check_equal(p.w.validate(), [] as Array[String], "season %d" % year)
