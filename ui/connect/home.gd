@@ -19,23 +19,25 @@ func get_data() -> Dictionary:
 	var career: Career = app.game.session.career
 	var team: TeamWorld = app.game.session.team
 	var mine := team.team(app.game.team_id())
-	var race := career.next_race()
+	var special := SpecialEvents.find(career.event.get("id", ""))
+	var race := career.next_race() if special.is_empty() else career.event
 	var track: Dictionary = app.game.track(race.get("track_id", ""))
-	var weeks: int = race.get("week", career.week) - career.week
+	var weeks: int = int(career.next_race().get("week", career.week)) - career.week
 	return {
 		"team": mine.name,
 		"color": mine.colors.ribbon,
 		"money": mine.money,
 		"next_race": {
 			"name": track.get("name", ""), "points": track.get("points", []),
-			"problem": track.get("strategy", {}).get("problem", ""),
+			"problem": special.get("text", track.get("strategy", {}).get("problem", "")),
+			"event": special.get("title", ""),
 			"series": app.game.series_name(), "round": race.get("round", 0),
 			"rounds": career.calendar[career.player_series()].size(),
 		},
 		"inbox": _inbox(career, team),
 		"season": _season(career, weeks),
 		"goal": _goal(career),
-		"next_step": {"title": "Go to %s" % track.get("name", ""), "note": "Race week"} if career.phase == Career.RACE
+		"next_step": {"title": "Go to %s" % track.get("name", ""), "note": special.get("title", "Race week")} if career.phase == Career.RACE
 			else {"title": "Next week", "note": "%s is %s away" % [track.get("name", "The race"), "1 week" if weeks == 1 else "%d weeks" % weeks]},
 	}
 
@@ -78,6 +80,12 @@ func _inbox(career: Career, team: TeamWorld) -> Array:
 	if not career.news.is_empty():
 		var lines: Array = app.game.latest_news().map(func(n: Dictionary) -> String: return n.text)
 		items.append({"id": "news", "title": "News", "text": "\n".join(lines), "options": []})
+	var offer := career.open_event()
+	if not offer.is_empty() and _later.get(offer.race_id) != _this_week():
+		var event := SpecialEvents.find(offer.id)
+		items.append({"id": offer.race_id, "title": "Special event: %s" % event.title,
+			"text": "%s, at %s. This week only, and yours to take or leave." % [event.twist, app.game.track(offer.track_id).get("name", "")],
+			"options": [{"id": "event", "title": "See the event"}, {"id": "later", "title": "Not now"}]})
 	for job: Dictionary in team.to_do(career.player_team_id):
 		var id := "%s %s" % [job.type, job.id]
 		if _later.get(id) == _this_week():
