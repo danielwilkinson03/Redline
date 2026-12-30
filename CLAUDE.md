@@ -5,11 +5,13 @@ Built with Godot 4.7.2 and GDScript. `tools/godot.sh` pins the version and downl
 ## Commands
 - Test, before every commit: `tools/test.sh`. Add a word to run only matching files, such as `tools/test.sh race`.
 - See it working: `tools/shots.sh`, then open the pictures in `shots/`. It photographs each scene in `tests/screens` at 1280 x 2856 px. Add a word to take only matching ones. Needs `sudo apt-get install -y xvfb mesa-vulkan-drivers`.
+- Build the phone download: `android/build_apk.sh`, which makes `build/Redline.apk`. Without the real key it is only a test build.
+- Rebuild sounds after changing a script in `assets/audio/scripts`: `python3 assets/audio/scripts/build.py [engines] [effects] [music]`, then `python3 assets/audio/scripts/check.py`. Needs `pip install -r assets/audio/scripts/requirements.txt` and ffmpeg. Never edit the sound files by hand.
 - Change a track: edit `tools/world/track_specs.py`, then run `python3 tools/world/build_tracks.py`. Never edit `data/tracks` by hand.
 - Check race balance after changing `core/race` numbers or track data: `tools/godot.sh --headless --script res://tools/race/balance.gd -- 10 cinder_quay` (races, then track names; every track if none). Set `ONLY=overview`, `plans` or `calls` for one part.
 - Anything else in Godot: `tools/godot.sh <arguments>`
 
-GitHub runs both on every pull request (`.github/workflows/check.yml`) and keeps the pictures as a download called `pictures`.
+GitHub runs the first two on every pull request (`.github/workflows/check.yml`) and keeps the pictures as a download called `pictures`. It also builds the phone download (`.github/workflows/android.yml`).
 
 ## Layout
 - `docs/ARCHITECTURE.md`: folders, who owns what, and the data that passes between them. Read before writing code.
@@ -26,12 +28,14 @@ GitHub runs both on every pull request (`.github/workflows/check.yml`) and keeps
 ### Phone and releases
 - Target and test device: Pixel 9 Pro (1280 x 2856 px, 495 ppi).
 - Daniel installs by tapping a download on the phone. Never require a computer or `adb`.
-- Each merge to `main` that passes its checks publishes a signed APK as a GitHub release that installs over the last one. Set this up in the first build.
-- Never change the signing key or the app ID after the first install: that forces an uninstall, which erases saved games.
+- Each merge to `main` that passes its checks publishes a signed APK as a GitHub release that installs over the last one. The newest is always at https://github.com/danielwilkinson03/Redline/releases/latest/download/Redline.apk
+- Never change the signing key or the app ID after the first install: that forces an uninstall, which erases saved games. The app ID is `app.redline.racestrategy`.
+- Goal: a steady 60 frames per second with a full field. After a change to the 3D race or its artwork, ask Daniel to run the smoothness test in `perf/` on his phone.
 - GitHub saves pictures of the screens at Pixel 9 Pro size on every branch.
 
 ### Saved games
 - Saved games survive every update. A change to the saved format ships with a migration and a test that loads a save from the previous version.
+- `tests/career/saves` holds a save from every released version. Add to it; never replace or delete one. `test_saves.gd` says how when the format changes.
 
 ### Content
 - This repo is public. Tests, examples, screenshots and commit messages use made-up data, never Daniel's personal details.

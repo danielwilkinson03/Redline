@@ -5,4 +5,9 @@
 # Signing keys never go in this public repo
 *.keystore
 *.jks
+# Phone builds
+/build/
+*.apk
+*.p12
+# Python cache
 __pycache__/
