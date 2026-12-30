@@ -33,6 +33,16 @@ func test_a_few_dropped_frames_are_fine() -> void:
 	check(_record({1.0 / 120.0: 7000, 1.0 / 30.0: 10}).is_smooth(60.0), "ten dropped frames should pass")
 
 
+func test_slow_frames_are_counted_by_moment() -> void:
+	var recorder := FrameRecorder.new()
+	recorder.add(1.0 / 60.0, "high")
+	recorder.add(0.05, "chase")
+	recorder.add(0.04, "chase")
+	recorder.add(0.03, "map")
+	check_equal(recorder.late_by_moment(60.0), {"chase": 2, "map": 1})
+	check_near(recorder.longest(), 0.05, 0.0001)
+
+
 func test_nothing_recorded_is_not_smooth() -> void:
 	var recorder := FrameRecorder.new()
 	check_equal(recorder.average_fps(), 0.0)

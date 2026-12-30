@@ -5,3 +5,4 @@
 [node name="SmoothnessResultPicture" instance=ExtResource("1")]
 warmup_seconds = 0.0
 test_seconds = 1.0
+worst_case = true
