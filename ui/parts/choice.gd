@@ -1,7 +1,7 @@
 class_name Choice
 extends BoxContainer
-## Two to four large options side by side (or stacked). The chosen one is outlined
-## in cream.
+## Two to four large options side by side (or stacked). The chosen one is
+## solid red.
 ## options: [{id, title, note?, tire?, icon?, enabled?}]
 
 signal picked(id: String)

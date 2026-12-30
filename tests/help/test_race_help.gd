@@ -12,7 +12,7 @@ func test_the_cards_lead_through_the_first_race() -> void:
 	await _press("Set up the cars")
 	_look()
 	check_equal(_tip(), "prep_tires")
-	await _press("Sprint")
+	await _press("Soft")
 	_look()
 	check_equal(_tip(), "prep_tires", "it left before the second car was done")
 	await _press("Make the plan")
@@ -37,7 +37,7 @@ func test_the_cards_lead_through_the_first_race() -> void:
 	var at := sim.t
 	_run(5.0)
 	check_equal(sim.t, at, "the race ran while the card was open")
-	await _press("Attack")
+	await _press("Push")
 	check_equal(RaceForecast.car_of(sim, _app.screen.car).pace, 2)
 	_run(3.0)
 	check(sim.t > at, "the race did not carry on")
@@ -68,7 +68,7 @@ func test_keeping_the_pace_answers_the_first_card() -> void:
 	await _start_race()
 	_run(8.0)
 	check_equal(_tip(), "race_pace")
-	await _press("Steady")
+	await _press("Neutral")
 	check_equal(_tip(), "", "the card ignored the answer")
 	var at: float = _app.game.session.live.t
 	_run(3.0)

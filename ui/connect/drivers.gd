@@ -68,7 +68,7 @@ func _person(d: Dictionary) -> Dictionary:
 	var low := maxi(roundi(report.overall), roundi(report.potential.low))
 	var high := roundi(report.potential.high)
 	var p := {
-		"id": d.id, "name": d.name, "age": d.age, "summary": _summary(d), "helmet": Helmet.look_for(d.id),
+		"id": d.id, "name": d.name, "age": d.age, "summary": _summary(d), 
 		"overall": report.overall, "best_high": maxf(report.overall, report.potential.high),
 		"radio_note": _radio_note(d),
 		"best_note": "Your scouts think %d to %d is possible." % [low, high] if high > low else "Your scouts think they are at their best.",

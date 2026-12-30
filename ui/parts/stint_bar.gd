@@ -3,8 +3,6 @@ extends Control
 ## A race plan as a strip of laps: one block per set of tires.
 ## stints: [{tire, laps}], window: optional [from_lap, to_lap] for the pit stop.
 
-const FILL := {"sprint": Color("e9d9b0"), "steady": Color("8fae9f"), "wet": Color("82ccf5")}
-
 var stints: Array = []
 var lap := 0
 
@@ -34,7 +32,7 @@ func _draw() -> void:
 		var s: Dictionary = stints[i]
 		var w: float = size.x * s.laps / total
 		var r := Rect2(x, 0, w - (8 if i < stints.size() - 1 else 0), bar)
-		draw_style_box(Look.box(FILL.get(s.tire, Look.MUTED), 10), r)
+		draw_style_box(Look.box(TireMark.COLORS.get(s.tire, Look.MUTED), 10), r)
 		draw_string(Look.font("strong"), r.position + Vector2(24, bar / 2.0 + fs * 0.36), TireMark.NAMES.get(s.tire, s.tire), HORIZONTAL_ALIGNMENT_LEFT, w - 32, fs, Look.INK)
 		done += int(s.laps)
 		x += w

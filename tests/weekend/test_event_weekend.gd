@@ -132,7 +132,7 @@ func test_saying_no_costs_nothing_and_time_moves_on() -> void:
 	check_equal(_mine().money, money)
 	_app.go("calendar")
 	await _press("See the event")
-	await _press("Not this time")
+	await _press("Back")
 	check_equal(_app.current, "calendar")
 	_app.go("home")
 	var week := _game.session.career.week
@@ -204,6 +204,8 @@ func _repairs() -> int:
 
 
 func _dismiss_until(button: String) -> void:
+	_app.go("mail")
+	await tree.process_frame
 	for i in 12:
 		if _names().has(button):
 			return

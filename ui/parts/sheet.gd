@@ -26,10 +26,12 @@ func _fill(inside: Control) -> void:
 			close())
 	add_child(shade)
 	_panel = PanelContainer.new()
-	var b := Look.box(Look.PANEL, 48, Look.MARGIN, 56)
+	var b := Look.box(Look.PANEL, Look.RADIUS, Look.MARGIN, 56)
+	b.border_color = Look.ACTION
+	b.border_width_top = 10
 	b.corner_radius_bottom_left = 0
 	b.corner_radius_bottom_right = 0
-	b.content_margin_bottom = 56 + (0.0 if get_parent() is UiScreen and get_parent().above_nav else UiScreen.safe_insets(self).y)
+	b.content_margin_bottom = 56 + UiScreen.safe_insets(self).y
 	_panel.add_theme_stylebox_override("panel", b)
 	_panel.anchor_right = 1.0
 	_panel.anchor_top = 1.0

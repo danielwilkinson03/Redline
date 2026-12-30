@@ -3,30 +3,38 @@
 Read before adding or changing anything in `ui/`.
 
 ## The idea
-A night race under floodlights. All colors, type sizes and spacing are in `ui/look/look.gd`; never write a color or font size anywhere else.
+Screens follow the structure and feel of the original 2014 mobile game: a hub with the team's badge in the middle, a money strip, red buttons and one big bar along the bottom. The artwork, icons, words and names are our own. Never trace, copy or commit anything from the original. All colors, type sizes and spacing are in `ui/look/look.gd`; never write a color or font size anywhere else.
 
-- **Racing green, nearly black**, is the background. **Cream** is for words.
-- **One solid cream button** per view: the thing to press next. A chosen option has a cream outline instead.
-- **Red** is only for bad news: something at its limit, or lost. **Blue** is rain. **Green** is something gained.
-- **Team colors** come from the data and appear as ribbons of light.
-- **Rev-counter ticks** (`TickGauge`) show every quantity. Solid ticks are certain, hollow ticks are the engineer's range.
-- Nothing relies on color alone: tires differ by shape, and gauges have words beside them.
-- One decision at a time. Buttons are at least 150 px each way. The main button sits at the bottom, by the thumb.
+- **Dark slate** pages, with **cream** words in a narrow typeface.
+- **Red** (`ACTION`) is for pressing: the bottom bar, hub buttons and the chosen option. Other buttons are slate with a red edge.
+- **The team's color** (`Look.accent`, set by the app) marks the money strip, gauges, badge and the player's rows. Put words on it with `Look.ink_on()`, and use `Look.lit()` where it must stand out from slate.
+- **Pale red** (`LIMIT`) is bad news, **green** (`GAIN`) good news, **blue** (`WET`) rain.
+- **`Gauge`** shows every quantity. A paler part is the engineer's range.
+- Nothing relies on color alone: tires carry a letter, and gauges have words beside them.
+- One decision at a time. Buttons are at least 150 px each way. The main button is the bottom bar, by the thumb.
 - Plain words, sentence case, no jargon.
+- Tires read **Soft, Hard, Wet** and pace reads **Conserve, Neutral, Push**. Their ids stay `sprint, steady, wet` and `save, steady, attack`, because saved games use them.
+
+## Moving around
+There are no tabs along the bottom. `home` is the hub, and screens marked `true` in `UiApp.SCREENS` are the places it leads to: Back from any of them returns to the hub. To open part of a screen, use `app.go(id, view)`.
+
+- `header(title, back, strip, corner)`: the title with "?" on its left. `strip` is usually `balance(money)`; `corner` is a button on the right.
+- `footer([...])`: if the last item is a button, it becomes the bottom bar, with Back beside it when the screen has one. So never add a separate "not now" button there. A screen that has Back but no footer gets a Back bar by itself.
+- `Mailbox` (`ui/connect/mailbox.gd`) lists everything waiting for the player: notices, news, invitations and jobs. Add new kinds there. After a week with news, the game opens `mail`.
 
 ## Where things are
 | Path | Holds |
 |---|---|
-| `ui/app.gd` | The main scene: shows one screen, the navigation bar, back, saving when Android hides the game |
-| `ui/screen.gd` | What every screen shares: header, scrolling page, footer, sheets |
+| `ui/app.gd` | The main scene: shows one screen, back, saving when Android hides the game |
+| `ui/screen.gd` | What every screen shares: header, money strip, scrolling page, bottom bar, sheets |
 | `ui/screens/<id>.gd` | One file per screen |
 | `ui/sample/<id>.gd` | Made-up data for that screen, which also documents its keys |
 | `ui/connect/<id>.gd` | Joins that screen to the game's rules |
 | `ui/help/` | The "?" explanations and the cards for new players |
-| `ui/parts/` | Shared pieces: `Tap` (every button), `Choice`, `Tabs`, `CarTabs`, `TimingRow`, `TickGauge`, `LineChart`, `StintBar`, `TrackMap`, `TireMark`, `Helmet`, `CarPlan`, `Sheet` |
+| `ui/parts/` | Shared pieces: `Tap` (every button), `Choice`, `Tabs`, `CarTabs`, `TimingRow`, `Gauge`, `LineChart`, `StintBar`, `TrackMap`, `TireMark`, `Portrait`, `TeamBadge`, `HubWheel`, `MoneyBar`, `ActionBar`, `Backdrop`, `CarPlan`, `Sheet` |
 | `ui/look/ui.gd` | Short builders for words, rows, columns, icons |
 
-Screens: `menu, new_career, home, drivers, car, staff, base, sponsors, money, calendar, standings, event, prep, qualifying, race, debrief, what_if, replay, season_end, job_offers, settings`.
+Screens: `menu, new_career, home, mail, drivers, car, staff, base, sponsors, money, calendar, standings, event, prep, qualifying, race, debrief, what_if, replay, season_end, job_offers, settings`.
 
 ## Connecting a screen
 Add `ui/connect/<id>.gd`, and nothing else needs editing. The app finds it by name; without it, the screen shows its sample data. So does a connected screen while no career is open, unless its `needs_career()` returns false.
@@ -50,11 +58,11 @@ func on_action(name: String, payload: Dictionary) -> bool:
 - `app.game` is `ui/connect/game.gd`, shared by every connector. `app.game.session.career` and `.team` hold the rules, and `app.game.track(id)` finds a track.
 - Call `app.game.save()` after each decision and each lap. During a race it writes in the background, so the picture stays smooth. The app also calls it when Android hides the game, and on back or close. In tests, call `save_now()` before letting go of a game, so no write outlives it.
 - `app.game.is_quick()` is true during a quick race from the menu: a throwaway career that is never saved. Pass it to the race screen as `data.quick`.
-- Pass events from the rules to `app.game.news(events)` to show them on the home screen.
+- Pass events from the rules to `app.game.news(events)` to show them in the mail.
 - `app.go("home")` is right after any step: it opens the season end or job offers instead when one is due.
 - If the rules turn the player down, such as when money is short, set `refused = true` in `on_action`, so the player hears the "not allowed" sound.
 - Buttons, back, switches, music and decisions that cost money already make their sounds. To give another decision one, add it to `ACTION_SOUNDS` in `ui/app.gd`.
-- The drivers, car and Team connectors extend `TeamConnector` (`ui/connect/team_connector.gd`), which saves, redraws, explains refusals and blocks changes during a race.
+- The drivers, car, staff, base, sponsors and money connectors extend `TeamConnector` (`ui/connect/team_connector.gd`), which saves, redraws, explains refusals and blocks changes during a race.
 - Before a choice is made, show what it costs and what it is likely to change: `UiScreen.money_effect()` for money and `Ui.shift()` for anything else. Work both out with the rules' own functions (`WhatIf`, `CarRules.project_range` and so on), never with a second formula in `ui/`. `tests/ui/test_team_screens.gd` checks that each promise comes true.
 - A screen announces what the player did as `action(name, payload)`. Search the screen's file for `act(` to see them all.
 

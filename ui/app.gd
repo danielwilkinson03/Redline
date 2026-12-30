@@ -2,29 +2,30 @@ class_name UiApp
 extends Control
 ## The main scene: shows one screen at a time and moves between them.
 
-## Screen id: its tab, or "" when the navigation bar is hidden.
+## Screen id: true for the places the home hub leads to, whose Back always returns there.
 const SCREENS := {
-	"menu": "",
-	"home": "home",
-	"drivers": "drivers",
-	"car": "car",
-	"staff": "team",
-	"base": "team",
-	"sponsors": "team",
-	"money": "team",
-	"calendar": "season",
-	"standings": "season",
-	"event": "",
-	"prep": "",
-	"qualifying": "",
-	"race": "",
-	"debrief": "",
-	"what_if": "",
-	"replay": "",
-	"settings": "",
-	"new_career": "",
-	"season_end": "",
-	"job_offers": "",
+	"menu": false,
+	"home": false,
+	"drivers": true,
+	"car": true,
+	"staff": true,
+	"base": true,
+	"sponsors": true,
+	"money": true,
+	"mail": true,
+	"calendar": true,
+	"standings": true,
+	"event": false,
+	"prep": false,
+	"qualifying": false,
+	"race": false,
+	"debrief": false,
+	"what_if": false,
+	"replay": false,
+	"settings": false,
+	"new_career": false,
+	"season_end": false,
+	"job_offers": false,
 }
 
 ## The music for each screen; see assets/audio/sound.gd.
@@ -44,13 +45,14 @@ var connector: UiConnector
 
 var _history: Array[String] = []
 var _host := Control.new()
-var _nav := NavBar.new()
 var _sample_note := MarginContainer.new()
 var help := HelpLayer.new()
 
 
 static func new_screen(id: String) -> UiScreen:
-	return load("res://ui/screens/%s.gd" % id).new()
+	var made: UiScreen = load("res://ui/screens/%s.gd" % id).new()
+	made.from_home = SCREENS[id]
+	return made
 
 
 static func sample(id: String) -> Dictionary:
@@ -76,12 +78,10 @@ func _ready() -> void:
 	stack.add_child(_host)
 	var note := Ui.text("Still being built: this screen shows made-up data.", "small", Look.MUTED)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sample_note.add_child(Ui.pad(note, Look.MARGIN, 16, Look.MARGIN, 16))
+	_sample_note.add_child(Ui.pad(note, Look.MARGIN, 16, Look.MARGIN, 16 + roundi(UiScreen.safe_insets(self).y)))
 	_sample_note.visible = false
 	stack.add_child(_sample_note)
 	stack.add_child(help.dock)
-	stack.add_child(_nav)
-	_nav.picked.connect(func(id: String) -> void: go(id))
 	help.app = self
 	add_child(help)
 	if ResourceLoader.exists("res://ui/connect/game.gd"):
@@ -92,7 +92,8 @@ func _ready() -> void:
 		go("menu")
 
 
-func go(id: String) -> void:
+## view: the part of the screen to open at, such as "academy" on the drivers screen.
+func go(id: String, view := "") -> void:
 	if not SCREENS.has(id):
 		push_error("No screen called %s" % id)
 		return
@@ -100,9 +101,11 @@ func go(id: String) -> void:
 		return
 	if _route(id) == "menu":
 		id = "menu"
-	# Tabs are places, not steps: back from any of them leads home, then out.
-	if SCREENS[id] != "":
-		_history.assign(["menu"] if id == "home" else ["menu", "home"])
+	# These are places, not steps: back from any of them leads home, then out.
+	if id == "home":
+		_history.assign(["menu"])
+	elif SCREENS[id]:
+		_history.assign(["menu", "home"])
 	elif id == "menu":
 		_history.clear()
 	elif id == "debrief":
@@ -113,7 +116,7 @@ func go(id: String) -> void:
 		_history.resize(_history.find(id))
 	elif current != "":
 		_history.append(current)
-	_open(id)
+	_open(id, view)
 
 
 func back() -> void:
@@ -130,7 +133,14 @@ func back() -> void:
 
 ## Shows the current screen again with fresh data.
 func refresh() -> void:
-	screen.show_data(connector.get_data() if connector != null else sample(current))
+	var data := connector.get_data() if connector != null else sample(current)
+	if connector != null and game != null and game.session != null:
+		Look.accent = game.color()
+		if data.has("money"):
+			data.a_month = game.money_a_month()
+	else:
+		Look.accent = Look.col(SampleWorld.COLOR)
+	screen.show_data(data)
 
 
 ## Home gives way to the season's end or job offers when one of those is due.
@@ -138,7 +148,7 @@ func _route(id: String) -> String:
 	return game.route(id) if game != null else id
 
 
-func _open(asked: String) -> void:
+func _open(asked: String, view := "") -> void:
 	var id := _route(asked)
 	if connector != null:
 		connector.closing()
@@ -149,10 +159,8 @@ func _open(asked: String) -> void:
 	connector = null
 	var next := new_screen(id)
 	screen = next
-	next.above_nav = SCREENS[id] != ""
-	_nav.visible = next.above_nav
-	if next.above_nav:
-		_nav.put(SCREENS[id])
+	if view != "":
+		next.set("_view", view)
 	_host.add_child(next)
 	var piece: String = MUSIC.get(id, "menu")
 	if piece != "":
@@ -204,13 +212,11 @@ func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> voi
 		return
 	match action_name:
 		"go":
-			go(payload.screen)
+			go(payload.screen, payload.get("view", ""))
 		"back":
 			back()
 		"text_size":
 			UiSettings.put("text_scale", payload.value)
-			if SCREENS[current] != "":
-				_nav.put(SCREENS[current])
 			refresh.call_deferred()
 		"reduce_motion", "slow_for_calls":
 			UiSettings.put(action_name, payload.on)

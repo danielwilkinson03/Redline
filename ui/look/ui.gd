@@ -117,7 +117,7 @@ static func stat(label: String, value: float, change := 0.0) -> VBoxContainer:
 	if absf(change) >= 0.5:
 		top.add_child(text("%+d" % roundi(change), "strong", Look.GAIN if change > 0 else Look.LIMIT, false))
 	top.add_child(number)
-	return col([top, TickGauge.make(value / 100.0)], 4)
+	return col([top, Gauge.make(value / 100.0)], 4)
 
 
 static func clear(node: Node) -> void:

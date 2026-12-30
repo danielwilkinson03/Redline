@@ -3,7 +3,7 @@ extends UiScreen
 
 
 func build() -> void:
-	team_header("money")
+	header("Money", true, balance(data.money))
 	var p := page()
 	var f: Dictionary = data.forecast
 	var c := Ui.col([Ui.text("Likely %s at season's end" % Look.money(f.expected), "head")], 16)
