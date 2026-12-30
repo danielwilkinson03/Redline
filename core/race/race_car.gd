@@ -51,7 +51,8 @@ var style: String
 var read: float  # 0 to 1: how sure they are
 var read_stop: float  # share of a set's life the player usually uses
 var read_rain: float  # -1 to 1: how the player's rain stops have turned out
-var setup: float
+var gears: int  # -1 for acceleration, 1 for top speed
+var aero: int  # -1 for cornering, 1 for straights
 var grid: int
 var plan: Array[Dictionary] = []
 var rating_loss: float

@@ -4,8 +4,9 @@ extends RefCounted
 ## screen the player should be on.
 
 const SETUPS := {"corners": -0.6, "balanced": 0.0, "straights": 0.6}
-## When each qualifying slot sends a car out, as a share of the time up to the last call.
-const WINDOWS := {"early": 0.08, "middle": 0.5, "late": 0.93}
+## When each qualifying choice sends a car out, as shares of the time up to the last call: a safe
+## early lap, then two that should count.
+const RUNS := {"early": [0.02, 0.2, 0.45], "middle": [0.06, 0.4, 0.7], "late": [0.1, 0.5, 0.93]}
 ## What practice can study, and how its runs are shared out. See InsightDoubt.
 const PRACTICE := {
 	"all": {"title": "A bit of everything", "note": "Every forecast gets a little narrower", "runs": {"tires": 1, "rain": 1, "pit": 1}},

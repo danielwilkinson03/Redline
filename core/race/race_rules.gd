@@ -4,7 +4,12 @@ extends RefCounted
 ## These are game balance values, not measurements of real racing.
 
 const TIRES: Array[String] = ["sprint", "steady", "wet"]
+## What the tires are called on screen. Their ids never change, because saved games hold them.
+const TIRE_WORDS := {"sprint": "soft", "steady": "hard", "wet": "wet"}
 const PACES: Array[String] = ["save", "steady", "attack"]
+## The two setup choices, in the order -1, 0, 1.
+const GEARS: Array[String] = ["acceleration", "neutral", "top_speed"]
+const AEROS: Array[String] = ["cornering", "neutral", "straights"]
 enum Tire { SPRINT, STEADY, WET }
 enum Pace { SAVE, STEADY, ATTACK }
 
@@ -26,6 +31,8 @@ const TIRE_SLOPE := 3.7
 const TIRE_CLIFF_AT := 0.6
 const TIRE_CLIFF := 28.0
 const TIRE_LOSS_MAX := 45.0
+
+const SETUP_LOSS := 0.3  # for being one whole choice away from ideal; twice as far costs four times as much
 
 const PACE_LOSS: Array[float] = [1.35, 0.0, -1.1]
 const PACE_WEAR: Array[float] = [0.92, 1.0, 1.09]
@@ -76,14 +83,36 @@ static func rating_loss(driver_speed: float, power: float, grip: float, power_sh
 		+ (50.0 - (power * power_share + grip * grip_share)) * CAR_PER_POINT
 
 
-## The setup that suits a track: -1 is all cornering grip, 1 is all straight-line speed.
-static func ideal_setup(power_share: float, wetness: float) -> float:
-	return clampf((power_share - 0.5) * 4.0 - 0.6 * wetness, -0.9, 0.9)
+## What suits a track: -1 is short gears or cornering wings, 1 is long gears or low drag for the
+## straights. A wet track wants gentler, longer gears and more grip.
+static func ideal_gears(gear_need: float, wetness: float) -> float:
+	return clampf(gear_need + 0.3 * wetness, -1.0, 1.0)
 
 
-static func setup_loss(setup: float, power_share: float, wetness: float) -> float:
-	var off := setup - ideal_setup(power_share, wetness)
-	return 0.45 * off * off
+static func ideal_aero(power_share: float, wetness: float) -> float:
+	return clampf((power_share - 0.5) * 6.0 - 0.6 * wetness, -1.0, 1.0)
+
+
+static func setup_loss(gears: int, aero: int, gear_need: float, power_share: float, wetness: float) -> float:
+	var gears_off := gears - ideal_gears(gear_need, wetness)
+	var aero_off := aero - ideal_aero(power_share, wetness)
+	return SETUP_LOSS * (gears_off * gears_off + aero_off * aero_off)
+
+
+## Which choice a name stands for: -1, 0 or 1. `names` is GEARS or AEROS. `fallback` if it is neither.
+static func setup_step(names: Array[String], value: String, fallback: int) -> int:
+	var i := names.find(value)
+	return i - 1 if i >= 0 else fallback
+
+
+## An entry's own gears and aero as Vector2i(gears, aero), or `fallback` for what it leaves out.
+## Entries from before there were two choices have one number, `setup`, where 1 meant all for the straights.
+static func entry_setup(entry: Dictionary, fallback: Vector2i) -> Vector2i:
+	if entry.has("setup"):
+		var both := roundi(signf(float(entry["setup"]))) if absf(float(entry["setup"])) >= 0.3 else 0
+		fallback = Vector2i(both, both)
+	return Vector2i(setup_step(GEARS, str(entry.get("gears", "")), fallback.x),
+		setup_step(AEROS, str(entry.get("aero", "")), fallback.y))
 
 
 ## Laps of fuel put in before the start. Thirsty tracks leave less to spare.

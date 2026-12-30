@@ -1,21 +1,43 @@
 class_name QualifyingSim
 extends RefCounted
-## Qualifying: each car gets one flying lap, and the big choice is when to send it.
+## Qualifying: a timed session of about 12 minutes. Each car may go out up to three times, for runs
+## of 1 to 3 flying laps, and its fastest lap decides its place on the grid.
+##
 ## The track gets faster as the session goes on, but late runners meet traffic and may meet rain.
+## The setup can change between runs, so laps can be compared to find what suits the track.
 ## Works like RaceSim: advance(), command(), state(), take_events(), result(), to_dict().
 
 const Rolls := preload("res://core/race/race_rolls.gd")
 const Rules := preload("res://core/race/race_rules.gd")
 const RoadModel := preload("res://core/race/track_model.gd")
 const WeatherModel := preload("res://core/race/weather_model.gd")
+const QualifyingCrew := preload("res://core/race/qualifying_crew.gd")
+const SetupAdvice := preload("res://core/insight/setup_advice.gd")
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const DT := 0.25
 const SALT := 0x51a1  # so qualifying luck and weather differ from the race's
-const SESSION_LAPS := 6.0
+const SESSION_S := 720.0
+const ATTEMPTS := 3
+const MOST_LAPS := 3
+const TURNAROUND_S := 40.0  # in the garage between runs
 const GREEN_TRACK_LOSS := 1.6  # how much slower the track is at the start of the session, in percent
 const TRAFFIC_LOSS := 0.042  # most speed lost right behind another car
+const SLOW_CAR_TRAFFIC := 0.35  # share of that behind a car on a slow lap, which moves aside
+const PACE_GAIN := 0.42  # what pushing or holding back is worth on one lap, against in a race
+const PUSH_MISTAKES := 1.6  # and how much likelier than in a race pushing is to go wrong
 const SLOW_LAP := 0.78
+const COLD_LOSS := 0.8  # first flying lap on new tires, times how hard the track is to warm them on
+const FUEL_LAP_LOSS := 0.15  # for each further lap of fuel on board
+const OUT_LAP_WEAR := 0.6  # tire wear on a slow lap, against a flying one
+## What every car starts the session with.
+const FRESH_CAR := {
+	"phase": 0, "dist": 0.0, "from": 0.0, "speed": 0.0, "lateral": 0.6, "from_lateral": 0.6, "in_at": 0.0, "ready_at": 0.0,
+	"runs": 0, "run_laps": 0, "lap": 0, "sent_at": -1.0, "tire": -1, "gears": 0, "aero": 0, "pace": 1, "lap_pace": 1,
+	"lap_from": 0.0, "sectors": [], "top": 0.0, "traffic": 0.0, "mistake": 0.0, "delay": 0.0, "slip_at": -1.0, "wetness": 0.0,
+	"laps": [], "best": -1, "auto": false, "go_at": 0.0,
+}
+const WHOLE: Array[String] = ["phase", "runs", "run_laps", "lap", "tire", "gears", "aero", "pace", "lap_pace", "best"]
 const PHASES: Array[String] = ["garage", "out_lap", "flying", "in_lap", "done"]
 enum Phase { GARAGE, OUT_LAP, FLYING, IN_LAP, DONE }
 
@@ -46,12 +68,11 @@ static func create(race_setup: Dictionary) -> QualifyingSim:
 	sim.rain = sim.weather.rain_at(0.0)
 	sim._raining = sim.rain > 0.03
 	for i in sim._fixed.size():
-		sim._cars.append({
-			"phase": Phase.GARAGE, "dist": 0.0, "from": 0.0, "speed": 0.0, "tire": -1, "pace": Rules.Pace.STEADY,
-			"time": 0.0, "lap_from": 0.0, "traffic": 0.0, "mistake": 0.0, "delay": 0.0, "sent_at": -1.0,
-			"wetness": 0.0, "slip_at": -1.0, "lateral": 0.6, "from_lateral": 0.6,
-			"go_at": sim._planned_time(i),
-		})
+		var car := FRESH_CAR.duplicate(true)
+		car["gears"] = sim._fixed[i]["setup"].x
+		car["aero"] = sim._fixed[i]["setup"].y
+		sim._cars.append(car)
+		car["go_at"] = QualifyingCrew.next_run(sim, i)
 	return sim
 
 
@@ -59,8 +80,8 @@ func _prepare(race_setup: Dictionary) -> void:
 	setup = race_setup
 	session_seed = (int(setup["seed"]) ^ SALT) & 0xffffffff
 	track = RoadModel.new(setup["track"])
-	duration = track.lap_time * SESSION_LAPS
-	last_call = duration - _out_lap_m() / track.length * track.lap_time / SLOW_LAP - 2.0
+	duration = SESSION_S
+	last_call = duration - (track.length - track.pit_exit) / track.length * track.lap_time / SLOW_LAP - 5.0
 	weather = WeatherModel.create(session_seed, track.weather, duration, track.drying_rate)
 	for entry: Dictionary in setup["entries"]:
 		var driver: Dictionary = entry["driver"]
@@ -70,26 +91,15 @@ func _prepare(race_setup: Dictionary) -> void:
 		_fixed.append({
 			"car_id": str(entry["car_id"]), "team_id": str(entry["team_id"]), "driver_id": str(driver["id"]),
 			"is_player": bool(entry.get("is_player", false)), "wet": float(driver.get("wet", 50)),
+			"care": Rules.care_factor(float(driver.get("tire_care", 50))),
 			"nerve": float(driver.get("nerve", 50)), "habits": entry.get("habits", {}),
 			"loss": Rules.rating_loss(float(driver.get("speed", 50)), float(car.get("power", 50)),
 				float(car.get("grip", 50)), share, track.grip_share) \
-				+ 0.7 * (1.3 - float(driver.get("nerve", 50)) * 0.006) * Rolls.bell(session_seed, Rolls.Stream.FORM, i),
-			"setup": clampf(float(entry.get("setup", Rules.ideal_setup(share, 0.0))), -1.0, 1.0),
+				+ 0.5 * (1.3 - float(driver.get("nerve", 50)) * 0.006) * Rolls.bell(session_seed, Rolls.Stream.FORM, i),
+			"aggression": float((entry.get("habits", {}) as Dictionary).get("aggression", 0.5)),
+			"setup": Rules.entry_setup(entry, SetupAdvice.best_guess(track, setup, i, weather.start_wetness)),
 		})
 		_by_id[_fixed[i]["car_id"]] = i
-
-
-func _out_lap_m() -> float:
-	return track.length - track.pit_exit
-
-
-## When a computer-run team means to go. Most like the faster track late on; cautious ones go early.
-func _planned_time(i: int) -> float:
-	var gamble := float((_fixed[i]["habits"] as Dictionary).get("rain_gamble", 0.5))
-	# Taking the better of two draws crowds the end of the session, when the track is quickest.
-	var draw := maxf(Rolls.unit(session_seed, Rolls.Stream.QUALI, i), Rolls.unit(session_seed, Rolls.Stream.QUALI, i, 9))
-	var share := 0.42 + 0.3 * gamble + 0.55 * (draw - 0.2)
-	return clampf(share, 0.02, 0.98) * last_call
 
 
 func advance(seconds: float) -> void:
@@ -105,47 +115,88 @@ func run_to_end() -> void:
 	_pending = 0.0
 
 
+## True once no more laps can count: the time is up, or every car has used its attempts.
 func is_finished() -> bool:
 	for car in _cars:
-		if car["phase"] < Phase.IN_LAP:
+		if car["phase"] == Phase.OUT_LAP or car["phase"] == Phase.FLYING:
 			return false
-	return true
+	if t >= duration:
+		return true
+	return _cars.all(func(car: Dictionary) -> bool: return car["runs"] >= ATTEMPTS)
 
 
-## {type: "send", car_id, tire?} sends a car out. {type: "pace", car_id, value} sets how hard it pushes.
+## Carries out a call from the pit wall. Returns false, and changes nothing, if it makes no sense now.
+##   {type: "send", car_id, laps?, tire?, gears?, aero?}  sends a car out for 1 to 3 flying laps
+##   {type: "cancel_lap", car_id}                         gives up this lap and comes back to the garage
+##   {type: "pace", car_id, value}                        how hard to push, from the next flying lap on
+##   {type: "auto", car_id, value: "on" or "off"}         lets the engineer decide the rest, or stops that
 func command(call_: Dictionary) -> bool:
 	var i: int = _by_id.get(str(call_.get("car_id", "")), -1)
-	if i < 0:
+	if i < 0 or is_finished():
 		return false
 	var car := _cars[i]
 	match str(call_.get("type", "")):
 		"send":
-			if car["phase"] != Phase.GARAGE:
+			var laps := int(call_.get("laps", 1))
+			var tire := Rules.tire_index(str(call_.get("tire", "")))
+			if not can_send(i) or laps < 1 or laps > MOST_LAPS or (call_.has("tire") and tire < 0) \
+					or (call_.has("gears") and not call_["gears"] in Rules.GEARS) \
+					or (call_.has("aero") and not call_["aero"] in Rules.AEROS):
 				return false
-			_send(i, Rules.tire_index(str(call_.get("tire", ""))), "call")
+			send(i, tire, laps, Rules.entry_setup({"gears": call_.get("gears", ""), "aero": call_.get("aero", "")},
+				Vector2i(car["gears"], car["aero"])), "call")
+		"cancel_lap":
+			if car["phase"] != Phase.OUT_LAP and car["phase"] != Phase.FLYING:
+				return false
+			cancel(i, "call")
 		"pace":
 			var pace := Rules.PACES.find(str(call_.get("value", "")))
-			if pace < 0 or car["phase"] >= Phase.FLYING:
+			if pace < 0:
 				return false
 			car["pace"] = pace
+		"auto":
+			var value := str(call_.get("value", ""))
+			if not value in ["on", "off"]:
+				return false
+			car["auto"] = value == "on"
+			car["go_at"] = QualifyingCrew.next_run(self, i)
 		_:
 			return false
 	return true
 
 
-func _send(i: int, tire: int, why: String) -> void:
+## Whether a car can leave the garage now.
+func can_send(i: int) -> bool:
 	var car := _cars[i]
-	if tire < 0:
-		tire = Rules.Tire.SPRINT
-		if Rules.surface_loss(Rules.Tire.WET, wetness, track.wet_grip) < Rules.surface_loss(tire, wetness, track.wet_grip) + Rules.TIRE_FRESH[tire]:
-			tire = Rules.Tire.WET
-	car["tire"] = tire
+	return car["phase"] == Phase.GARAGE and car["runs"] < ATTEMPTS and t >= car["ready_at"] and t <= last_call
+
+
+func send(i: int, tire: int, laps: int, chosen: Vector2i, why: String) -> void:
+	var car := _cars[i]
+	car["tire"] = tire if tire >= 0 else best_tire()
+	car["gears"] = chosen.x
+	car["aero"] = chosen.y
+	car["run_laps"] = laps
+	car["lap"] = 0
 	car["phase"] = Phase.OUT_LAP
 	car["dist"] = track.pit_exit - track.length
 	car["from"] = car["dist"]
 	car["speed"] = track.pit_limit
 	car["sent_at"] = t
-	_log("sent_out", i, why, {"tire": Rules.TIRES[tire]})
+	_log("sent_out", i, why, {"tire": Rules.TIRES[car["tire"]], "laps": laps})
+
+
+## Gives up the lap. On the way out no flying lap has begun, so that attempt can be used again.
+func cancel(i: int, why: String) -> void:
+	_log("lap_cancelled", i, why)
+	_head_in(i)
+
+
+## The quicker tire for one lap on the track as it is now.
+func best_tire() -> int:
+	var wet := Rules.surface_loss(Rules.Tire.WET, wetness, track.wet_grip) + Rules.TIRE_FRESH[Rules.Tire.WET]
+	var dry := Rules.surface_loss(Rules.Tire.SPRINT, wetness, track.wet_grip) + Rules.TIRE_FRESH[Rules.Tire.SPRINT]
+	return Rules.Tire.WET if wet < dry else Rules.Tire.SPRINT
 
 
 func _step() -> void:
@@ -156,19 +207,21 @@ func _step() -> void:
 	if (rain > 0.03) != _raining:
 		_raining = not _raining
 		_log("rain_start" if _raining else "rain_stop")
+	if t >= duration and t - DT < duration:
+		_log("flag")
 	for i in _cars.size():
 		var car := _cars[i]
 		car["from"] = car["dist"]
 		car["from_lateral"] = car["lateral"]
 		car["lateral"] = move_toward(car["lateral"], 0.0 if car["phase"] == Phase.FLYING else 0.6, 0.1)
-		if car["phase"] == Phase.GARAGE:
-			var rival: bool = not _fixed[i]["is_player"]
-			# Rivals hurry out when the first drops fall, and everyone goes at the last call.
-			var hurry: bool = rival and rain > 0.03 and wetness < 0.15
-			if t >= last_call:
-				_send(i, -1, "last_call")
-			elif rival and (t >= car["go_at"] or hurry):
-				_send(i, -1, "rain" if hurry and t < car["go_at"] else "plan")
+		if car["phase"] == Phase.OUT_LAP and t >= duration:
+			_head_in(i)
+		elif car["phase"] == Phase.GARAGE and can_send(i):
+			if car["auto"] or not _fixed[i]["is_player"]:
+				QualifyingCrew.think(self, i)
+			elif car["laps"].is_empty() and t > last_call - DT:
+				# Nobody is left without a time by accident.
+				send(i, -1, 1, Vector2i(car["gears"], car["aero"]), "last_call")
 	# Work out every car's speed from where all of them were, then move them together.
 	var speeds: Array[float] = []
 	for i in _cars.size():
@@ -184,11 +237,13 @@ func _speed(i: int) -> float:
 	var road := track.speed_at(car["dist"] + car["speed"] * DT)
 	if car["phase"] != Phase.FLYING:
 		return minf(road * SLOW_LAP, car["speed"] + 25.0 * DT)
-	var free := road / (1.0 + _loss(i) * 0.01)
+	var free := road / (1.0 + (_loss(i) + track.setup_feel(car["dist"], car["gears"], car["aero"])) * 0.01)
 	if car["slip_at"] >= 0.0 and car["dist"] >= car["slip_at"]:
 		car["slip_at"] = -1.0
 		car["delay"] = car["mistake"]
-		_log("mistake", i, "pace" if car["pace"] == Rules.Pace.ATTACK else "driver", {"seconds": snappedf(car["mistake"], 0.1)})
+		_log("mistake", i, "pace" if car["lap_pace"] == Rules.Pace.ATTACK else "driver", {"seconds": snappedf(car["mistake"], 0.1)})
+		if car["auto"] or not _fixed[i]["is_player"]:
+			QualifyingCrew.after_mistake(self, i)
 	if car["delay"] > 0.0:
 		car["delay"] = maxf(0.0, car["delay"] - DT * 0.5)
 		free *= 0.5
@@ -201,18 +256,43 @@ func _speed(i: int) -> float:
 		var gap := fposmod(other["dist"] - car["dist"], track.length)
 		var reach: float = car["speed"] * 1.6
 		if gap < reach:
-			worst = maxf(worst, 1.0 - gap / reach)
+			worst = maxf(worst, (1.0 - gap / reach) * (1.0 if other["phase"] == Phase.FLYING else SLOW_CAR_TRAFFIC))
 	car["traffic"] += worst * TRAFFIC_LOSS * track.dirty_air * DT
 	return minf(free * (1.0 - worst * TRAFFIC_LOSS * track.dirty_air), car["speed"] + 27.0 * DT)
+
+
+## How much slower the track is than it will be at the end, in percent.
+func green_loss(when: float) -> float:
+	# Most of the grip comes early on, while the track is dusty.
+	var left := maxf(0.0, 1.0 - when / duration)
+	return GREEN_TRACK_LOSS * track.evolution * left * left
+
+
+## Tire wear halfway round a flying lap of a run, counting from 1.
+func wear_on_lap(i: int, lap: int, tire: int) -> float:
+	var per_lap: float = Rules.wear_per_m(tire, track.tire_wear, track.race_m) * track.length * _fixed[i]["care"]
+	return per_lap * (lap - 0.5 + OUT_LAP_WEAR)
+
+
+## What a flying lap of a run loses to its tires and the fuel for the laps after it, in percent.
+func run_loss(i: int, lap: int, run_laps: int, tire: int) -> float:
+	return Rules.tire_loss(tire, wear_on_lap(i, lap, tire)) + FUEL_LAP_LOSS * (run_laps - lap) \
+		+ (COLD_LOSS * track.tire_warmup if lap == 1 else 0.0)
 
 
 func _loss(i: int) -> float:
 	var car := _cars[i]
 	var fixed := _fixed[i]
-	var green := GREEN_TRACK_LOSS * track.evolution * maxf(0.0, 1.0 - t / duration)
-	return fixed["loss"] + green + Rules.tire_loss(car["tire"], 0.05) \
+	var noise: float = 0.2 * (1.4 - fixed["nerve"] * 0.008) * Rolls.bell(session_seed, Rolls.Stream.LAP_NOISE, i, _moment(car, 0))
+	return fixed["loss"] + noise + green_loss(t) + run_loss(i, car["lap"], car["run_laps"], car["tire"]) \
 		+ Rules.surface_loss(car["tire"], wetness, track.wet_grip) - (fixed["wet"] - 50.0) * Rules.WET_PER_POINT * wetness \
-		+ Rules.PACE_LOSS[car["pace"]] * 0.6 + Rules.setup_loss(fixed["setup"], track.power_share, wetness)
+		+ Rules.PACE_LOSS[car["lap_pace"]] * PACE_GAIN \
+		+ Rules.setup_loss(car["gears"], car["aero"], track.gear_need, track.power_share, wetness)
+
+
+## A number for one roll of the dice on one lap of one run.
+static func _moment(car: Dictionary, which: int) -> int:
+	return 100 + int(car["runs"]) * 32 + int(car["lap"]) * 8 + which
 
 
 func _move(i: int, speed: float) -> void:
@@ -223,31 +303,102 @@ func _move(i: int, speed: float) -> void:
 	var before: float = car["dist"]
 	car["speed"] = speed
 	car["dist"] = before + moved
-	var line := 0.0 if car["phase"] == Phase.OUT_LAP else track.length
-	if car["phase"] != Phase.IN_LAP and car["dist"] >= line:
-		var when: float = t - DT * (car["dist"] - line) / maxf(0.001, moved)
-		if car["phase"] == Phase.OUT_LAP:
-			car["phase"] = Phase.FLYING
-			car["lap_from"] = when
-			car["wetness"] = wetness
-			_plan_mistake(i)
-			_log("flying_lap", i)
-		else:
-			car["phase"] = Phase.IN_LAP
-			car["time"] = when - car["lap_from"]
-			_log("lap_set", i, "", {"time": car["time"], "position": _order().find(i) + 1})
-	elif car["phase"] == Phase.IN_LAP and car["dist"] >= track.length + track.pit_entry:
-		car["phase"] = Phase.DONE
-		car["speed"] = 0.0
+	if car["phase"] == Phase.IN_LAP:
+		if car["dist"] >= car["in_at"]:
+			_into_garage(i)
+		return
+	if car["phase"] == Phase.OUT_LAP:
+		if car["dist"] >= 0.0:
+			car["runs"] += 1
+			_start_lap(i, _when(car["dist"], moved))
+		return
+	car["top"] = maxf(car["top"], speed)
+	var sector: int = car["sectors"].size()
+	var line: float = (car["lap"] - 1) * track.length + track.sector_ends[sector]
+	if car["dist"] < line:
+		return
+	var when := _when(car["dist"] - line, moved)
+	var so_far := 0.0
+	for seconds: float in car["sectors"]:
+		so_far += seconds
+	car["sectors"].append(when - car["lap_from"] - so_far)
+	if car["sectors"].size() == track.sector_ends.size():
+		_finish_lap(i, when)
+
+
+## The exact moment a car crossed a line it is now `past` metres beyond.
+func _when(past: float, moved: float) -> float:
+	return t - DT * past / maxf(0.001, moved)
+
+
+func _start_lap(i: int, when: float) -> void:
+	var car := _cars[i]
+	car["phase"] = Phase.FLYING
+	car["lap"] += 1
+	car["lap_from"] = when
+	car["lap_pace"] = car["pace"]
+	car["wetness"] = wetness
+	car["sectors"] = []
+	car["top"] = 0.0
+	car["traffic"] = 0.0
+	car["mistake"] = 0.0
+	car["delay"] = 0.0
+	car["slip_at"] = -1.0
+	_plan_mistake(i)
+	_log("flying_lap", i, "", {"lap": car["lap"], "laps": car["run_laps"]})
+
+
+func _finish_lap(i: int, when: float) -> void:
+	var car := _cars[i]
+	var time: float = when - car["lap_from"]
+	car["laps"].append({
+		"run": car["runs"], "lap": car["lap"], "time": time, "sectors": car["sectors"], "top_speed": car["top"],
+		"tire": Rules.TIRES[car["tire"]], "gears": Rules.GEARS[car["gears"] + 1], "aero": Rules.AEROS[car["aero"] + 1],
+		"pace": Rules.PACES[car["lap_pace"]], "at": when, "sent_at": car["sent_at"],
+		"wetness": (car["wetness"] + wetness) * 0.5, "track_gain": clampf(when / duration, 0.0, 1.0),
+		"traffic": car["traffic"], "mistake": car["mistake"] if car["slip_at"] < 0.0 else 0.0,
+	})
+	var improved: bool = car["best"] < 0 or time < car["laps"][car["best"]]["time"]
+	if improved:
+		car["best"] = car["laps"].size() - 1
+	_log("lap_set", i, "", {"time": time, "position": _order().find(i) + 1, "improved": improved})
+	if car["lap"] < car["run_laps"] and when < duration:
+		_start_lap(i, when)
+	else:
+		_head_in(i)
+
+
+## Slows down and comes back to the garage the next time round.
+func _head_in(i: int) -> void:
+	var car := _cars[i]
+	car["phase"] = Phase.IN_LAP
+	var ahead := fposmod(track.pit_entry - car["dist"], track.length)
+	# Too close to slow down for the pit lane, so it takes another lap.
+	car["in_at"] = car["dist"] + ahead + (track.length if ahead < 150.0 else 0.0)
+
+
+func _into_garage(i: int) -> void:
+	var car := _cars[i]
+	car["speed"] = 0.0
+	car["phase"] = Phase.DONE if car["runs"] >= ATTEMPTS else Phase.GARAGE
+	car["ready_at"] = t + TURNAROUND_S
+	car["go_at"] = QualifyingCrew.next_run(self, i)
+	_log("back_in", i)
 
 
 func _plan_mistake(i: int) -> void:
 	var car := _cars[i]
 	var s := Rolls.Stream.QUALI
-	var chance: float = 0.07 * Rules.PACE_MISTAKES[car["pace"]] * (1.6 - _fixed[i]["nerve"] * 0.012) * (1.0 + 1.5 * wetness)
-	if Rolls.unit(session_seed, s, i, 1) < chance:
-		car["mistake"] = Rolls.between(session_seed, s, i, 2, 0.3, 1.8)
-		car["slip_at"] = Rolls.between(session_seed, s, i, 3, 0.1, 0.85) * track.length
+	var chance: float = 0.08 * Rules.PACE_MISTAKES[car["lap_pace"]] * (1.6 - _fixed[i]["nerve"] * 0.012) * (1.0 + 1.5 * wetness) \
+		* (PUSH_MISTAKES if car["lap_pace"] == Rules.Pace.ATTACK else 1.0)
+	if Rolls.unit(session_seed, s, i, _moment(car, 1)) < chance:
+		car["mistake"] = Rolls.between(session_seed, s, i, _moment(car, 2), 0.3, 1.8)
+		car["slip_at"] = (car["lap"] - 1 + Rolls.between(session_seed, s, i, _moment(car, 3), 0.1, 0.85)) * track.length
+
+
+func best_time(i: int) -> float:
+	var car := _cars[i]
+	return car["laps"][car["best"]]["time"] if car["best"] >= 0 else 0.0
 
 
 ## Fastest first; cars without a time go last, better cars ahead.
@@ -256,8 +407,8 @@ func _order() -> Array[int]:
 	for i in _cars.size():
 		order.append(i)
 	order.sort_custom(func(a: int, b: int) -> bool:
-		var ta: float = _cars[a]["time"] if _cars[a]["time"] > 0.0 else INF
-		var tb: float = _cars[b]["time"] if _cars[b]["time"] > 0.0 else INF
+		var ta := best_time(a) if _cars[a]["best"] >= 0 else INF
+		var tb := best_time(b) if _cars[b]["best"] >= 0 else INF
 		if ta != tb:
 			return ta < tb
 		return a < b)
@@ -265,7 +416,7 @@ func _order() -> Array[int]:
 
 
 func _log(type: String, i: int = -1, reason: String = "", data: Dictionary = {}) -> void:
-	if is_finished() and type != "lap_set":
+	if is_finished():
 		return  # the session is over; its record is closed
 	var event := {"t": t, "lap": 1, "type": type, "car_id": _fixed[i]["car_id"] if i >= 0 else ""}
 	if reason != "":
@@ -280,7 +431,7 @@ func state() -> Dictionary:
 	var part := clampf(_pending / DT, 0.0, 1.0)
 	var list: Array[Dictionary] = []
 	var order := _order()
-	var best: float = _cars[order[0]]["time"]
+	var best := best_time(order[0])
 	for place in order.size():
 		var i := order[place]
 		var car := _cars[i]
@@ -291,9 +442,15 @@ func state() -> Dictionary:
 			"position": place + 1, "phase": PHASES[car["phase"]], "on_track": on_track,
 			"lap_m": fposmod(at, track.length) if on_track else 0.0, "lateral": lerpf(car["from_lateral"], car["lateral"], part),
 			"speed": car["speed"], "tire": Rules.TIRES[car["tire"]] if car["tire"] >= 0 else "",
-			"pace": Rules.PACES[car["pace"]], "time_s": car["time"],
-			"gap_best_s": car["time"] - best if car["time"] > 0.0 else 0.0,
+			"pace": Rules.PACES[car["pace"]], "time_s": best_time(i),
+			"gap_best_s": best_time(i) - best if car["best"] >= 0 else 0.0,
 			"lap_clock_s": maxf(0.0, t - car["lap_from"]) if car["phase"] == Phase.FLYING else 0.0,
+			"last_lap_s": car["laps"][-1]["time"] if not car["laps"].is_empty() else 0.0,
+			"sectors": car["sectors"].duplicate() if car["phase"] == Phase.FLYING else [],
+			"laps_set": car["laps"].size(), "run_lap": car["lap"] if car["phase"] == Phase.FLYING else 0, "run_laps": car["run_laps"],
+			"attempts_left": ATTEMPTS - car["runs"], "ready_s": maxf(0.0, car["ready_at"] - t) if car["phase"] == Phase.GARAGE else 0.0,
+			"can_send": can_send(i), "auto": car["auto"],
+			"gears": Rules.GEARS[car["gears"] + 1], "aero": Rules.AEROS[car["aero"] + 1],
 		})
 	var on_road := 0
 	for row in list:
@@ -305,25 +462,38 @@ func state() -> Dictionary:
 	}
 
 
+## Every lap a car has finished, in order: [{run, lap, time, sectors, top_speed, tire, gears, aero, pace,
+## at, sent_at, wetness, track_gain, traffic, mistake}]. A cancelled lap is not in it.
+func laps_of(car_id: String) -> Array[Dictionary]:
+	var laps: Array[Dictionary] = []
+	if _by_id.has(car_id):
+		laps.assign((_cars[_by_id[car_id]]["laps"] as Array).duplicate(true))
+	return laps
+
+
 func take_events() -> Array[Dictionary]:
 	var fresh := events.slice(_events_taken)
 	_events_taken = events.size()
 	return fresh
 
 
-## grid lists car ids, pole first. classification has the detail: [{position, car_id, team_id, driver_id, time, tire, sent_at, lost: {traffic, mistake}, wetness}]
+## grid lists car ids, pole first. classification has the detail, about each car's best lap unless it says
+## otherwise: [{position, car_id, team_id, driver_id, time, tire, gears, aero, sent_at, lost: {traffic, mistake}, wetness,
+## runs, laps}]. laps is as in laps_of(). A car that never finished a lap has time 0.
 func result() -> Dictionary:
 	var grid: Array[String] = []
 	var rows: Array[Dictionary] = []
 	for i in _order():
 		var car := _cars[i]
+		var best: Dictionary = car["laps"][car["best"]] if car["best"] >= 0 else {}
 		grid.append(_fixed[i]["car_id"])
 		rows.append({
 			"position": rows.size() + 1, "car_id": _fixed[i]["car_id"], "team_id": _fixed[i]["team_id"],
-			"driver_id": _fixed[i]["driver_id"], "time": car["time"],
-			"tire": Rules.TIRES[car["tire"]] if car["tire"] >= 0 else "", "sent_at": car["sent_at"],
-			"lost": {"traffic": snappedf(car["traffic"], 0.01), "mistake": snappedf(car["mistake"], 0.01)},
-			"wetness": snappedf(car["wetness"], 0.01),
+			"driver_id": _fixed[i]["driver_id"], "time": best_time(i), "tire": best.get("tire", ""),
+			"gears": best.get("gears", Rules.GEARS[car["gears"] + 1]), "aero": best.get("aero", Rules.AEROS[car["aero"] + 1]),
+			"sent_at": best.get("sent_at", -1.0),
+			"lost": {"traffic": snappedf(best.get("traffic", 0.0), 0.01), "mistake": snappedf(best.get("mistake", 0.0), 0.01)},
+			"wetness": snappedf(best.get("wetness", 0.0), 0.01), "runs": car["runs"], "laps": car["laps"].duplicate(true),
 		})
 	return {
 		"race_id": str(setup.get("race_id", "")), "track_id": track.id, "grid": grid, "classification": rows,
@@ -364,12 +534,13 @@ static func from_dict(saved: Dictionary) -> QualifyingSim:
 	var sim := QualifyingSim.new()
 	sim._prepare((d["setup"] as Dictionary).duplicate(true))
 	for saved_car: Variant in d["cars"]:
-		if not saved_car is Dictionary or not saved_car.has_all(["phase", "dist", "from", "speed", "tire", "pace", "time",
-				"lap_from", "traffic", "mistake", "delay", "sent_at", "wetness", "slip_at", "go_at", "lateral", "from_lateral"]):
+		if not saved_car is Dictionary or not saved_car.has_all(FRESH_CAR.keys()) or not saved_car["laps"] is Array:
 			return null
-		var car: Dictionary = saved_car.duplicate()
-		for whole: String in ["phase", "tire", "pace"]:
+		var car: Dictionary = saved_car.duplicate(true)
+		for whole in WHOLE:
 			car[whole] = int(car[whole])
+		if car["best"] >= car["laps"].size():
+			return null
 		sim._cars.append(car)
 	sim.tick = int(d["tick"])
 	sim.t = sim.tick * DT
@@ -383,6 +554,50 @@ static func from_dict(saved: Dictionary) -> QualifyingSim:
 	return sim
 
 
-## Brings an older save up to date. Version 1 is the first, so there is nothing to change yet.
-static func migrate(d: Dictionary, _from_version: int) -> Dictionary:
+## Brings an older save up to date. In version 1 each car had one lap in a session of a few minutes.
+## Such a session carries on as a full one, with every lap kept and the attempts still unused.
+static func migrate(d: Dictionary, from_version: int) -> Dictionary:
+	if from_version >= 2 or not d.get("cars") is Array or not RaceSim.setup_is_sound(d.get("setup")):
+		return d
+	d = d.duplicate()
+	var road := RoadModel.new(d["setup"]["track"])
+	var entries: Array = d["setup"]["entries"]
+	var cars := []
+	for i: int in d["cars"].size():
+		var old: Variant = d["cars"][i]
+		if not old is Dictionary or i >= entries.size():
+			return d
+		var car: Dictionary = old.merged(FRESH_CAR.duplicate(true))
+		var chosen := Rules.entry_setup(entries[i], Vector2i.ZERO)
+		car["gears"] = chosen.x
+		car["aero"] = chosen.y
+		car["lap_pace"] = car["pace"]
+		car["in_at"] = road.length + road.pit_entry
+		car["run_laps"] = 1
+		# Its attempt is used once the flying lap has begun.
+		car["runs"] = 1 if int(car["phase"]) >= Phase.FLYING else 0
+		car["lap"] = car["runs"]
+		if int(car["phase"]) == Phase.FLYING:
+			# Sector times were not kept, so share out the time so far by distance.
+			var clock: float = float(d["tick"]) * DT - car["lap_from"]
+			for end in road.sector_ends:
+				if car["dist"] >= end:
+					car["sectors"].append(clock * (end - (road.sector_ends[car["sectors"].size() - 1] if car["sectors"].size() > 0 else 0.0)) / car["dist"])
+		if int(car["phase"]) == Phase.DONE:
+			car["phase"] = Phase.GARAGE
+		if float(car.get("time", 0.0)) > 0.0:
+			car["best"] = 0
+			var part: float = car["time"] / road.length
+			car["laps"] = [{
+				"run": 1, "lap": 1, "time": car["time"], "top_speed": 0.0,
+				"sectors": [part * road.sector_ends[0], part * (road.sector_ends[1] - road.sector_ends[0]), part * (road.length - road.sector_ends[1])],
+				"tire": Rules.TIRES[int(car["tire"])], "gears": Rules.GEARS[chosen.x + 1], "aero": Rules.AEROS[chosen.y + 1],
+				"pace": Rules.PACES[int(car["pace"])], "at": car["lap_from"] + car["time"], "sent_at": car["sent_at"],
+				"wetness": car["wetness"], "track_gain": clampf((car["lap_from"] + car["time"]) / SESSION_S, 0.0, 1.0),
+				"traffic": car["traffic"], "mistake": car["mistake"],
+			}]
+		car.erase("time")
+		cars.append(car)
+	d["cars"] = cars
+	d["version"] = 2
 	return d

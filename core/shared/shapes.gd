@@ -20,7 +20,8 @@ const SHAPES := {
 		"car_id": "text", "team_id": "text", "team_name": "text", "color": "color",
 		"paint?": "color", "trim?": "color", "is_player": "flag", "driver": "driver", "car": "car", "crew": "crew",
 		"habits": "habits", "style?": "text", "reads?": "dict", "grid?": "whole", "start_tire?": "sprint|steady|wet",
-		"setup?": "signed", "plan?": "[planned_stop]", "practice?": "dict",
+		"setup?": "signed", "gears?": "acceleration|neutral|top_speed", "aero?": "cornering|neutral|straights",
+		"plan?": "[planned_stop]", "practice?": "dict",
 	},
 	"pit_lane": {"entry_m": "number", "exit_m": "number", "points": "list"},
 	"track": {
@@ -33,8 +34,9 @@ const SHAPES := {
 		"rules": "dict", "player_team_id": "text", "track": "track", "entries": "[entry]",
 	},
 	"command": {
-		"type": "pace|pit|cancel_pit|order|answer|send", "car_id": "text", "value?": "text",
-		"tire?": "sprint|steady|wet", "crew?": "careful|quick",
+		"type": "pace|pit|cancel_pit|order|answer|send|cancel_lap|auto", "car_id": "text", "value?": "text",
+		"tire?": "sprint|steady|wet", "crew?": "careful|quick", "laps?": "whole",
+		"gears?": "acceleration|neutral|top_speed", "aero?": "cornering|neutral|straights",
 	},
 	"car_state": {
 		"car_id": "text", "driver_id": "text", "team_id": "text", "position": "whole",
@@ -53,7 +55,10 @@ const SHAPES := {
 		"car_id": "text", "driver_id": "text", "team_id": "text", "position": "whole",
 		"phase": "garage|out_lap|flying|in_lap|done", "on_track": "flag", "lap_m": "number",
 		"lateral": "signed", "speed": "number", "tire": "text", "pace": "save|steady|attack",
-		"time_s": "number", "gap_best_s": "number", "lap_clock_s": "number",
+		"time_s": "number", "gap_best_s": "number", "lap_clock_s": "number", "last_lap_s": "number",
+		"sectors": "list", "laps_set": "whole", "run_lap": "whole", "run_laps": "whole", "attempts_left": "whole",
+		"ready_s": "number", "can_send": "flag", "auto": "flag", "gears": "acceleration|neutral|top_speed",
+		"aero": "cornering|neutral|straights",
 	},
 	"qualifying_state": {
 		"t": "number", "duration": "number", "last_call_s": "number", "phase": "qualifying|finished",

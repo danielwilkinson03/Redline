@@ -143,9 +143,10 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 		tire = info["booked"]["tire"]
 		if not _suits(sim, car.pit_tire):
 			tire = "steady" if car.pit_tire == Rules.Tire.WET else "wet"
+	var tire_word: String = Rules.TIRE_WORDS[tire]
 	var back := places_words(info["places"])
 	var pit := {"id": "pit", "title": "Pit %s" % ("this lap" if int(info["lap"]) == car.laps_done + 1 else "next lap"),
-		"note": "Fresh %s tires. Back out %s if no one else stops" % [tire, back],
+		"note": "Fresh %s tires. Back out %s if no one else stops" % [tire_word, back],
 		"commands": [{"type": "pit", "car_id": car.car_id, "tire": tire, "crew": "careful"}]}
 	var stay := {"id": "stay", "title": "Stay out", "note": "Hold %s for now" % ordinal(car.position), "commands": []}
 	var text := ""
@@ -166,8 +167,8 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 			if tire == info["booked"]["tire"]:
 				pit["commands"] = []
 			else:
-				text = "The plan says stop now, but %s tires are wrong for this track. I would take %s ones." % [info["booked"]["tire"], tire]
-				pit["title"] = "Stop for %s tires" % tire
+				text = "The plan says stop now, but %s tires are wrong for this track. I would take %s ones." % [Rules.TIRE_WORDS[info["booked"]["tire"]], tire_word]
+				pit["title"] = "Stop for %s tires" % tire_word
 			stay["title"] = "Stay out longer"
 			stay["note"] = "You choose when to stop instead"
 			stay["commands"] = [{"type": "cancel_pit", "car_id": car.car_id}]
@@ -175,7 +176,7 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 			var spoke: bool = car.asked_tires == car.stops and car.said.get("kind", "") != "silent"
 			text = ("%s's tires are finished now. Every lap on them costs more." if spoke \
 				else "%s hasn't said a word, but those tires are finished.") % name
-			stay["title"] = "Stay out and save"
+			stay["title"] = "Stay out and conserve"
 			stay["note"] = "Drive gently and hold %s for now" % ordinal(car.position)
 			stay["commands"] = [{"type": "pace", "car_id": car.car_id, "value": "save"}]
 		"trouble":
@@ -185,7 +186,7 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 			stay = {"id": "stay", "title": "Keep racing", "note": "Hold the pace and hope", "commands": []}
 		"fuel":
 			text = "We are using too much fuel. At this pace I will have to slow down before the end."
-			pit = {"id": "save", "title": "Save fuel now", "note": "A little slower on every lap",
+			pit = {"id": "save", "title": "Conserve fuel now", "note": "A little slower on every lap",
 				"commands": [{"type": "pace", "car_id": car.car_id, "value": "save"}]}
 			stay = {"id": "stay", "title": "Keep this pace", "note": "Slow down later instead", "commands": []}
 	return {"id": key, "car_id": car.car_id, "kind": kind, "lap": int(info["lap"]) if kind not in ["trouble", "fuel"] else car.laps_done + 1,
@@ -204,7 +205,7 @@ static func _put_driver(key: String, sim: RaceSim, car: Car, state: Dictionary, 
 			var info := RaceForecast.stop(sim, car.car_id)
 			text = "These tires are nearly finished. I want to stop."
 			agree["title"] = "Pit %s" % ("this lap" if int(info["lap"]) == car.laps_done + 1 else "next lap")
-			agree["note"] = "Fresh %s tires. Back out %s if no one else stops" % [info["tire"], places_words(info["places"])]
+			agree["note"] = "Fresh %s tires. Back out %s if no one else stops" % [Rules.TIRE_WORDS[info["tire"]], places_words(info["places"])]
 			agree["commands"][0].merge({"tire": info["tire"], "crew": "careful"})
 			stay["title"] = "Stay out"
 			stay["note"] = "Hold %s for now. Costs trust if they are right" % ordinal(car.position)

@@ -14,6 +14,7 @@ const Rivals := preload("res://core/race/race_rivals.gd")
 const Radio := preload("res://core/race/driver_radio.gd")
 const Doubt := preload("res://core/insight/insight_doubt.gd")
 const TireForecast := preload("res://core/insight/tire_forecast.gd")
+const SetupAdvice := preload("res://core/insight/setup_advice.gd")
 
 const SAVE_VERSION := 2
 const DT := 0.25
@@ -127,18 +128,17 @@ func _make_car(entry: Dictionary, index: int) -> Car:
 	car.read_stop = float(reads.get("stop", 0.0))
 	car.read_rain = float(reads.get("rain", 0.0))
 	car.grid = int(entry.get("grid", 0))
-	car.setup = clampf(float(entry.get("setup", _usual_setup(index))), -1.0, 1.0)
+	var chosen := Rules.entry_setup(entry, SetupAdvice.best_guess(track, setup, index, weather.start_wetness))
+	car.gears = chosen.x
+	car.aero = chosen.y
 	car.rating_loss = Rules.rating_loss(float(driver.get("speed", 50)), float(ratings.get("power", 50)),
 		float(ratings.get("grip", 50)), track.power_share, track.grip_share) \
 		+ 0.3 * Rolls.bell(race_seed, Rolls.Stream.FORM, index)
-	# A car set up for grip looks after its tires.
-	car.wear_factor = Rules.care_factor(car.tire_care) * (1.0 + 0.06 * car.setup)
-	car.launch = 1.0 + 0.1 * Rolls.bell(race_seed, Rolls.Stream.LAUNCH, index) + (car.nerve - 50.0) * 0.0008
+	# Cornering grip looks after the tires. Short gears get away well at the start.
+	car.wear_factor = Rules.care_factor(car.tire_care) * (1.0 + 0.015 * car.aero)
+	car.launch = 1.0 + 0.1 * Rolls.bell(race_seed, Rolls.Stream.LAUNCH, index) + (car.nerve - 50.0) * 0.0008 \
+		- 0.02 * car.gears
 	return car
-
-
-func _usual_setup(index: int) -> float:
-	return Rules.ideal_setup(track.power_share, 0.0) + 0.5 * Rolls.bell(race_seed, Rolls.Stream.FORM, index, 1)
 
 
 func _line_up() -> void:
@@ -374,7 +374,7 @@ func _refresh_losses(car: Car) -> void:
 	l[Rules.Loss.FUEL] = Rules.FUEL_WEIGHT * track.fuel_use * car.fuel / _tank \
 		+ (Rules.FUEL_SHORT_LOSS if car.fuel_short else 0.0)
 	l[Rules.Loss.TROUBLE] = Rules.TROUBLE_LOSS if car.trouble else 0.0
-	l[Rules.Loss.SETUP] = Rules.setup_loss(car.setup, track.power_share, wetness)
+	l[Rules.Loss.SETUP] = Rules.setup_loss(car.gears, car.aero, track.gear_need, track.power_share, wetness)
 	var noise := 0.35 * (1.4 - car.nerve * 0.008) * Rolls.bell(race_seed, Rolls.Stream.LAP_NOISE, car.index, car.laps_done)
 	var total := car.rating_loss + noise
 	for cause: int in [Rules.Loss.TIRES, Rules.Loss.SURFACE, Rules.Loss.PACE, Rules.Loss.FUEL, Rules.Loss.TROUBLE, Rules.Loss.SETUP]:
@@ -712,7 +712,8 @@ func _try_passing(car: Car, before: float, after: float) -> void:
 			if car.ask.is_empty():
 				Radio.ask(self, car, "release", target.index)
 		return
-	var push := edge * 0.9 + (car.racecraft - target.racecraft) * 0.014 + (car.setup - target.setup) * 0.2 \
+	var push := edge * 0.9 + (car.racecraft - target.racecraft) * 0.014 + (car.aero - target.aero) * 0.12 \
+		+ (car.gears - target.gears) * 0.03 \
 		+ (car.aggression - 0.5) * 0.3
 	var chance := track.zone_ease[zone] / (1.0 + exp(-(push - 1.0) / 0.55))
 	var n := car.laps_done * 16 + zone

@@ -8,6 +8,8 @@ const LATERAL := 40.0  # sideways acceleration at low speed, m/s^2
 const DOWNFORCE := 0.0085  # extra sideways acceleration for each (m/s)^2
 const ACCELERATION := 25.0
 const BRAKING := 50.0
+const FAST := 70.0  # above this a long gear helps
+const PULLING := 60.0  # speeding up from below this, a short one does
 
 var id: String
 var length: float
@@ -18,6 +20,12 @@ var speeds: PackedFloat32Array
 var times: PackedFloat32Array  # normal seconds from the start line to each cell
 var cell: float
 var cells: int
+
+var sector_ends: PackedFloat32Array
+var gear_need: float  # the gears that suit this track, from -1 (acceleration) to 1 (top speed)
+# Where on the lap each setup choice helps, as loss in percent. Each averages 0 over a lap.
+var _aero_feel: PackedFloat32Array
+var _gear_feel: PackedFloat32Array
 
 var zone_starts: PackedFloat32Array
 var zone_ends: PackedFloat32Array
@@ -57,6 +65,10 @@ func _init(track: Dictionary) -> void:
 	laps = int(track.get("race_laps", 14))
 	race_m = length * laps
 	_build_speeds(track.get("points", []))
+	_study_setup()
+	for end: float in track.get("sectors_m", [length / 3.0, length * 2.0 / 3.0]):
+		sector_ends.append(end)
+	sector_ends.append(length)
 
 	for zone: Dictionary in track.get("overtaking_zones", []):
 		zone_starts.append(fposmod(float(zone["start_m"]), length))
@@ -101,6 +113,13 @@ func speed_at(distance: float) -> float:
 	var x := fposmod(distance, length) / cell
 	var i := int(x)
 	return lerpf(speeds[i % cells], speeds[(i + 1) % cells], x - i)
+
+
+## How a setup changes the speed at one place, as loss in percent. Low drag gains on the straights and
+## gives it back in the corners. Over a whole lap it comes to nothing: Rules.setup_loss() is the rest.
+func setup_feel(distance: float, gears: int, aero: int) -> float:
+	var c := int(fposmod(distance, length) / cell) % cells
+	return gears * _gear_feel[c] + aero * _aero_feel[c]
 
 
 ## Normal seconds to reach a distance from the start line. The difference between two cars'
@@ -168,6 +187,26 @@ func _build_speeds(points: Array) -> void:
 	for c in cells:
 		times.append(lap_time)
 		lap_time += cell / ((speeds[c] + speeds[(c + 1) % cells]) * 0.5)
+
+
+func _study_setup() -> void:
+	var fast := 0.0
+	var pulling := 0.0
+	var aero_sum := 0.0
+	for c in cells:
+		var next := speeds[(c + 1) % cells]
+		var seconds := cell / ((speeds[c] + next) * 0.5)
+		var pulls := 1.0 if next > speeds[c] + 0.05 and speeds[c] < PULLING else 0.0
+		var quick := 1.0 if speeds[c] > FAST else 0.0
+		fast += quick * seconds
+		pulling += pulls * seconds
+		_gear_feel.append(1.5 * (pulls - quick))
+		_aero_feel.append(-4.0 * speeds[c] / TOP_SPEED)
+		aero_sum += _aero_feel[c] * seconds
+	gear_need = clampf((fast - pulling) / lap_time * 2.3 - 0.33, -1.0, 1.0)
+	for c in cells:
+		_gear_feel[c] -= 1.5 * (pulling - fast) / lap_time
+		_aero_feel[c] -= aero_sum / lap_time
 
 
 static func _flat(p: Array) -> Vector2:

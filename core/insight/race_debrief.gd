@@ -327,14 +327,14 @@ func _why_passed(m: Dictionary) -> String:
 	var cause: String = m["slip"]
 	var text := "%s slipped up. Cause: %s." % [_name(m["car_id"]), MISTAKE_WORDS.get(cause, "a small error")]
 	if cause == "pace":
-		text += " Attacking makes mistakes about twice as likely."
+		text += " Pushing makes mistakes about twice as likely."
 	return text
 
 
 func _stop_words(m: Dictionary) -> Dictionary:
 	var driver := _name(m["car_id"])
 	var stop: Dictionary = stops_of(_result, m["car_id"])[m["stop"]]
-	var title := "%s stopped on lap %d for %s tires" % [driver, stop["lap"], stop["tire"]]
+	var title := "%s stopped on lap %d for %s tires" % [driver, stop["lap"], Rules.TIRE_WORDS[stop["tire"]]]
 	var parts: Array[String] = []
 	if stop["error"]:
 		title = "A slow stop for %s on lap %d" % [driver, stop["lap"]]

@@ -45,15 +45,19 @@ func _run(windows: Dictionary) -> void:
 	var sim: QualifyingSim = session.start_live("qualifying")
 	if sim == null:
 		return
-	var times := []
+	var last_sent := -APART_S
+	var runs := {}
 	for car_id: String in windows:
-		times.append([RaceWeekend.WINDOWS[windows[car_id]] * sim.last_call, car_id])
-	times.sort()
-	for i in range(1, times.size()):
-		times[i][0] = maxf(times[i][0], times[i - 1][0] + APART_S)
-	for time: Array in times:
-		sim.advance(time[0] - sim.t)
-		sim.command({"type": "send", "car_id": time[1]})
+		runs[car_id] = RaceWeekend.RUNS[windows[car_id]].duplicate()
+	while not sim.is_finished():
+		for car_id: String in runs:
+			if runs[car_id].is_empty() or sim.t < runs[car_id][0] * sim.last_call or sim.t < last_sent + APART_S:
+				continue
+			# Refused until the car is back in the garage and ready.
+			if sim.command({"type": "send", "car_id": car_id}.merged(QualifyingAdvice.run(sim, car_id))):
+				runs[car_id].pop_front()
+				last_sent = sim.t
+		sim.advance(1.0)
 	session.career.weekend["windows"] = windows.duplicate()
 	_finish(sim)
 

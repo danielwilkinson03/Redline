@@ -88,6 +88,41 @@ func test_whole_games_from_every_version_still_load() -> void:
 		check_equal(session.team.validate(), [], game)
 
 
+## qualifying_1.sav was closed in the middle of the first kind of qualifying, with one lap for each car,
+## and qualifying_2.sav during the timed session. Add one when QualifyingSim.SAVE_VERSION goes up.
+func test_games_closed_in_qualifying_still_load() -> void:
+	var newest := "%s/qualifying_%d.sav" % [FIXTURES, QualifyingSim.SAVE_VERSION]
+	if OS.get_environment("REDLINE_WRITE_FIXTURE") == "qualifying" and not FileAccess.file_exists(newest):
+		var made := _at_the_race()
+		made.start_live("qualifying")
+		made.live.advance(300.0)
+		made.save(1, "test")
+		DirAccess.copy_absolute(store.read_all("one")[0]["path"], newest)
+	for version in range(1, QualifyingSim.SAVE_VERSION + 1):
+		store.erase("one")
+		_check_qualifying("qualifying_%d.sav" % version, [131.5, 300.0][version - 1])
+
+
+func _check_qualifying(game: String, at: float) -> void:
+	check(FileAccess.file_exists(FIXTURES + "/" + game), "missing " + game)
+	DirAccess.make_dir_recursive_absolute(ROOT + "/one")
+	DirAccess.copy_absolute(FIXTURES + "/" + game, ROOT + "/one/live_0.sav")
+	var result := GameSession.resume(store, "one", parts, data["tracks"])
+	check_equal(result["error"], "")
+	check_equal(result["notices"], [])
+	var session: GameSession = result["session"]
+	check(session != null and session.live is QualifyingSim, "qualifying was lost")
+	if session == null or not session.live is QualifyingSim:
+		return
+	check_near(session.live.t, at, 1.0, "it went back to the start")
+	check_shape("qualifying_state", session.live.state())
+	session.live.run_to_end()
+	var rows: Array = session.finish_live()["result"]["classification"]
+	check(rows.all(func(r: Dictionary) -> bool: return r["time"] > 20.0), "a car has no time")
+	var race: RaceSim = session.start_live("race")
+	check_equal(race.state()["cars"][0]["car_id"], rows[0]["car_id"], "pole")
+
+
 func _at_the_race() -> GameSession:
 	var series: Array = data["series"].map(func(s: Dictionary) -> Dictionary:
 		return s.merged({"team_count": 10, "races": SeasonFormat.RACES[s["id"]]}))
