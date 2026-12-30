@@ -127,6 +127,10 @@ func test_track_and_scenery_stay_in_budget() -> void:
 	check(draws < 100, "the whole track needs %d draw calls" % draws)
 
 
+func test_tire_colors_match_the_screens() -> void:
+	check_equal(CarModel.TIRE_COLORS, preload("res://ui/parts/stint_bar.gd").FILL)
+
+
 func test_every_pit_piece_loads_by_name() -> void:
 	for piece: String in ["garage", "pit_stand", "crew_wheel_gun", "crew_tire", "crew_jack", "crew_board",
 			"crew_ready", "tire_cart", "loose_tire"]:

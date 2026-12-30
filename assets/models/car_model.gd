@@ -12,7 +12,8 @@ const SCENE := preload("res://assets/models/car/car.glb")
 const GROUND := preload("res://assets/models/materials/car_ground.tres")
 const CarDetail := preload("res://assets/models/materials/car_detail.gd")
 const WHEEL_RADIUS := 0.35
-const TIRE_COLORS := {"sprint": Color("#ff3b4e"), "steady": Color("#ffd23f"), "wet": Color("#3fa7ff")}
+## The same colors as the tire bars on screen, in ui/parts/stint_bar.gd.
+const TIRE_COLORS := {"sprint": Color("#e9d9b0"), "steady": Color("#8fae9f"), "wet": Color("#82ccf5")}
 
 static var _ground_mesh: PlaneMesh
 
