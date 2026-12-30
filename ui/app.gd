@@ -18,10 +18,13 @@ const SCREENS := {
 	"race": "",
 	"debrief": "",
 	"settings": "",
+	"new_career": "",
+	"season_end": "",
+	"job_offers": "",
 }
 
 ## The music for each screen; see assets/audio/sound.gd.
-const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "debrief": ""}
+const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "debrief": "", "season_end": ""}
 
 ## Sounds for decisions that spend money or start work, in place of the button's own.
 const ACTION_SOUNDS := {"sign_sponsor": "ui_money", "hire_staff": "ui_money", "build_part": "ui_upgrade", "expand_building": "ui_upgrade"}
@@ -34,6 +37,7 @@ var connector: UiConnector
 var _history: Array[String] = []
 var _host := Control.new()
 var _nav := NavBar.new()
+var _sample_note := MarginContainer.new()
 
 
 static func new_screen(id: String) -> UiScreen:
@@ -61,6 +65,11 @@ func _ready() -> void:
 	_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_host.clip_contents = true
 	stack.add_child(_host)
+	var note := Ui.text("Still being built: this screen shows made-up data.", "small", Look.MUTED)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sample_note.add_child(Ui.pad(note, Look.MARGIN, 16, Look.MARGIN, 16))
+	_sample_note.visible = false
+	stack.add_child(_sample_note)
 	stack.add_child(_nav)
 	_nav.picked.connect(func(id: String) -> void: go(id))
 	if ResourceLoader.exists("res://ui/connect/game.gd"):
@@ -75,7 +84,7 @@ func go(id: String) -> void:
 	if not SCREENS.has(id):
 		push_error("No screen called %s" % id)
 		return
-	if id == current:
+	if _route(id) == current:
 		return
 	# Tabs are places, not steps: back from any of them leads home, then out.
 	if SCREENS[id] != "":
@@ -105,7 +114,13 @@ func refresh() -> void:
 	screen.show_data(connector.get_data() if connector != null else sample(current))
 
 
-func _open(id: String) -> void:
+## Home gives way to the season's end or job offers when one of those is due.
+func _route(id: String) -> String:
+	return game.route(id) if game != null else id
+
+
+func _open(asked: String) -> void:
+	var id := _route(asked)
 	if connector != null:
 		connector.closing()
 	var old := screen
@@ -123,13 +138,19 @@ func _open(id: String) -> void:
 		UiSound.music(piece)
 	var path := "res://ui/connect/%s.gd" % id
 	if ResourceLoader.exists(path):
-		connector = load(path).new()
-		connector.app = self
-		connector.screen = next
+		var found: UiConnector = load(path).new()
+		if not found.needs_career() or (game != null and game.session != null):
+			connector = found
+			connector.app = self
+			connector.screen = next
+	# In a real career, never pass sample data off as real.
+	_sample_note.visible = connector == null and game != null and game.session != null
 	next.action.connect(_on_action.bind(next))
 	refresh()
 	if id == "debrief":
 		UiSound.music("win" if _won(next.data) else "result")
+	elif id == "season_end":
+		UiSound.music("win" if next.data.good else "result")
 	if old != null:
 		old.queue_free()
 	if not Look.reduce_motion:
@@ -172,6 +193,13 @@ func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> voi
 			UiSettings.put(action_name, payload.on)
 		"volume":
 			UiSound.set_volume(payload.which, payload.value)
+		# These three are only reached with sample data.
+		"continue_career":
+			go("home")
+		"new_career":
+			go("new_career")
+		"next_step", "quick_race":
+			go("prep")
 		"start_qualifying":
 			# Only reached while qualifying shows sample data.
 			screen.show_data.call_deferred(load("res://ui/sample/qualifying.gd").get_results())

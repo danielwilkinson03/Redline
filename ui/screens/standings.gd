@@ -27,3 +27,7 @@ func build() -> void:
 		if _table == "teams" and i + 1 == data.get("promoted", 0):
 			p.add_child(Ui.pad(Ui.text(data.promoted_note, "small", Look.GAIN), 0, 14, 0, 14))
 			p.add_child(Ui.rule())
+		var falling := int(data.get("relegated", 0))
+		if _table == "teams" and falling > 0 and i + 1 == rows.size() - falling:
+			p.add_child(Ui.pad(Ui.text(data.relegated_note, "small", Look.LIMIT), 0, 14, 0, 14))
+			p.add_child(Ui.rule())

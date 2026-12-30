@@ -32,12 +32,13 @@ func build() -> void:
 	var choices := Ui.col([], 20)
 	if data.get("continue") != null:
 		var c: Dictionary = data["continue"]
-		choices.add_child(Tap.words("Continue", "main", "play", c.get("note", "")).then(func() -> void: act("continue_career"); go("home")))
+		choices.add_child(Tap.words("Continue", "main", "play", c.get("note", "")).then(func() -> void: act("continue_career")))
 	choices.add_child(Tap.words("New career", "plain" if data.get("continue") != null else "main").then(func() -> void: act("new_career")))
-	choices.add_child(Ui.row([
-		Tap.words("Quick race").then(func() -> void: go("prep")),
-		Tap.words("Settings").then(func() -> void: go("settings")),
-	], 20))
+	var last := Ui.row([], 20)
+	if data.get("quick_race", false):
+		last.add_child(Tap.words("Quick race").then(func() -> void: act("quick_race")))
+	last.add_child(Tap.words("Settings").then(func() -> void: go("settings")))
+	choices.add_child(last)
 	if data.get("smoothness_test", false):
 		choices.add_child(Tap.words("Smoothness test", "bare").then(func() -> void: act("smoothness_test")))
 	if data.get("note", "") != "":

@@ -125,6 +125,14 @@ func erase(slot: String) -> void:
 	DirAccess.remove_absolute(folder)
 
 
+## Gives a slot a new name. The new name must be unused.
+func move(from: String, to: String) -> Error:
+	_known.erase(from)
+	_known.erase(to)
+	DirAccess.remove_absolute(_root.path_join(to))  # Only succeeds on an empty folder.
+	return DirAccess.rename_absolute(_root.path_join(from), _root.path_join(to))
+
+
 func _paths(slot: String, only_kind := "") -> Array[String]:
 	var paths: Array[String] = []
 	for kind: String in COPIES:

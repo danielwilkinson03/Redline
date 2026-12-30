@@ -6,6 +6,7 @@ static func get_data() -> Dictionary:
 	var drivers := [["Mira Solheim", "#6fd3ff", 36], ["Rafe Quill", "#7f8cff", 27], ["Otto Brandvik", "#6fd3ff", 25], ["Noor Castellane", "#7f8cff", 17], ["Sable Whitlock", "#ff8fb3", 16], ["Juno Pereval", "#ff8fb3", 13],
 		["Ines Okafor", SampleWorld.COLOR, 12], ["Bram Ostrow", "#b9f27c", 9], ["Tomas Vrel", SampleWorld.COLOR, 6], ["Ada Kinvara", "#d79bff", 5], ["Lio Marchetti-Vane", "#b9f27c", 3], ["Teo Lindqvist", "#d79bff", 0]]
 	return {"title": "Foundry Cup", "teams": _table(teams), "drivers": _table(drivers), "promoted": 1,
+		"relegated": 1, "relegated_note": "The team below this line drops a series",
 		"promoted_note": "The team above this line moves up to the Meridian Series"}
 
 
