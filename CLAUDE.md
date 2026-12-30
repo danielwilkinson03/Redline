@@ -1,16 +1,27 @@
 # Redline
 A mobile racing simulation and strategy game for Android phones. The player runs the team and watches the simulated race; they never steer a car.
-Starter guide: the repo has no code yet. Expand this file in the first build.
+Built with Godot 4.7.2 and GDScript. `tools/godot.sh` pins the version and downloads it on first use.
 
 ## Commands
-- Install, build, test and run: none yet. The first build must add them here, including a test command to run before every commit.
-- See it working: no way yet. The first build must let Claude open the game and take pictures of it at 1280 x 2856 px without Daniel's phone.
+- Test, before every commit: `tools/test.sh`. Add a word to run only matching files, such as `tools/test.sh race`.
+- See it working: `tools/shots.sh`, then open the pictures in `shots/`. It photographs each scene in `tests/screens` at 1280 x 2856 px. Add a word to take only matching ones. Needs `sudo apt-get install -y xvfb mesa-vulkan-drivers`.
+- Change a track: edit `tools/world/track_specs.py`, then run `python3 tools/world/build_tracks.py`. Never edit `data/tracks` by hand.
+- Anything else in Godot: `tools/godot.sh <arguments>`
+
+GitHub runs both on every pull request (`.github/workflows/check.yml`) and keeps the pictures as a download called `pictures`.
 
 ## Layout
+- `docs/ARCHITECTURE.md`: folders, who owns what, and the data that passes between them. Read before writing code.
+- `data/`: the starting world (teams, drivers, staff, sponsors, tracks). Fields are listed in `data/DATA_FORMAT.md`.
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
 - `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
 
 ## Rules
+### Code
+- `core/` holds the game's rules and runs without a screen. A test enforces this.
+- The same race setup and commands always give the same race.
+- Each new screen gets a scene in `tests/screens`.
+
 ### Phone and releases
 - Target and test device: Pixel 9 Pro (1280 x 2856 px, 495 ppi).
 - Daniel installs by tapping a download on the phone. Never require a computer or `adb`.
@@ -24,6 +35,7 @@ Starter guide: the repo has no code yet. Expand this file in the first build.
 ### Content
 - This repo is public. Tests, examples, screenshots and commit messages use made-up data, never Daniel's personal details.
 - Use made-up teams, drivers, cars, sponsors and tracks. No real racing names, logos or liveries. <!-- verify -->
+- An id in `data/` never changes or disappears once released: saved games refer to it.
 - Use only free assets and data. Record the source and license of each one in `docs/CREDITS.md`, created with the first asset.
 - Never present a guess as a real-world fact. If a number has no source, leave it out or label it an estimate on screen.
 - No ads, analytics, trackers or paid features.
