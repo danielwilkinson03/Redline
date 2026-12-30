@@ -52,7 +52,7 @@ static func _track_order(ids: Array[String], rounds: int, seed_text: String) -> 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(seed_text)
 	while order.size() < rounds:
-		var lap := ids.duplicate()
+		var lap: Array[String] = ids.duplicate()
 		for i in range(lap.size() - 1, 0, -1):
 			var j := rng.randi_range(0, i)
 			var held := lap[i]

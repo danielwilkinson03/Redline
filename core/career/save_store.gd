@@ -16,6 +16,8 @@ const COPIES := {"live": 3, "week": 2}
 const MAX_SET_ASIDE := 4
 
 var _root: String
+## {path: sequence} for each slot already looked at, so saving mid-race doesn't reread every copy.
+var _known := {}
 
 
 func _init(root := "user://saves") -> void:
@@ -53,37 +55,41 @@ func write(slot: String, kind: String, content: Dictionary) -> Error:
 	var made := DirAccess.make_dir_recursive_absolute(folder)
 	if made != OK:
 		return made
-	var newest := 0
-	for path: String in _paths(slot):
-		newest = maxi(newest, _sequence(path))
+	var known := _sequences(slot)
+	var newest: int = known.values().max()
 	var target := ""
-	var oldest := 0
-	for path: String in _paths(slot, kind):
-		var sequence := _sequence(path)
-		if target.is_empty() or sequence < oldest:
+	for path in _paths(slot, kind):
+		if target.is_empty() or known[path] < known[target]:
 			target = path
-			oldest = sequence
 
 	var body := var_to_bytes({"sequence": newest + 1, "content": content})
+	var bytes := MARKER.to_ascii_buffer()
+	bytes.resize(12)
+	bytes.encode_u32(8, body.size())
+	bytes.append_array(_digest(body))
+	bytes.append_array(body)
+	# Until proven good, the copy being replaced counts as damaged.
+	known[target] = 0
 	var file := FileAccess.open(target, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
-	file.store_buffer(MARKER.to_ascii_buffer())
-	file.store_32(body.size())
-	file.store_buffer(_digest(body))
-	file.store_buffer(body)
+	file.store_buffer(bytes)
 	file.flush()
 	var error := file.get_error()
 	file.close()
 	if error != OK:
 		return error
-	return OK if _sequence(target) == newest + 1 else ERR_FILE_CORRUPT
+	if FileAccess.get_file_as_bytes(target) != bytes:
+		return ERR_FILE_CORRUPT
+	known[target] = newest + 1
+	return OK
 
 
 ## Moves away a save this version of the game can't use, in case a later version can.
 func set_aside(slot: String, path: String) -> void:
 	if keep_copy(slot, path):
 		DirAccess.remove_absolute(path)
+		_known.erase(slot)
 
 
 ## Copies a save out of reach of future writes. Returns true if a copy exists afterwards.
@@ -100,6 +106,7 @@ func keep_copy(slot: String, path: String) -> bool:
 
 ## Erases a career for good. Only call this when the player has confirmed it.
 func erase(slot: String) -> void:
+	_known.erase(slot)
 	var folder := _root.path_join(slot)
 	if not DirAccess.dir_exists_absolute(folder):
 		return
@@ -117,9 +124,14 @@ func _paths(slot: String, only_kind := "") -> Array[String]:
 	return paths
 
 
-## 0 for a missing or damaged file, so those are always replaced first.
-func _sequence(path: String) -> int:
-	return int(_read(path).get("sequence", 0))
+## The sequence of each copy in a slot. 0 means missing or damaged, so those are replaced first.
+func _sequences(slot: String) -> Dictionary:
+	if not _known.has(slot):
+		var found := {}
+		for path in _paths(slot):
+			found[path] = int(_read(path).get("sequence", 0))
+		_known[slot] = found
+	return _known[slot]
 
 
 func _read(path: String) -> Dictionary:
