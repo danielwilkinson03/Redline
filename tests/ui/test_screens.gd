@@ -124,6 +124,71 @@ func test_pit_choice_becomes_a_command() -> void:
 	check_equal(sent, [["command", {"type": "pit", "car_id": "kestrel_1", "tire": "sprint", "crew": "quick"}]])
 
 
+func test_leaving_a_race_needs_a_choice() -> void:
+	var s := await _open("race", "get_data")
+	var sent := []
+	s.action.connect(func(n: String, p: Dictionary) -> void: sent.append([n, p]))
+	check(s.handle_back(), "back left the race")
+	check_equal(sent, [["pause", {"on": true}]])
+	check(s.handle_back(), "back left the race")
+	await tree.process_frame
+	check_equal(sent[-1], ["pause", {"on": false}], "back again carries on")
+	var over := _sample("race", "get_data")
+	over.state.phase = "finished"
+	s.show_data(over)
+	await tree.process_frame
+	_press(s, "See what decided it")
+	check_equal(sent[-1], ["go", {"screen": "debrief"}])
+
+
+func test_very_long_names_still_fit() -> void:
+	for id: String in UiApp.SCREENS:
+		for sample: String in VARIANTS.get(id, ["get_data"]):
+			var s := UiApp.new_screen(id)
+			_frame.add_child(s)
+			s.show_data(_lengthen(_sample(id, sample)))
+			await tree.process_frame
+			await tree.process_frame
+			for c in _controls(s):
+				if c is Label or c is Button:
+					check(c.get_global_rect().end.x <= PHONE.x + 1, "%s: %s runs off the side" % [id, c.text if c is Label else c.accessibility_name])
+			check(s._root.get_combined_minimum_size().y <= PHONE.y, "%s is too tall" % id)
+			s.queue_free()
+
+
+func test_empty_lists_do_not_break() -> void:
+	for change: Array in [["home", "inbox"], ["drivers", "drivers"], ["drivers", "market"], ["car", "parts"], ["car", "projects"],
+			["staff", "staff"], ["base", "buildings"], ["sponsors", "offers"], ["sponsors", "deals"], ["calendar", "rounds"], ["debrief", "moments"], ["debrief", "learned"]]:
+		var d := _sample(change[0], "get_data")
+		d[change[1]] = [] if d[change[1]] is Array else ""
+		var s := UiApp.new_screen(change[0])
+		if change[1] == "market":
+			s._market = true
+		_frame.add_child(s)
+		s.show_data(d)
+		await tree.process_frame
+		check(s._root.get_child_count() > 0, "%s without %s is blank" % change)
+		s.queue_free()
+
+
+func test_font_license_in_the_app_is_complete() -> void:
+	var file := FileAccess.get_file_as_string("res://ui/assets/fonts/Archivo-OFL.txt").replace("\r", "").strip_edges()
+	check_equal(preload("res://ui/look/font_license.gd").TEXT, file)
+
+
+func _lengthen(value: Variant, key := "") -> Variant:
+	if value is Dictionary:
+		var out := {}
+		for k: Variant in value:
+			out[k] = _lengthen(value[k], str(k))
+		return out
+	if value is Array:
+		return value.map(func(v: Variant) -> Variant: return _lengthen(v))
+	if key in ["name", "driver", "team"]:
+		return "Maximiliana Featherstonehaugh-Papadimitriou"
+	return value
+
+
 func test_erasing_a_career_takes_two_presses() -> void:
 	var s := await _open("settings", "get_data")
 	var sent := []

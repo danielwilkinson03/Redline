@@ -46,7 +46,7 @@ func _switch(title: String, note: String, key: String) -> Control:
 func _licenses() -> void:
 	var s := [null]
 	var words := Ui.text("Font: Archivo\n%s\n\nEngine: Godot\n%s" % [
-		FileAccess.get_file_as_string("res://ui/assets/fonts/Archivo-OFL.txt"), Engine.get_license_text()], "small", Look.MUTED)
+		preload("res://ui/look/font_license.gd").TEXT, Engine.get_license_text()], "small", Look.MUTED)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y = 1500
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

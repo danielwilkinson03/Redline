@@ -29,6 +29,7 @@ static func get_data() -> Dictionary:
 		"speed": 1,
 		"orders": {},
 		"call": null,
+		"sample": true,
 		"pit": {
 			"kestrel_1": _pit("Back out 8th to 10th", "Stopping now puts Okafor back out 8th to 10th, just behind Vrel."),
 			"kestrel_2": _pit("Back out 11th or 12th", "Stopping now puts Vrel back out 11th or 12th, with a clear track ahead."),

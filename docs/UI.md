@@ -54,6 +54,8 @@ func on_action(name: String, payload: Dictionary) -> bool:
 - `show_data()` can run every frame. It changes words and gauges in place and never rebuilds a button.
 - `data.state` is a `race_state` and the `command` action's payload is a `command`, both from `docs/ARCHITECTURE.md`.
 - `mount_view(control)` puts the live 3D race in `RaceWindow`, about 1280 x 1600 px, with the lap and weather over its top 330 px. Until then a flat map of ribbons stands in.
+- When `state.phase` is `finished`, the controls give way to a button that sends `race_done` and opens the debrief.
+- Pausing sends `pause`; `leave_race` means the player is going to the menu and expects the race to be kept.
 - While `data.call` is set, the driver's question replaces the controls.
 - `UiSettings.get_all().slow_for_calls` says whether to slow the race for a call.
 

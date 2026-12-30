@@ -147,6 +147,9 @@ func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> voi
 			UiSettings.put(action_name, payload.on)
 		"volume":
 			UiSound.set_volume(payload.which, payload.value)
+		"start_qualifying":
+			# Only reached while qualifying shows sample data.
+			screen.show_data.call_deferred(load("res://ui/sample/qualifying.gd").get_results())
 		"smoothness_test":
 			get_tree().change_scene_to_file("res://perf/smoothness_test.tscn")
 

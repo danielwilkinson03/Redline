@@ -26,6 +26,8 @@ var _speed_words: Label
 var _controls: VBoxContainer
 var _call_box: VBoxContainer
 var _call_id := ""
+var _over := false
+var _pause_sheet: Sheet
 var _rows: Array[TimingRow] = []
 var _tabs: CarTabs
 var _tire: TireMark
@@ -128,7 +130,7 @@ func _top_strip() -> Control:
 	_lap = Ui.text("", "head", Look.CREAM, false)
 	_weather_icon = Ui.icon("cloud", 60)
 	_weather = Ui.text("", "small")
-	_pause = Tap.glyph("pause", "Pause").then(func() -> void: act("pause", {"on": not data.get("paused", false)}))
+	_pause = Tap.glyph("pause", "Pause").then(_open_pause)
 	_speed_words = Ui.text("1x", "head", Look.CREAM, false)
 	_speed_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_speed_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -202,7 +204,6 @@ func _update() -> void:
 	var pic := "res://ui/assets/icons/%s.svg" % data.weather.icon
 	if ResourceLoader.exists(pic) and _weather_icon.texture.resource_path != pic:
 		_weather_icon.texture = load(pic)
-	_set_icon(_pause, "play" if data.get("paused", false) else "pause")
 	_speed_words.text = "%dx" % data.get("speed", 1)
 
 	if _map != null:
@@ -241,13 +242,6 @@ func _update() -> void:
 	_update_call()
 
 
-func _set_icon(tap: Tap, icon_name: String) -> void:
-	var t := tap.content as TextureRect
-	var path := "res://ui/assets/icons/%s.svg" % icon_name
-	if t.texture.resource_path != path:
-		t.texture = load(path)
-
-
 func _gap(c: Dictionary) -> String:
 	match c.status:
 		"pit_lane", "pit_box": return "Pits"
@@ -257,6 +251,15 @@ func _gap(c: Dictionary) -> String:
 
 ## A call takes the place of the controls, so there is one decision on screen.
 func _update_call() -> void:
+	if data.state.phase == "finished":
+		if not _over:
+			_over = true
+			_controls.visible = false
+			_call_box.visible = true
+			Ui.clear(_call_box)
+			_call_box.add_child(Ui.text(data.get("finish", "The race is over"), "title"))
+			_call_box.add_child(Tap.words("See what decided it", "main").then(func() -> void: act("race_done"); go("debrief")))
+		return
 	var call: Variant = data.get("call")
 	var id: String = "" if call == null else str(call.id)
 	if id == _call_id:
@@ -276,6 +279,32 @@ func _update_call() -> void:
 	var c := Choice.make(call.options, "", true)
 	c.picked.connect(func(option: String) -> void: act("call", {"id": id, "option": option, "car_id": call.get("car_id", "")}))
 	_call_box.add_child(c)
+
+
+## Android's back button pauses, so a slip of the thumb never ends a race.
+func handle_back() -> bool:
+	if is_instance_valid(_pause_sheet) and not _pause_sheet.is_queued_for_deletion():
+		_pause_sheet.close()
+	elif not super() and not _over:
+		_open_pause()
+	elif _over:
+		act("race_done")
+		go("debrief")
+	return true
+
+
+func _open_pause() -> void:
+	act("pause", {"on": true})
+	var body := Ui.col([Ui.text("Paused", "title"),
+		Tap.words("Back to the race", "main", "play").then(func() -> void: _pause_sheet.close()),
+		Tap.words("Leave for now", "plain", "", "Your race is kept, and Continue brings you back.").then(func() -> void:
+			act("leave_race")
+			go("menu")),
+	], 28)
+	if data.get("sample", false):
+		body.add_child(Tap.words("Preview the debrief", "bare").then(func() -> void: go("debrief")))
+	_pause_sheet = open_sheet(body)
+	_pause_sheet.closed.connect(func() -> void: act("pause", {"on": false}))
 
 
 func _open_pit() -> void:
