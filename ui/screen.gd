@@ -108,8 +108,9 @@ func header(title: String, back := false, right: Control = null) -> void:
 	if right != null:
 		right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		r.add_child(right)
+	r.add_child(Tap.glyph("help", "Help").then(func() -> void: act("help")))
 	var top := roundi(safe_insets(self).x)
-	_root.add_child(Ui.pad(r, 16 if back else Look.MARGIN, top + 24, Look.MARGIN, 8))
+	_root.add_child(Ui.pad(r, 16 if back else Look.MARGIN, top + 24, 24, 8))
 
 
 func fixed(child: Control, top := 0, bottom := 24) -> void:

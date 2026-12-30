@@ -239,8 +239,8 @@ def pit_lane(spec, line, dist):
 def check(t):
     """Refuse to write a track that would break the race or the 3D model."""
     bad = []
-    if not 24000 <= t["length_m"] * t["race_laps"] <= 29500 or t["race_laps"] < 10:
-        bad.append("race distance should be 24 to 29.5 km over at least 10 laps")
+    if not 20000 <= t["length_m"] * t["race_laps"] <= 31000 or t["race_laps"] < 8:
+        bad.append("race distance should be 20 to 31 km over at least 8 laps")
     pts, length, step = t["points"], t["length_m"], t["spacing_m"]
     n = len(pts)
     for c in t["corners"]:

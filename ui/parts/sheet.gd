@@ -5,6 +5,7 @@ extends Control
 signal closed
 
 var _panel: PanelContainer
+var _help: Tap
 
 
 static func open(over: Control, inside: Control) -> Sheet:
@@ -36,9 +37,19 @@ func _fill(inside: Control) -> void:
 	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_panel.add_child(inside)
 	add_child(_panel)
+	# Above the panel, so it takes no room from the decision.
+	if get_parent() is UiScreen and get_parent().get_parent() != null:
+		_help = Tap.glyph("help", "Help").then(func() -> void: get_parent().act("help"))
+		add_child(_help)
+		_panel.resized.connect(_put_help)
+		_put_help()
 	if not Look.reduce_motion:
 		modulate.a = 0.0
 		create_tween().tween_property(self, "modulate:a", 1.0, 0.14)
+
+
+func _put_help() -> void:
+	_help.position = Vector2(size.x - Look.TAP - 24, maxf(_panel.position.y - Look.TAP, 0.0))
 
 
 func close() -> void:
