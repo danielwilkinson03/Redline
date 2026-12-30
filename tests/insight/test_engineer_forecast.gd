@@ -183,17 +183,48 @@ func test_a_stop_costs_less_when_the_field_laps_slowly() -> void:
 	var sim := RaceSim.create(Field.setup(8))
 	sim.advance(sim.track.lap_time * 4.0)
 	var f := EngineerForecast.create(sim, sim.cars[4].car_id)
-	var losses := []
-	for pace: float in [1.05, 1.3]:
-		for car in sim.cars:
-			car.last_lap = sim.track.lap_time * pace
-			car.lap_started = sim.t
-		losses.append(f.pit_stop(false)["loss_high"])
-	check(losses[1] < losses[0] - 2.0, "%s" % [losses])
+	var normal: float = f.pit_stop(false)["loss_high"]
+	_add_laps(sim, 1.3)
+	var slow: float = f.pit_stop(false)["loss_high"]
+	check(slow < normal - 2.0, "%s then %s" % [normal, slow])
+
+
+func test_only_clean_laps_show_the_pace_of_the_field() -> void:
+	var sim := RaceSim.create(Field.setup(8))
+	sim.advance(sim.track.lap_time * 4.0)
+	var f := EngineerForecast.create(sim, sim.cars[4].car_id)
+	_add_laps(sim, 1.2)
+	var normal: float = f.pit_stop(false)["loss_high"]
+	# Everyone stops at once, so their next lap is slow for another reason.
+	for car in sim.cars:
+		sim.events.append({"t": sim.t + 5.0, "lap": 5, "type": "pit_in", "car_id": car.car_id})
+		sim.events.append({"t": sim.t + 25.0, "lap": 5, "type": "pit_out", "car_id": car.car_id})
+	_add_laps(sim, 1.6)
+	check_near(f.pit_stop(false)["loss_high"], normal, 0.001, "laps with a stop count")
+	sim.events.append({"t": sim.t + 1.0, "lap": 6, "type": "safety_car_out", "car_id": ""})
+	_add_laps(sim, 1.6)
+	sim.events.append({"t": sim.t + 1.0, "lap": 7, "type": "safety_car_in", "car_id": ""})
+	_add_laps(sim, 1.6)
+	check_near(f.pit_stop(false)["loss_high"], normal, 0.001, "laps behind the safety car count")
+
+
+## One more lap for every car, this many times slower than the ideal one.
+func _add_laps(sim: RaceSim, pace: float) -> void:
+	sim.t += sim.track.lap_time * pace
+	for car in sim.cars:
+		sim.lap_log.append({"car_id": car.car_id, "lap": car.laps_done + 1, "t": sim.t, "time": sim.track.lap_time * pace})
 
 
 func test_the_time_a_stop_costs_is_mostly_inside_the_range() -> void:
-	# The best engineer gives the narrowest range, so it is the easiest to get wrong.
+	_check_stops(false)
+
+
+func test_the_range_also_holds_behind_the_safety_car() -> void:
+	_check_stops(true)
+
+
+## The best engineer gives the narrowest range, so it is the easiest to get wrong.
+func _check_stops(behind_safety_car: bool) -> void:
 	var right := 0
 	var stops := 0
 	for i in 12:
@@ -205,8 +236,11 @@ func test_the_time_a_stop_costs_is_mostly_inside_the_range() -> void:
 		Field.set_weather(setup, 0.0)
 		var sim := RaceSim.create(setup)
 		sim.advance(sim.track.lap_time * (2.5 + i % 4))
+		if behind_safety_car:
+			sim._call_safety_car("debris", -1)
+			sim.advance(5.0 + 3.0 * i)
 		var car: RefCounted = sim.cars[(i * 7) % 20]
-		if not sim.command({"type": "pit", "car_id": car.car_id, "tire": "steady", "crew": "careful"}):
+		if sim.safety_car != behind_safety_car or not sim.command({"type": "pit", "car_id": car.car_id, "tire": "steady", "crew": "careful"}):
 			continue
 		var said := EngineerForecast.create(sim, car.car_id).pit_stop(false)
 		var before: Array = sim.cars.map(func(c: RefCounted) -> float: return sim.track.clock_at(c.dist))

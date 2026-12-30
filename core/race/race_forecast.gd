@@ -78,7 +78,7 @@ static func _later(stops: Array, laps: int) -> Array:
 ## - `places`: where it would rejoin if no rival stops too. `behind_id`: the car it would come out behind, or "".
 ## - `clear`: nobody close ahead when it rejoins
 ## - `booked`: null, or {tire, crew, planned}
-static func stop(sim: RaceSim, car_id: String, state: Dictionary) -> Dictionary:
+static func stop(sim: RaceSim, car_id: String) -> Dictionary:
 	var car := car_of(sim, car_id)
 	var out := {
 		"can_stop": not car.done and sim._can_still_pit(car),
@@ -88,7 +88,10 @@ static func stop(sim: RaceSim, car_id: String, state: Dictionary) -> Dictionary:
 		"careful_s": _stop_seconds(car, false), "quick_s": _stop_seconds(car, true),
 		"quick_risk": _error_risk(car, true), "booked": booked(sim, car_id),
 	}
-	_find_rejoin(out, sim, car, state)
+	var engineer := EngineerForecast.create(sim, car_id).pit_stop(false)
+	out["places"] = {"low": engineer["rejoin_low"], "high": engineer["rejoin_high"]}
+	out["behind_id"] = engineer["behind_id"]
+	out["clear"] = engineer["clear"]
 	return out
 
 
@@ -112,29 +115,6 @@ static func _best_tire(sim: RaceSim, car: Car) -> String:
 	var left := maxi(1, sim.laps - car.laps_done - 1)
 	var after := RacePlanner.fresh_plans(sim.track, car.wear_factor, sim.wetness, left, sim.pit_loss)
 	return Rules.TIRES[after["tire"][left]]
-
-
-## Judged from the gaps now, as if nobody else stops. Cars already in the pits are counted from
-## where they will come out.
-static func _find_rejoin(out: Dictionary, sim: RaceSim, car: Car, state: Dictionary) -> void:
-	var loss := float(state["pit_loss_s"]) * (SAFETY_CAR_COST if state["safety_car"] else 1.0)
-	var mine := 0.0
-	for row: Dictionary in state["cars"]:
-		if row["car_id"] == car.car_id:
-			mine = row["gap_leader_s"]
-	var nearest := INF
-	for row: Dictionary in state["cars"]:
-		if row["car_id"] == car.car_id or row["status"] == "out":
-			continue
-		var lead := mine + loss - float(row["gap_leader_s"])
-		if row["status"] in ["pit_lane", "pit_box"]:
-			lead -= loss * 0.6  # most of its own stop is still to come
-		if lead > 0.0 and lead < nearest:
-			nearest = lead
-			out["behind_id"] = row["car_id"]
-	var range_ := EngineerForecast.create(sim, car.car_id).pit_stop(false)
-	out["places"] = {"low": range_["rejoin_low"], "high": range_["rejoin_high"]}
-	out["clear"] = nearest > 2.5
 
 
 ## Team orders in force: "none", "hold" or "let_by" for one car.

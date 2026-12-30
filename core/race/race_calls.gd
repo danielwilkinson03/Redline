@@ -127,7 +127,7 @@ static func _pit_lap(sim: RaceSim, car: Car) -> int:
 
 
 static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dictionary, name: String) -> Dictionary:
-	var info := RaceForecast.stop(sim, car.car_id, state)
+	var info := RaceForecast.stop(sim, car.car_id)
 	var tire: String = info["tire"]
 	if kind == "rain" or (kind == "surface" and car.tire != Rules.Tire.WET):
 		tire = "wet"
