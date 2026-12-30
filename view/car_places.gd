@@ -41,8 +41,11 @@ func _init(setup: Dictionary) -> void:
 		boxes[teams[i]] = first + i * gap
 
 
+## Whether a car is drawn on the pit lane. A car can be told to enter just before it
+## reaches the entry, or to rejoin just before the exit, so its place on the lap decides.
 func in_pits(car: Dictionary) -> bool:
-	return car["status"] == "pit_lane" or car["status"] == "pit_box"
+	return (car["status"] == "pit_lane" or car["status"] == "pit_box") \
+			and fposmod(float(car["lap_m"]) - pit_entry, road.length) <= _pit_span
 
 
 ## Distance along the pit lane for a car in it.

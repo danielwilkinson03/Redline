@@ -60,6 +60,17 @@ func test_cars_move_smoothly_through_a_pit_stop() -> void:
 		_view.free()
 
 
+## The race may call a car "pit_lane" a moment before it reaches the entry.
+func test_a_car_told_to_pit_early_stays_on_the_road_until_the_entry() -> void:
+	var places := CarPlaces.new(SampleRace.new(SampleRace.real_track("cinder_quay")).setup)
+	var car := {"status": "pit_lane", "lap_m": places.pit_entry - 6.0}
+	check(not places.in_pits(car), "6 m before the entry")
+	car["lap_m"] = places.pit_entry + 6.0
+	check(places.in_pits(car), "6 m after the entry")
+	car["lap_m"] = places.pit_exit + 1.0
+	check(not places.in_pits(car), "past the exit")
+
+
 ## The camera glides with the car, so the car should never lurch across the picture.
 func test_the_camera_stays_steady_through_a_pit_stop() -> void:
 	for camera: String in ["high", "chase"]:

@@ -26,7 +26,7 @@ const RAIN_VISIBLE_M := 320.0
 const TAP_REACH := 110.0
 const TAP_SLIP := 24.0
 ## Close-up moments worth cutting to when they happen to the followed car.
-const CLOSE_EVENTS := ["overtake", "pass"]
+const CLOSE_EVENTS := ["overtake"]
 ## What each level turns on. `sharpness` is the share of the screen's own resolution.
 const QUALITY := {
 	"low": {"sharpness": 0.6, "smooth_edges": Viewport.MSAA_DISABLED, "glow": false, "spray": false},
