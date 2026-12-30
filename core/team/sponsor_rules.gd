@@ -14,16 +14,16 @@ static func new_offers(w: TeamWorld, team: Dictionary) -> void:
 		var pot: float = TeamBalance.money(TeamBalance.SPONSOR_POT, team.tier) * SLOT_SHARE[slot]
 		pot *= 0.75 + team.reputation / 200.0
 		var per_race := pot / w.season_races()
-		team.sponsor_offers.append(_offer(w, slot, "safe", per_race * w.rng.randf_range(0.92, 1.05), 0.0, {}))
+		team.sponsor_offers.append(_offer(w, team.tier, slot, "safe", per_race * w.rng.randf_range(0.92, 1.05), 0.0, {}))
 		var kinds := ["best_finish", "both_finish", "beat_rival", "season_position"]
 		for i in 2:
 			var kind: String = kinds.pop_at(w.rng.randi_range(0, kinds.size() - 1))
 			var value := per_race * w.rng.randf_range(0.92, 1.1)
-			team.sponsor_offers.append(_offer(w, slot, "bold", value * BOLD_FLAT, value * BOLD_BONUS, _target(w, team, kind)))
+			team.sponsor_offers.append(_offer(w, team.tier, slot, "bold", value * BOLD_FLAT, value * BOLD_BONUS, _target(w, team, kind)))
 
 
-static func _offer(w: TeamWorld, slot: String, kind: String, flat: float, bonus: float, target: Dictionary) -> Dictionary:
-	var backer := w.pick_sponsor(kind)
+static func _offer(w: TeamWorld, tier: int, slot: String, kind: String, flat: float, bonus: float, target: Dictionary) -> Dictionary:
+	var backer := w.pick_sponsor(kind, tier)
 	return {
 		"id": w.new_id("o"), "slot": slot, "name": backer.name, "sponsor_id": backer.id, "kind": kind,
 		"per_race": TeamBalance.round_money(flat), "bonus": TeamBalance.round_money(bonus), "target": target,

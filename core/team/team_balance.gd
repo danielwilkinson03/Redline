@@ -8,6 +8,11 @@ const SKILLS: Array[String] = ["speed", "tire_care", "racecraft", "wet", "nerve"
 const SKILL_WEIGHT := {"speed": 0.4, "tire_care": 0.18, "racecraft": 0.18, "wet": 0.1, "nerve": 0.14}
 const AREA_WEIGHT := {"power": 0.34, "grip": 0.34, "cooling": 0.14, "reliability": 0.18}
 const STAFF_ROLES: Array[String] = ["race_engineer", "designer", "crew_chief"]
+const STAFF_TRAITS := {
+	"race_engineer": ["rain_reader", "tire_reader", "calm_voice"],
+	"designer": ["power", "grip", "cooling", "reliability"],
+	"crew_chief": ["fast_hands", "steady_hands", "teacher"],
+}
 const FACILITIES: Array[String] = ["workshop", "simulator", "test_lab", "academy"]
 const SPONSOR_SLOTS: Array[String] = ["main", "side_a", "side_b"]
 

@@ -28,6 +28,8 @@ static func project_range(w: TeamWorld, team: Dictionary, area: String, bold: bo
 	var designer := w.staff_skill(team.id, "designer") - TeamBalance.STAFF_MEAN[team.tier]
 	var gain := TeamBalance.PROJECT_GAIN * headroom
 	gain *= clampf(1.0 + 0.012 * designer + 0.05 * BaseRules.level(team, "workshop"), 0.6, 1.7)
+	if w.staff_in(team.id, "designer").get("trait", "") == area:
+		gain *= 1.2
 	if bold:
 		gain *= TeamBalance.BOLD_GAIN
 		return {"low": gain * 0.5, "high": gain * 1.5}

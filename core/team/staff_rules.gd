@@ -9,6 +9,7 @@ static func create(w: TeamWorld, role: String, skill: float) -> Dictionary:
 	var s := {
 		"id": w.new_id("s"), "name": TeamNames.person(w.names_taken(), w.rng), "role": role,
 		"skill": clampf(skill, 8.0, 96.0), "team_id": "", "salary": 0, "seasons_left": 0,
+		"trait": TeamNames.pick(TeamBalance.STAFF_TRAITS[role], w.rng),
 	}
 	w.state.staff[s.id] = s
 	return s
@@ -77,7 +78,8 @@ static func leave(s: Dictionary) -> void:
 
 static func new_season(w: TeamWorld) -> void:
 	for s: Dictionary in w.state.staff.values():
-		s.skill = clampf(s.skill + w.rng.randf_range(-1.0, 2.0) * (1.0 - s.skill / 130.0), 8.0, 96.0)
+		var learning := 2.0 if s.trait == "teacher" else 0.0
+		s.skill = clampf(s.skill + (w.rng.randf_range(-1.0, 2.0) + learning) * (1.0 - s.skill / 130.0), 8.0, 96.0)
 		var team_id: String = s.team_id
 		if team_id != "":
 			s.seasons_left -= 1

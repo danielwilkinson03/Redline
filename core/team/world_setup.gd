@@ -113,7 +113,7 @@ static func _given_staff(w: TeamWorld, given: Dictionary) -> void:
 	w.state.names[name] = true
 	w.state.staff[given.id] = {
 		"id": given.id, "name": name, "role": given.role, "skill": float(given.skill),
-		"team_id": "", "salary": 0, "seasons_left": 0,
+		"team_id": "", "salary": 0, "seasons_left": 0, "trait": given.get("trait", ""),
 	}
 
 

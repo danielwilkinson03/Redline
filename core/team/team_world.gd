@@ -147,6 +147,10 @@ func race_entries(for_team_ids: Array) -> Array:
 			var d: Dictionary = state.drivers[t.cars[i].driver_id]
 			var who := {"id": d.id, "name": d.name, "code": d.code, "trust": d.trust, "honesty": d.honesty}
 			who.merge(d.skills)
+			var engineer := staff_in(t.id, "race_engineer")
+			var chief := staff_in(t.id, "crew_chief")
+			if engineer.get("trait", "") == "calm_voice":
+				who.nerve = minf(100.0, who.nerve + 6.0)
 			entries.append({
 				"car_id": t.cars[i].car_id, "team_id": t.id, "team_name": t.name, "color": t.colors.ribbon,
 				"is_player": t.id == state.player_team_id, "driver_id": d.id, "rating": car_rating(t, i),
@@ -154,6 +158,7 @@ func race_entries(for_team_ids: Array) -> Array:
 				"crew": {
 					"engineer": minf(100.0, staff_skill(t.id, "race_engineer") + 1.5 * BaseRules.level(t, "simulator")),
 					"pit_crew": staff_skill(t.id, "crew_chief"),
+					"engineer_trait": engineer.get("trait", ""), "chief_trait": chief.get("trait", ""),
 				},
 				"habits": t.habits.duplicate(),
 			})
@@ -461,8 +466,8 @@ func names_taken() -> Dictionary:
 func forget_person(person: Dictionary) -> void:
 	state.names.erase(person.name)
 
-func pick_sponsor(kind: String) -> Dictionary:
-	var fits: Array = state.sponsor_book.filter(func(s): return s.kind == kind)
+func pick_sponsor(kind: String, tier: int) -> Dictionary:
+	var fits: Array = state.sponsor_book.filter(func(s): return s.kind == kind and s.min_tier <= tier)
 	if fits.is_empty():
 		return {"id": "", "name": TeamNames.sponsor(rng)}
 	return fits[rng.randi_range(0, fits.size() - 1)]

@@ -79,7 +79,7 @@ static func ask(w: TeamWorld, team: Dictionary, driver_id: String, offer: Dictio
 		return w.refuse("Another driver has been promised number one status.")
 
 	var now := DriverRules.overall(d.skills)
-	var gap := now - (TeamBalance.DRIVER_MEAN[team.tier] + (team.reputation - 50.0) * 0.08)
+	var gap: float = now - (TeamBalance.DRIVER_MEAN[team.tier] + (team.reputation - 50.0) * 0.08)
 	if mine and d.status == "race" and d.trust < 15.0:
 		return w.refuse("%s doesn't trust the team and won't sign again." % d.name)
 	if gap > (30.0 if mine else 20.0):
