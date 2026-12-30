@@ -9,10 +9,33 @@ const LATE_FACTOR := 1.5
 const REQUIRED_ON_TIME := 0.99
 
 var _frames := PackedFloat32Array()
+var _moments := PackedStringArray()
 
 
-func add(seconds: float) -> void:
+## `moment` says what was on screen, to show where the slow frames came from.
+func add(seconds: float, moment := "") -> void:
 	_frames.append(seconds)
+	_moments.append(moment)
+
+
+func count() -> int:
+	return _frames.size()
+
+
+func longest() -> float:
+	var most := 0.0
+	for seconds in _frames:
+		most = maxf(most, seconds)
+	return most
+
+
+## Number of late frames for each moment that had any.
+func late_by_moment(target_fps: float) -> Dictionary:
+	var late := {}
+	for index in _frames.size():
+		if _is_late(_frames[index], target_fps):
+			late[_moments[index]] = late.get(_moments[index], 0) + 1
+	return late
 
 
 func average_fps() -> float:
@@ -42,7 +65,7 @@ func on_time_share(target_fps: float) -> float:
 	var total := 0.0
 	for seconds in _frames:
 		total += seconds
-		if seconds <= LATE_FACTOR / target_fps:
+		if not _is_late(seconds, target_fps):
 			on_time += seconds
 	return on_time / total if total > 0.0 else 0.0
 
@@ -51,3 +74,7 @@ func on_time_share(target_fps: float) -> float:
 ## exactly 60.
 func is_smooth(target_fps: float) -> bool:
 	return average_fps() >= target_fps - 0.5 and on_time_share(target_fps) >= REQUIRED_ON_TIME
+
+
+func _is_late(seconds: float, target_fps: float) -> bool:
+	return seconds > LATE_FACTOR / target_fps
