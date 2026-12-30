@@ -2,8 +2,8 @@ name: Check
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # android.yml runs these on each merge to main, before publishing.
+  workflow_call:
 
 permissions:
   contents: read
@@ -27,15 +27,22 @@ jobs:
     name: Pictures of the screens
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Add a part here when these pass about 5 minutes. The total is filled in below.
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers
       - run: tools/shots.sh
+        env:
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: pictures
+          name: pictures-${{ matrix.part }}
           path: shots/*.png
           if-no-files-found: error

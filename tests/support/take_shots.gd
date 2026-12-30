@@ -16,16 +16,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var filters := OS.get_cmdline_user_args()
+	var shots := _pick(OS.get_cmdline_user_args(), OS.get_environment("PART"))
 	var taken := 0
 	var failed := 0
-	for file in DirAccess.get_files_at(FOLDER):
-		var shot := file.get_basename()
-		if file.get_extension() != "tscn" or not _matches(shot, filters):
-			continue
+	for shot in shots:
 		_log.take()
 		var problems: Array[String] = []
-		var packed: PackedScene = load(FOLDER.path_join(file))
+		var packed: PackedScene = load(FOLDER.path_join(shot + ".tscn"))
 		if packed == null:
 			problems.append("could not be loaded")
 		else:
@@ -52,6 +49,28 @@ func _run() -> void:
 				print("     ", problem)
 	print("%d pictures taken, %d failed" % [taken, failed])
 	quit(0 if failed == 0 and taken > 0 else 1)
+
+
+## The scenes to photograph. `part` is empty for all of them, or such as "2/3". Every third
+## scene goes in the same part, so slow ones, which have similar names, are shared out.
+func _pick(filters: PackedStringArray, part: String) -> Array[String]:
+	var which := 0
+	var parts := 1
+	if part != "":
+		which = part.get_slice("/", 0).to_int() - 1
+		parts = part.get_slice("/", 1).to_int()
+		if part.get_slice_count("/") != 2 or which < 0 or which >= parts:
+			print("PART should look like 2/3, not %s" % part)
+			return []
+	var found: Array[String] = []
+	for file in DirAccess.get_files_at(FOLDER):
+		if file.get_extension() == "tscn" and _matches(file.get_basename(), filters):
+			found.append(file.get_basename())
+	found.sort()
+	var picked: Array[String] = []
+	for index in range(which, found.size(), parts):
+		picked.append(found[index])
+	return picked
 
 
 func _matches(shot: String, filters: PackedStringArray) -> bool:
