@@ -233,6 +233,47 @@ func test_a_quick_race_plays_through_and_ends_at_the_menu() -> void:
 	check(_game.session.career.to_dict() == before, "the career changed")
 
 
+func test_practice_is_one_choice_and_narrows_that_forecast() -> void:
+	_app.go("prep")
+	var id: String = _app.screen.data.cars[0].car_id
+	var before := EngineerForecast.create(_app.connector._sim, id)
+	await _press("Pit stops")
+	check(_app.screen.data.practice.done, "practice was not run")
+	check(not _names().has("The sky"), "practice can be run twice")
+	var after := EngineerForecast.create(_app.connector._sim, id)
+	check(_loss_range(after) < _loss_range(before), "practice did not narrow the forecast")
+	check_equal(after.tire_life("steady"), before.tire_life("steady"), "only what was studied gets better")
+	await _press("Set up the cars")
+	await _press("Make the plan")
+	await _press("Go to qualifying")
+	for entry: Dictionary in RaceWeekend.mine(_game.session.career.race_setup(_game.session.team)):
+		check_equal(entry["practice"], {"pit": 3}, "the race remembers practice")
+
+
+func test_skipping_practice_studies_everything_a_little() -> void:
+	_app.go("prep")
+	for button: String in ["Set up the cars", "Make the plan", "Go to qualifying"]:
+		await _press(button)
+	var id: String = _app.screen.data.cars[0].car_id
+	check_equal(_game.session.career.weekend["cars"][id]["practice"], {"tires": 1, "rain": 1, "pit": 1})
+
+
+func test_what_if_answers_arrive_after_the_debrief_opens() -> void:
+	await _start_race()
+	_race_to_the_end()
+	await _press("See what decided it")
+	var asking: RaceWhatIf = _app.connector._debrief.what_if
+	check(not asking.questions.is_empty(), "nothing to ask about this race")
+	check(_labels().has(RaceWhatIf.WAITING), "the wait is not explained")
+	var started := Time.get_ticks_msec()
+	while _labels().has(RaceWhatIf.WAITING) and Time.get_ticks_msec() - started < 90000:
+		await tree.process_frame
+	check(not _labels().has(RaceWhatIf.WAITING), "the answers never came")
+	for question in asking.questions:
+		check(_labels().has(asking.answer(question["car_id"], question["stop"])), "an answer is missing")
+	await _press("Back to the team")
+
+
 func test_a_race_cannot_count_twice() -> void:
 	await _start_race()
 	_game.session.live.run_to_end()
@@ -272,7 +313,43 @@ func test_every_screen_fits_with_real_data() -> void:
 	Look.text_scale = 1.0
 
 
+func test_very_long_driver_names_fit() -> void:
+	for id: String in _game.session.team.state.drivers:
+		_game.session.team.state.drivers[id]["name"] = "Bartholomew Featherstonehaugh-Cholmondeley"
+	_app.go("prep")
+	for step: String in ["track", "cars", "plan"]:
+		_app.screen._to(step)
+		await _check_fits("prep " + step)
+	await _press("Go to qualifying")
+	_app.screen.act("start_qualifying", {"windows": {}})
+	_app.go("race")
+	_race_to_the_end()
+	await _press("See what decided it")
+	await _check_fits("debrief")
+
+
+func test_a_weekend_saved_before_practice_existed_carries_on() -> void:
+	_app.go("prep")
+	await _start_race()
+	_run(30.0)
+	for car: Dictionary in _game.session.career.weekend["cars"].values():
+		car.erase("practice")
+		car.erase("practice_id")
+	for entry: Dictionary in _game.session.live.setup["entries"]:
+		entry.erase("practice")
+	await _reopen()
+	_app.go("race")
+	_race_to_the_end()
+	await _press("See what decided it")
+	check(not _app.screen.data.moments.is_empty(), "the debrief is empty")
+
+
 # --- Helpers ---
+
+func _loss_range(engineer: EngineerForecast) -> float:
+	var stop := engineer.pit_stop(false)
+	return stop["loss_high"] - stop["loss_low"]
+
 
 func _open_app() -> void:
 	_app = UiApp.new()
