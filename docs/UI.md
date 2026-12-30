@@ -57,6 +57,9 @@ func on_action(name: String, payload: Dictionary) -> bool:
 ## The race screen
 - `show_data()` can run every frame. It changes words and gauges in place and never rebuilds a button.
 - `data.state` is a `race_state` and the `command` action's payload is a `command`, both from `docs/ARCHITECTURE.md`.
+- `ui/connect/race.gd` runs the real race. Every pit wall choice goes through `RaceSim.command()`. The race slows while a call or panel is open and stops while paused.
+- `ui/connect/race_weekend.gd` says which weekend screen the player is on (`screen_for`) and holds what those screens share.
+- `data.radio` is a short message, `{id, text, bad}`, shown over the bottom of the race.
 - `mount_view(control)` puts the live 3D race in `RaceWindow`, about 1280 x 1600 px, with the lap and weather over its top 330 px. Until then a flat map of ribbons stands in.
 - When `state.phase` is `finished`, the controls give way to a button that sends `race_done` and opens the debrief.
 - Pausing sends `pause`; `leave_race` means the player is going to the menu and expects the race to be kept.
@@ -67,3 +70,5 @@ func on_action(name: String, payload: Dictionary) -> bool:
 `tests/ui/test_screens.gd` opens every screen at both text sizes, checks that it fits and that buttons are large enough, and presses every button. A new screen goes in `UiApp.SCREENS`, `ui/sample/` and `tests/screens/`.
 
 `tests/ui/test_career_flow.gd` plays a career in the real app by pressing its buttons. `CareerStage` in `tests/support` photographs a screen partway through a real career; its pictures start with `real_`.
+
+`tests/weekend/test_weekend.gd` plays whole race weekends the same way. `weekend_stage.gd` in `tests/support` photographs them; its pictures start with `weekend_`.

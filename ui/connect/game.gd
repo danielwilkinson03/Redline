@@ -216,31 +216,8 @@ func take_over(new_team_id: String) -> void:
 
 ## Opens whichever screen the race weekend has reached.
 func go_racing() -> void:
-	const WEEKEND := "res://ui/connect/race_weekend.gd"
-	if ResourceLoader.exists(WEEKEND):
-		app.go(load(WEEKEND).screen_for(session))
-		return
-	# Until the race screens are connected, the race is decided from the ratings.
-	var setup := session.career.race_setup(session.team)
-	var result := QuickRace.run(session.career.due_race(), setup.entries, setup.laps, str(setup.seed))
-	var places := []
-	for row: Dictionary in result.classification:
-		if row.team_id == team_id():
-			var how := Look.ordinal(int(row.position)) if row.status == "finished" else "out"
-			places.append("%s %s" % [session.team.driver(row.driver_id).name, how])
-	news([{"type": "race_result", "team_id": team_id(), "text": "%s: %s. The race screens are still being built, so this race was decided from the ratings."
-		% [setup.track.name, ", ".join(places)]}])
-	news(session.career.finish_race(result, session.team))
-	save()
-	app.go("home")
-	if app.current == "home":
-		app.refresh.call_deferred()
+	app.go(RaceWeekend.screen_for(session))
 
 
 func _parts() -> Dictionary:
-	var parts := {"team": TeamWorld}
-	for part: Array in [["race", "race_sim"], ["qualifying", "qualifying_sim"]]:
-		var path := "res://core/race/%s.gd" % part[1]
-		if ResourceLoader.exists(path):
-			parts[part[0]] = load(path)
-	return parts
+	return {"team": TeamWorld, "race": RaceSim, "qualifying": QualifyingSim}

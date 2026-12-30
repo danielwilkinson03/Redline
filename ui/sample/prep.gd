@@ -22,11 +22,7 @@ static func get_data() -> Dictionary:
 			{"id": "balanced", "title": "Balanced", "note": "No strong side, no weak side"},
 			{"id": "straights", "title": "Straights", "note": "Easier passing, harder on the tires"},
 		],
-		"tires": [
-			{"id": "sprint", "title": "Sprint", "tire": "sprint", "note": "Fast, 5 to 7 laps"},
-			{"id": "steady", "title": "Steady", "tire": "steady", "note": "8 to 11 laps"},
-			{"id": "wet", "title": "Wet", "tire": "wet", "note": "Rain only"},
-		],
+		"tires": {"kestrel_1": _tires(), "kestrel_2": _tires()},
 		"plans": {
 			"kestrel_1": [
 				{"id": "two", "title": "Two stops", "note": "Quick laps, but you must pass cars twice.", "stints": [{"tire": "sprint", "laps": 5}, {"tire": "sprint", "laps": 5}, {"tire": "sprint", "laps": 6}]},
@@ -38,3 +34,11 @@ static func get_data() -> Dictionary:
 			],
 		},
 	}
+
+
+static func _tires() -> Array:
+	return [
+		{"id": "sprint", "title": "Sprint", "tire": "sprint", "note": "Fast, 5 to 7 laps"},
+		{"id": "steady", "title": "Steady", "tire": "steady", "note": "8 to 11 laps"},
+		{"id": "wet", "title": "Wet", "tire": "wet", "note": "Rain only"},
+	]

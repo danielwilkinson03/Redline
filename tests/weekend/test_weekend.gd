@@ -1,0 +1,282 @@
+extends TestCase
+## Plays real race weekends through the app's own screens, by pressing their buttons.
+
+var _frame: SubViewport
+var _app: UiApp
+var _game: WeekendGame
+
+
+func before_each() -> void:
+	UiScreen.pretend_insets = UiStage.INSETS
+	Look.reduce_motion = true
+	UiSettings.path = "user://settings_weekend.cfg"
+	_frame = SubViewport.new()
+	_frame.size = Vector2i(1280, 2856)
+	tree.root.add_child(_frame)
+	_game = WeekendGame.make()
+	await _open_app()
+
+
+func after_each() -> void:
+	_frame.queue_free()
+	UiScreen.pretend_insets = Vector2(-1, -1)
+	Look.reduce_motion = false
+	DirAccess.remove_absolute(UiSettings.path)
+	UiSettings.path = "user://settings.cfg"
+	WeekendGame.clean_up()
+	await tree.process_frame
+
+
+func test_a_whole_weekend_from_preparation_to_results() -> void:
+	var career := _game.session.career
+	check_equal(RaceWeekend.screen_for(_game.session), "prep")
+	_app.go("prep")
+	check_equal(_app.screen.data.track.name, career.race_setup(_game.session.team)["track"]["name"])
+	for button: String in ["Set up the cars", "Straights", "Steady", "Make the plan", "Go to qualifying"]:
+		await _press(button)
+	var me: String = _app.screen.data.cars[0].car_id
+	check_equal(career.weekend["cars"][me]["setup"], 0.6)
+	check_equal(career.weekend["cars"][me]["start_tire"], "steady")
+	check(career.weekend["cars"][me].has("plan"), "no plan was kept")
+	await _qualify()
+	check_equal(career.weekend["grid"].size(), 20)
+	check_equal(_app.screen.data.results.size(), 20)
+	check_equal(RaceWeekend.screen_for(_game.session), "qualifying")
+	await _press("Start the race")
+	check_equal(_app.current, "race")
+	check(_game.session.live is RaceSim, "no real race is running")
+	var asked := _race_to_the_end()
+	check(asked > 0, "the player was never asked anything")
+	check(_labels().any(func(t: String) -> bool: return t.contains("finished") or t.contains("is out")), "no finish words")
+	await _press("See what decided it")
+	check_equal(_app.current, "debrief")
+	check(_game.session.live == null, "the race is still open")
+	check(career.phase != Career.RACE, "the race did not count")
+	check_equal(RaceWeekend.screen_for(_game.session), "")
+	check(not _app.screen.data.moments.is_empty(), "nothing decided the race")
+	check_equal(_app.screen.data.lines[0].values[0], _app.screen.data.cars[0].grid)
+	check(_app.screen.data.earned.size() > 1, "no money was earned")
+
+
+func test_commands_reach_the_real_race() -> void:
+	await _start_race()
+	var sim: RaceSim = _game.session.live
+	_run(20.0)
+	var car := RaceForecast.car_of(sim, _app.screen.car)
+	await _press("Attack")
+	check_equal(car.pace, 2)
+	await _press("Pit stop")
+	await _press("Wet")
+	await _press("Quick")
+	await _press(_app.screen.data.pit[car.car_id].when)
+	check_equal([car.pit_tire, car.pit_quick], [2, true])
+	check_equal(_app.screen.data.pit[car.car_id].booked.tire, "wet")
+	await _press("Pit stop")
+	await _press("Cancel the stop")
+	check_equal(car.pit_tire, -1)
+	await _press("Orders")
+	await _press("Hold position")
+	check_equal(_app.screen.data.orders[car.car_id], "hold")
+	var before := sim.t
+	await _press("Race speed")
+	_app.connector.step(0.1)
+	_run(5.0)
+	check(sim.t - before > 8.0, "double speed only ran %s seconds" % (sim.t - before))
+
+
+func test_pausing_stops_the_race_and_choosing_slows_it() -> void:
+	await _start_race()
+	var sim: RaceSim = _game.session.live
+	_run(20.0)
+	_app.back()
+	_run(1.0)
+	var at := sim.t
+	_run(5.0)
+	check_equal(sim.t, at, "the race ran while paused")
+	await _press("Back to the race")
+	_run(2.0)
+	check(sim.t > at, "the race did not carry on")
+	await _press("Pit stop")
+	_run(1.0)
+	at = sim.t
+	_run(5.0)
+	check_between(sim.t - at, 0.1, 1.5, "race seconds in five while choosing")
+	_app.connector._slows = false
+	_run(1.0)
+	at = sim.t
+	_run(5.0)
+	check_between(sim.t - at, 4.5, 5.5, "race seconds in five with slowing turned off")
+
+
+func test_leaving_and_reopening_at_every_stage_loses_nothing() -> void:
+	_app.go("prep")
+	await _press("Set up the cars")
+	await _press("Corners")
+	await _reopen()
+	check_equal(RaceWeekend.screen_for(_game.session), "prep")
+	_app.go("prep")
+	check_equal(_app.screen.data.cars[0].setup, "corners")
+	_app.go("qualifying")
+	await _qualify()
+	var grid: Dictionary = _game.session.career.weekend["grid"].duplicate()
+	var note: String = _app.screen.data.result_note
+	await _reopen()
+	check_equal(RaceWeekend.screen_for(_game.session), "qualifying")
+	_app.go("qualifying")
+	check(_app.screen.data.phase == "results" and _app.screen.data.result_note == note, "qualifying was forgotten")
+	check(_game.session.career.weekend["grid"] == grid, "the grid changed")
+	await _press("Start the race")
+	_run(90.0)
+	var at: float = _game.session.live.t
+	await _reopen()
+	check_equal(RaceWeekend.screen_for(_game.session), "race")
+	_app.go("race")
+	check_equal(_game.session.live.t, at)
+	_race_to_the_end()
+	check(_game.session.live.is_finished(), "the resumed race never finished")
+	# Closed after the flag but before the results.
+	await _reopen()
+	_app.go("race")
+	await _press("See what decided it")
+	check_equal(_app.current, "debrief")
+
+
+func test_setup_is_fixed_after_qualifying_but_tires_are_not() -> void:
+	_app.go("prep")
+	_app.go("qualifying")
+	await _qualify()
+	_app.back()
+	check_equal(_app.current, "prep")
+	await _press("Set up the cars")
+	check(not _names().has("Corners"), "setup can still change")
+	await _press("Wet")
+	check_equal(_game.session.career.weekend["cars"][_app.screen.data.cars[0].car_id]["start_tire"], "wet")
+
+
+func test_a_race_cannot_count_twice() -> void:
+	await _start_race()
+	_game.session.live.run_to_end()
+	_app.connector.step(0.1)
+	_app.screen.act("race_done")
+	var races := _done_races()
+	_app.screen.act("race_done")
+	check_equal(_done_races(), races)
+
+
+func test_screens_send_the_player_home_when_no_race_is_due() -> void:
+	_game.session.career.phase = Career.MANAGE
+	for id: String in ["race", "qualifying"]:
+		_app.go(id)
+		await tree.process_frame
+		check_equal(_app.current, "home", id)
+
+
+func test_every_screen_fits_with_real_data() -> void:
+	for text_scale: float in [1.0, 1.12]:
+		Look.text_scale = text_scale
+		_app.go("prep")
+		for step: String in ["track", "cars", "plan"]:
+			_app.screen._to(step)
+			await _check_fits("prep " + step)
+		_app.go("menu")
+	_app.go("qualifying")
+	await _check_fits("qualifying")
+	await _qualify()
+	await _check_fits("grid")
+	_app.go("race")
+	_run(30.0)
+	await _check_fits("race")
+	_race_to_the_end()
+	await _press("See what decided it")
+	await _check_fits("debrief")
+	Look.text_scale = 1.0
+
+
+# --- Helpers ---
+
+func _open_app() -> void:
+	_app = UiApp.new()
+	_frame.add_child(_app)
+	await tree.process_frame  # The app opens its own game first.
+	_app.game = _game
+	_game.app = _app
+	_app.set_process(false)  # The tests move the race on themselves.
+
+
+func _reopen() -> void:
+	_game.reopen()
+	check_equal([_game.problem, _game.notices], ["", [] as Array[String]])
+	_app.queue_free()
+	await tree.process_frame
+	await _open_app()
+
+
+func _start_race() -> void:
+	_app.go("qualifying")
+	await _qualify()
+	await _press("Start the race")
+
+
+func _qualify() -> void:
+	await _press("Middle")
+	await _press("Choose a time for %s" % _app.screen.data.cars[1].driver)
+	await _press("Late")
+	await _press("Start qualifying")
+	check_equal(_app.screen.data.phase, "results")
+
+
+func _run(seconds: float) -> void:
+	for i in roundi(seconds / 0.1):
+		_app.connector.step(0.1)
+
+
+## Answers every question with its first option. Returns how many there were.
+func _race_to_the_end() -> int:
+	var asked := 0
+	_app.screen.act("speed", {"value": 4})
+	for i in 20000:
+		_app.connector.step(0.1)
+		var call_: Variant = _app.screen.data.call
+		if call_ != null:
+			asked += 1
+			_app.screen.act("call", {"id": call_.id, "option": call_.options[0].id, "car_id": call_.car_id})
+		if _app.screen.data.state.phase == "finished":
+			return asked
+	check(false, "the race never ended")
+	return asked
+
+
+func _done_races() -> int:
+	var career := _game.session.career
+	return career.calendar[career.player_series()].filter(func(r: Dictionary) -> bool: return r.has("order")).size()
+
+
+func _press(name: String) -> void:
+	for button: Button in _app.find_children("*", "Button", true, false):
+		if button.accessibility_name.trim_suffix(", chosen") == name and button.is_visible_in_tree():
+			check(not button.disabled, "%s is switched off" % name)
+			button.pressed.emit()
+			await tree.process_frame
+			await tree.process_frame
+			return
+	check(false, "no button called %s among %s" % [name, _names()])
+
+
+func _names() -> Array:
+	return _app.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.accessibility_name)
+
+
+func _labels() -> Array:
+	return _app.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.is_visible_in_tree()).map(func(l: Label) -> String: return l.text)
+
+
+func _check_fits(where: String) -> void:
+	await tree.process_frame
+	await tree.process_frame
+	check(_app.screen._root.get_combined_minimum_size().y <= 2856, "%s is too tall" % where)
+	for part: Control in _app.find_children("*", "Control", true, false):
+		if (part is Label or part is Button) and part.is_visible_in_tree() and part.size.x > 0:
+			var box := part.get_global_rect()
+			var what: String = part.text if part is Label else part.accessibility_name
+			check(box.position.x >= -1 and box.end.x <= 1281, "%s: %s runs off the side" % [where, what])
+			check(not what.contains("%"), "%s shows a raw %s" % [where, what])

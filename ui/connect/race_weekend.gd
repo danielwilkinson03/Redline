@@ -1,0 +1,82 @@
+class_name RaceWeekend
+extends RefCounted
+## What the race weekend screens share: whose cars they are, how forecasts are worded, and which
+## screen the player should be on.
+
+const SETUPS := {"corners": -0.6, "balanced": 0.0, "straights": 0.6}
+## When each qualifying slot sends a car out, as a share of the time up to the last call.
+const WINDOWS := {"early": 0.08, "middle": 0.5, "late": 0.93}
+const PLAN_NAMES := ["No stops", "One stop", "Two stops", "Three stops"]
+
+
+## "prep", "qualifying" or "race": where the player left this weekend. "" when no race is due.
+static func screen_for(session: GameSession) -> String:
+	if session == null or session.career.phase != Career.RACE:
+		return ""
+	if session.live is RaceSim:
+		return "race"
+	if session.live is QualifyingSim or session.career.weekend.has("grid"):
+		return "qualifying"
+	return "prep"
+
+
+## The player's entries in a race_setup.
+static func mine(setup: Dictionary) -> Array:
+	return setup["entries"].filter(func(e: Dictionary) -> bool: return e["is_player"])
+
+
+## "Okoro-Vale" from "Tamsin Okoro-Vale".
+static func surname(full: String) -> String:
+	var gap := full.find(" ")
+	return full.substr(gap + 1) if gap >= 0 else full
+
+
+## {car_id: surname} for every entry.
+static func names(entries: Array) -> Dictionary:
+	var found := {}
+	for entry: Dictionary in entries:
+		found[entry["car_id"]] = surname(entry["driver"]["name"])
+	return found
+
+
+## What the race engineer is called, how good they are, and whether they read the sky well.
+static func engineer(session: GameSession) -> Dictionary:
+	var person: Dictionary = session.team.staff_in(session.career.player_team_id, "race_engineer")
+	return {"name": String(person.get("name", "Your engineer")).get_slice(" ", 0) if not person.is_empty() else "Your engineer",
+		"reader": person.get("trait", "") == "rain_reader"}
+
+
+## Changes one of a car's choices and keeps the rest.
+static func choose(session: GameSession, car_id: String, changes: Dictionary) -> void:
+	var choices: Dictionary = session.career.weekend.get("cars", {}).get(car_id, {}).duplicate(true)
+	choices.merge(changes, true)
+	session.career.set_car_choices(car_id, choices)
+
+
+## A plan as a strip of tire stints, for StintBar.
+static func stints(start_tire: String, stops: Array, laps: int) -> Array:
+	var found := []
+	var tire := start_tire
+	var from := 0
+	for stop: Dictionary in stops:
+		found.append({"tire": tire, "laps": int(stop["lap"]) - from})
+		from = int(stop["lap"])
+		tire = stop["tire"]
+	found.append({"tire": tire, "laps": laps - from})
+	return found
+
+
+static func life_words(life: Dictionary) -> String:
+	var low := int(life["low"])
+	var high := int(life["high"])
+	return "%d %s" % [low, "lap" if low == 1 else "laps"] if low == high else "%d to %d laps" % [low, high]
+
+
+static func tire_choices(sim: RaceSim, car_id: String) -> Array:
+	return [
+		{"id": "sprint", "title": "Sprint", "tire": "sprint",
+			"note": "Fast, %s" % life_words(RaceForecast.tire_life(sim, car_id, "sprint"))},
+		{"id": "steady", "title": "Steady", "tire": "steady",
+			"note": life_words(RaceForecast.tire_life(sim, car_id, "steady"))},
+		{"id": "wet", "title": "Wet", "tire": "wet", "note": "Rain only"},
+	]

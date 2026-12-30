@@ -40,6 +40,10 @@ var _pit: Tap
 var _pit_title: Label
 var _pit_note: Label
 var _mounted: Control
+var _strip: Control
+var _radio: PanelContainer
+var _radio_words: Label
+var _radio_id := ""
 
 
 func show_data(new_data: Dictionary) -> void:
@@ -55,6 +59,34 @@ func show_data(new_data: Dictionary) -> void:
 ## Where the 3D race can be seen, in screen units.
 func view_rect() -> Rect2:
 	return _view.get_global_rect() if _view != null else Rect2()
+
+
+## How much of the race window the lap and weather cover.
+func strip_height() -> float:
+	return _strip.size.y if _strip != null else 0.0
+
+
+## Opens the pause panel, as the button does.
+func pause() -> void:
+	if not _over and not (is_instance_valid(_pause_sheet) and not _pause_sheet.is_queued_for_deletion()):
+		_open_pause()
+
+
+## True while the player is choosing something, so the race can wait for them.
+func is_deciding() -> bool:
+	if not _over and _call_id != "":
+		return true
+	return get_children().any(func(c: Node) -> bool: return c is Sheet and not c.is_queued_for_deletion())
+
+
+## Switches to one of the player's cars, such as when it is tapped in the 3D race.
+func choose_car(id: String) -> void:
+	if id == car or not id in data.mine:
+		return
+	car = id
+	_tabs.choose(id)
+	act("select_car", {"car_id": id})
+	_update()
 
 
 func mount_view(control: Control) -> void:
@@ -94,7 +126,13 @@ func build() -> void:
 		_map.ribbon_width = 13
 		_map.inset = 40
 		_view.add_child(_map)
-	_view.add_child(_top_strip())
+	_strip = _top_strip()
+	_view.add_child(_strip)
+	_view.add_child(_radio_strip())
+	var camera := Tap.glyph("monitor", "Change camera").then(func() -> void: act("camera"))
+	camera.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	camera.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_view.add_child(camera)
 
 	var low := PanelContainer.new()
 	var b := Look.box(Look.NIGHT, 0, Look.MARGIN, 20)
@@ -150,6 +188,19 @@ func _top_strip() -> Control:
 	strip.add_theme_stylebox_override("panel", b)
 	strip.add_child(Ui.row([words, _speed, _pause], 0))
 	return strip
+
+
+## One line from the pit wall over the bottom of the race window.
+func _radio_strip() -> Control:
+	_radio_words = Ui.text("", "strong")
+	_radio = PanelContainer.new()
+	_radio.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_radio.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_radio.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radio.add_theme_stylebox_override("panel", Look.box(Color(Look.NIGHT, 0.85), 0, Look.MARGIN, 24))
+	_radio.add_child(Ui.row([Ui.icon("radio", 60), _radio_words], 24))
+	_radio.visible = false
+	return _radio
 
 
 func _timing() -> Control:
@@ -241,7 +292,8 @@ func _update() -> void:
 		var booked: Variant = data.pit[car].get("booked")
 		_pit_title.text = "Pit booked" if booked != null else "Pit stop"
 		_pit_note.text = ("%s tires, tap to change" % TireMark.NAMES[booked.tire]) if booked != null else data.pit[car].hint
-		_pit.set_enabled(running)
+		_pit.set_enabled(running and data.pit[car].get("can_stop", true))
+	_update_radio()
 	_update_call()
 
 
@@ -250,6 +302,19 @@ func _gap(c: Dictionary) -> String:
 		"pit_lane", "pit_box": return "Pits"
 		"out": return "Out"
 	return "Leader" if c.position == 1 else "+%.1f" % c.gap_ahead_s
+
+
+func _update_radio() -> void:
+	var radio: Variant = data.get("radio")
+	var id: String = "" if radio == null else str(radio.id)
+	if id == _radio_id:
+		return
+	_radio_id = id
+	_radio.visible = radio != null
+	if radio != null:
+		_radio_words.text = radio.text
+		_radio_words.add_theme_color_override("font_color", Look.LIMIT if radio.get("bad", false) else Look.CREAM)
+		UiSound.play("alert_warning" if radio.get("bad", false) else "radio_open")
 
 
 ## A call takes the place of the controls, so there is one decision on screen.
@@ -327,7 +392,7 @@ func _open_pit() -> void:
 		Ui.text(pit.rejoin, "body", Look.MUTED),
 		Ui.col([Ui.text("Tires", "strong"), tires], 16),
 		Ui.col([Ui.text("Pit crew", "strong"), crew], 16),
-		Tap.words("Pit at the end of this lap", "main").then(func() -> void:
+		Tap.words(pit.get("when", "Pit at the end of this lap"), "main").then(func() -> void:
 			sheet[0].close()
 			act("command", {"type": "pit", "car_id": for_car, "tire": tires.chosen, "crew": crew.chosen})),
 	], 40)
@@ -347,10 +412,12 @@ func _open_orders() -> void:
 	for id: String in data.mine:
 		if id != for_car:
 			other = data.cars[id].name
+	var can_let_by: bool = data.get("can_let_by", {}).get(for_car, true)
 	var c := Choice.make([
 		{"id": "none", "title": "Race freely", "note": "They may fight each other."},
-		{"id": "hold", "title": "Hold position", "note": "No passing %s. Costs a little trust." % other},
-		{"id": "let_by", "title": "Let %s by" % other, "note": "Gives up the place. Costs more trust."},
+		{"id": "hold", "title": "Hold position", "note": "Neither car may pass the other. A faster driver held back loses some trust."},
+		{"id": "let_by", "title": "Let %s by" % other, "enabled": can_let_by,
+			"note": "Gives up the place. The driver may refuse, and loses trust." if can_let_by else "Only the car in front can give way."},
 	], data.get("orders", {}).get(for_car, "none"), true)
 	c.picked.connect(func(id: String) -> void:
 		act("command", {"type": "order", "car_id": for_car, "value": id})
