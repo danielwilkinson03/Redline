@@ -183,6 +183,14 @@ func _find_targets() -> void:
 	for b: Button in app.screen.find_children("*", "Button", true, false):
 		if b.is_visible_in_tree() and names.any(func(n: String) -> bool: return b.accessibility_name.begins_with(n)):
 			_targets.append(b)
+			# Keeping what is already chosen is an answer too, but the screen has no news to give of it.
+			if _tip.get("tap", false) and not b.pressed.is_connected(_marked_pressed):
+				b.pressed.connect(_marked_pressed)
+
+
+func _marked_pressed() -> void:
+	if _tip.get("tap", false):
+		_finish_tip()
 
 
 ## Scrolls to what the card is about, if it is off the page.

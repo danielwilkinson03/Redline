@@ -66,11 +66,11 @@ func _start_race() -> void:
 	_app.screen.act("start_qualifying", {"windows": {cars[0].car_id: "late", cars[1].car_id: "middle"}})
 	await _settle()
 	_app.go("race")
+	await _settle()  # The 3D race opens on the first frames, and later would pause the race.
 
 
 ## Runs the race without drawing it, as if this many seconds passed.
 func _run(seconds: float) -> void:
-	# The 3D race opens on the first frames; it isn't needed here.
 	for i in roundi(seconds * 10.0):
 		_app.connector.step(0.1)
 		if i % 2 == 0:

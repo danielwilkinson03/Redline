@@ -62,6 +62,17 @@ func test_the_cards_lead_through_the_first_race() -> void:
 	check_equal(_tip(), "")
 
 
+func test_keeping_the_pace_answers_the_first_card() -> void:
+	await _start_race()
+	_run(8.0)
+	check_equal(_tip(), "race_pace")
+	await _press("Steady")
+	check_equal(_tip(), "", "the card ignored the answer")
+	var at: float = _app.game.session.live.t
+	_run(3.0)
+	check(_app.game.session.live.t > at, "the race stayed paused")
+
+
 func test_a_race_can_be_paused_left_and_explained_under_a_card() -> void:
 	await _start_race()
 	_run(8.0)

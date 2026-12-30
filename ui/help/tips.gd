@@ -7,6 +7,7 @@ class_name Tips
 ## - title, text: at most MOST_WORDS letters, so it is read at a glance
 ## - point: names of the buttons to mark, matched by how they begin
 ## - done: what the player does that settles it: an action, or "command pace" for one kind
+## - tap: true if pressing any marked button settles it, even the one already chosen
 ## - options: [{screen, title}], places to go from the card
 ## - stays: true if leaving the screen doesn't count as dealing with it
 
@@ -137,5 +138,5 @@ static func _race(s: UiScreen, seen: Array) -> Dictionary:
 			"text": "The race waits while this card is open. Compare what each answer gives you and what it costs. Neither one is always right."}
 	if state.t < AFTER_START or "race_pace" in seen or s._state_of(s.car).get("status", "") != "racing":
 		return {}
-	return {"id": "race_pace", "title": "How hard should %s push?" % s.data.cars[s.car].name, "point": ["Save", "Steady", "Attack"], "done": ["command pace"],
+	return {"id": "race_pace", "title": "How hard should %s push?" % s.data.cars[s.car].name, "point": ["Save", "Steady", "Attack"], "done": ["command pace"], "tap": true,
 		"text": "The race is waiting for you. Attack is faster but wears out the tires. Save makes them last. Change it whenever you like."}

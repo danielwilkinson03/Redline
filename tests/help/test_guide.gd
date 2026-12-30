@@ -49,6 +49,19 @@ func test_explanations_are_short_and_complete() -> void:
 			check(UiApp.SCREENS.has(screen_id), "%s: no screen called %s" % [id, screen_id])
 
 
+func test_words_drawn_on_a_chart_are_found() -> void:
+	var d: Dictionary = load("res://ui/sample/debrief.gd").get_data()
+	for car: Dictionary in d.cars:
+		car.position = 9
+	d.headline = "A quiet race"
+	var s := UiApp.new_screen("debrief")
+	_frame.add_child(s)
+	s.show_data(d)
+	await tree.process_frame
+	check("lines" in Guide.find(s, "debrief"), "the chart is not explained")
+	s.queue_free()
+
+
 func test_the_help_button_explains_what_is_on_top() -> void:
 	_app.go("prep")
 	await _press("Help")

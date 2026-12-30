@@ -218,6 +218,11 @@ static func _written(node: Node) -> Array[String]:
 		return found
 	if node is Label and node.text != "":
 		found.append(node.text)
+	elif node is LineChart:
+		# A chart draws its own words.
+		found.append_array([node.top_label, node.bottom_label])
+		for mark: Dictionary in node.marks:
+			found.append(str(mark.text))
 	for child in node.get_children():
 		found.append_array(_written(child))
 	return found
