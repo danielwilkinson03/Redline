@@ -22,6 +22,7 @@ A night race under floodlights. All colors, type sizes and spacing are in `ui/lo
 | `ui/screens/<id>.gd` | One file per screen |
 | `ui/sample/<id>.gd` | Made-up data for that screen, which also documents its keys |
 | `ui/connect/<id>.gd` | Joins that screen to the game's rules |
+| `ui/help/` | The "?" explanations and the cards for new players |
 | `ui/parts/` | Shared pieces: `Tap` (every button), `Choice`, `Tabs`, `CarTabs`, `TimingRow`, `TickGauge`, `LineChart`, `StintBar`, `TrackMap`, `TireMark`, `Helmet`, `CarPlan`, `Sheet` |
 | `ui/look/ui.gd` | Short builders for words, rows, columns, icons |
 
@@ -56,6 +57,13 @@ func on_action(name: String, payload: Dictionary) -> bool:
 - The drivers, car and Team connectors extend `TeamConnector` (`ui/connect/team_connector.gd`), which saves, redraws, explains refusals and blocks changes during a race.
 - Before a choice is made, show what it costs and what it is likely to change: `UiScreen.money_effect()` for money and `Ui.shift()` for anything else. Work both out with the rules' own functions (`WhatIf`, `CarRules.project_range` and so on), never with a second formula in `ui/`. `tests/ui/test_team_screens.gd` checks that each promise comes true.
 - A screen announces what the player did as `action(name, payload)`. Search the screen's file for `act(` to see them all.
+
+## Help
+`ui/help/` lies over the screens and reads them, so a screen needs no wiring for it.
+- **The "?" button** is in every header, in the race window and above every sheet. `Guide` finds the topics whose `words` appear on the screen. A new term or choice needs a topic in `ui/help/guide.gd`, or `tests/help/test_guide.gd` fails.
+- **Cards for new players** are in `ui/help/tips.gd`: one real choice each, in the first week and the first race weekend. They sit under the screen, or over the race picture, and mark the buttons they are about. Making the choice, "Got it" or leaving the screen ends one; "No more tips" ends them all. `Tips.next()` names screens' fields such as `_step`, so change it when they change.
+- The race is paused while a card or an explanation is open.
+- Tests and pictures of anything else set `HelpLayer.muted`, which hides the cards. `tests/help/help_stage.gd` photographs them; its pictures start with `help_`.
 
 ## The race screen
 - `show_data()` can run every frame. It changes words and gauges in place and never rebuilds a button.

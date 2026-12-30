@@ -11,6 +11,7 @@ var _log := ErrorLog.new()
 
 func _initialize() -> void:
 	OS.add_logger(_log)
+	HelpLayer.muted = true
 	_run()
 
 
