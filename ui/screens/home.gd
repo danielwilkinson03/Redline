@@ -17,7 +17,7 @@ func build() -> void:
 	map.road = Look.CREAM
 	map.road_width = 9
 	p.add_child(Ui.col([
-		Ui.text("Round %d of %d, %s" % [race.round, race.rounds, race.series], "small", Look.MUTED),
+		Ui.text("Special event: %s" % race.event if race.get("event", "") != "" else "Round %d of %d, %s" % [race.round, race.rounds, race.series], "small", Look.MUTED),
 		Ui.text(race.name, "title"),
 		map,
 		Ui.text(race.problem, "body", Look.MUTED),
