@@ -37,8 +37,13 @@ func on_action(name: String, _payload: Dictionary) -> bool:
 
 
 func closing() -> void:
-	if _debrief == null:
-		return
+	if not _tasks.is_empty():
+		app.tree_exiting.disconnect(_stop)
+		_stop()
+
+
+## Nothing may still be running when the screen goes, even if the whole game is closing.
+func _stop() -> void:
 	_debrief.what_if.cancelled = true
 	for task in _tasks:
 		WorkerThreadPool.wait_for_task_completion(task)
@@ -49,6 +54,7 @@ func _ask() -> void:
 	var what_if := _debrief.what_if
 	if what_if.questions.is_empty():
 		return
+	app.tree_exiting.connect(_stop)
 	what_if.waiting = true
 	_tasks.append(WorkerThreadPool.add_task(func() -> void:
 		_prepared.call_deferred(what_if.prepare())))
@@ -56,7 +62,7 @@ func _ask() -> void:
 
 func _prepared(worked: bool) -> void:
 	var what_if := _debrief.what_if
-	if what_if.cancelled or not is_instance_valid(app):
+	if what_if.cancelled:
 		return
 	if not worked:
 		what_if.waiting = false
@@ -68,6 +74,6 @@ func _prepared(worked: bool) -> void:
 
 
 func _answered(i: int, found: Dictionary) -> void:
-	if not _debrief.what_if.cancelled and is_instance_valid(app):
+	if not _debrief.what_if.cancelled:
 		_debrief.what_if.put(i, found)
 		app.refresh()
