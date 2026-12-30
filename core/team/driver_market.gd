@@ -46,7 +46,8 @@ static func has_lead(w: TeamWorld, team_id: String, start: String, ignoring: Arr
 	return false
 
 
-## What a driver wants, and whether they would come at all: {ok, reason} or {ok, salary, fee}.
+## What a driver wants, and whether they would come at all: {ok, reason} or {ok, salary, fee, payoff}.
+## `fee` goes to a rival team; `payoff` goes to the driver named in `replaces`.
 ## `seat_known` skips the check for a free seat, for callers that have just made it.
 static func ask(w: TeamWorld, team: Dictionary, driver_id: String, offer: Dictionary, seat_known := false) -> Dictionary:
 	if not w.state.drivers.has(driver_id):
@@ -77,7 +78,9 @@ static func ask(w: TeamWorld, team: Dictionary, driver_id: String, offer: Dictio
 			var lineup := next_lineup(w, team.id)
 			if driver_id not in lineup and lineup.size() >= 2:
 				return w.refuse("Both seats for next season are taken.")
-	if lead and has_lead(w, team.id, start, [driver_id, offer.get("replaces", "")]):
+	var replaced: Array = [driver_id, offer.get("replaces", "")] if start == "now" else [driver_id]
+	if lead and (has_lead(w, team.id, start, replaced)
+			or (start == "now" and seasons > 1 and has_lead(w, team.id, "next", replaced))):
 		return w.refuse("Another driver has been promised number one status.")
 
 	var now := DriverRules.overall(d.skills)
@@ -96,8 +99,11 @@ static func ask(w: TeamWorld, team: Dictionary, driver_id: String, offer: Dictio
 		pay *= 1.05
 	elif seasons == 3:
 		pay *= 1.08 if d.age < 26 else 0.95
+	var payoff := 0
+	if start == "now" and w.state.drivers.has(offer.get("replaces", "")):
+		payoff = severance(w, w.state.drivers[offer.replaces])
 	return {
-		"ok": true, "salary": maxi(TeamBalance.MIN_SALARY, TeamBalance.round_money(pay)),
+		"ok": true, "payoff": payoff, "salary": maxi(TeamBalance.MIN_SALARY, TeamBalance.round_money(pay)),
 		"fee": buyout_fee(w, team, d) if start == "next" else 0,
 	}
 
@@ -110,11 +116,17 @@ static func buyout_fee(_w: TeamWorld, team: Dictionary, d: Dictionary) -> int:
 	return TeamBalance.round_money(maxf(market * 0.4, d.contract.salary * (d.contract.seasons_left - 1) * 0.6))
 
 
+## What it costs to drop a driver today: half of all the pay they were still promised.
 static func severance(w: TeamWorld, d: Dictionary) -> int:
 	if d.contract.is_empty() or d.contract.get("stand_in", false):
 		return 0
-	return TeamBalance.round_money(d.contract.salary * TeamBalance.SEVERANCE
-		* maxf(0.0, d.contract.seasons_left - w.progress()))
+	var owed: float = d.contract.salary * maxf(0.0, d.contract.seasons_left - w.progress())
+	if not d.next.is_empty():
+		# The next deal replaces whatever was left after this season. A rival pays for its own.
+		owed = d.contract.salary * (1.0 - w.progress())
+		if d.next.team_id == d.team_id:
+			owed += d.next.salary * d.next.seasons_left
+	return TeamBalance.round_money(owed * TeamBalance.SEVERANCE)
 
 
 ## Returns {ok, accepted, ...}. ok is false when the offer couldn't be made at all.
@@ -213,8 +225,14 @@ static func release(w: TeamWorld, team: Dictionary, driver_id: String) -> Dictio
 	if d.is_empty() or d.team_id != team.id:
 		return w.refuse("That driver isn't on the team.")
 	if d.status != "race":
+		var payoff := 0 if d.next.get("team_id", "") != team.id else severance(w, d)
+		if team.money < payoff:
+			return w.refuse("There isn't enough money to end that contract.")
+		MoneyRules.book(team, -payoff, "payoffs")
+		if d.next.get("team_id", "") == team.id:
+			d.next = {}
 		vacate(w, d)
-		return {"ok": true, "cost": 0}
+		return {"ok": true, "cost": payoff}
 	if d.next.get("team_id", team.id) != team.id:
 		return w.refuse("%s is already leaving." % d.name)
 	var seasons: int = d.contract.seasons_left - 1

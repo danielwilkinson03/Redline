@@ -22,6 +22,14 @@ static func new_offers(w: TeamWorld, team: Dictionary) -> void:
 			team.sponsor_offers.append(_offer(w, team.tier, slot, "bold", value * BOLD_FLAT, value * BOLD_BONUS, _target(w, team, kind)))
 
 
+## Keep a season's sponsor money the same when the number of races turns out different.
+static func spread_over(team: Dictionary, before: int, races: int) -> void:
+	for deal: Dictionary in team.sponsor_offers + team.sponsors.values():
+		if not deal.is_empty():
+			deal.per_race = TeamBalance.round_money(float(deal.per_race) * before / races)
+			deal.bonus = TeamBalance.round_money(float(deal.bonus) * before / races)
+
+
 static func _offer(w: TeamWorld, tier: int, slot: String, kind: String, flat: float, bonus: float, target: Dictionary) -> Dictionary:
 	var backer := w.pick_sponsor(kind, tier)
 	return {

@@ -33,7 +33,7 @@ func _init(world_seed := 0) -> void:
 
 # --- Making a world ---
 
-## series: [{id, tier, team_count}]. world: {teams, drivers, staff, sponsors}, the lists from data/.
+## series: [{id, tier, team_count, races?}]. world: {teams, drivers, staff, sponsors}, the lists from data/.
 ## Anything `world` leaves out is made up, so tests need no files.
 static func create(world_seed: int, series: Array, world: Dictionary = {}) -> TeamWorld:
 	var w := TeamWorld.new(world_seed)
@@ -44,7 +44,7 @@ static func create(world_seed: int, series: Array, world: Dictionary = {}) -> Te
 		"sponsor_book": [], "names": {},
 	}
 	for entry: Dictionary in series:
-		w.state.series[entry.id] = {"tier": int(entry.tier), "races": int(entry.get("races", TeamBalance.DEFAULT_SEASON_RACES))}
+		w.state.series[entry.id] = {"tier": int(entry.tier), "races": int(entry.get("races", TeamBalance.DEFAULT_RACES[int(entry.tier)]))}
 	WorldSetup.fill(w, series, world)
 	for team: Dictionary in w.state.teams.values():
 		SponsorRules.new_offers(w, team)
@@ -161,7 +161,7 @@ func race_entries(for_team_ids: Array) -> Array:
 				"driver": who, "car": CarRules.car_ratings(t, i),
 				"crew": {
 					"engineer": minf(100.0, staff_skill(t.id, "race_engineer") + 1.5 * BaseRules.level(t, "simulator")),
-					"pit_crew": staff_skill(t.id, "crew_chief"),
+					"pit_crew": (t.pit_crew + staff_skill(t.id, "crew_chief")) / 2.0,
 					"engineer_trait": engineer.get("trait", ""), "chief_trait": chief.get("trait", ""),
 				},
 				"habits": t.habits.duplicate(),
@@ -246,7 +246,12 @@ func _read_context(ctx: Dictionary) -> void:
 		if ctx.has(key):
 			state[key] = int(ctx[key])
 	for series_id: String in ctx.get("races_by_series", {}):
-		state.series[series_id].races = int(ctx.races_by_series[series_id])
+		var races := int(ctx.races_by_series[series_id])
+		if races != season_races(series_id):
+			var before := season_races(series_id)
+			state.series[series_id].races = races
+			for t: Dictionary in teams_in(series_id):
+				SponsorRules.spread_over(t, before, races)
 	if ctx.has("player_team_id"):
 		state.player_team_id = ctx.player_team_id
 	for team_id: String in ctx.get("series_of", {}):
@@ -282,6 +287,7 @@ func on_season_end(summary: Dictionary) -> Array:
 	state.season = int(summary.get("season", state.season)) + 1
 	for t: Dictionary in state.teams.values():
 		CarRules.new_season(t, effects)
+		StaffRules.drill_crew(self, t)
 		t.last_ledger = t.ledger
 		t.ledger = {}
 		t.season_races = 0
@@ -449,7 +455,7 @@ static func _whole(value: Variant) -> Variant:
 			var inner: Variant = value[key]
 			if inner is float and (WHOLE_NUMBERS.has(key) or key.ends_with("_id")):
 				value[key] = int(inner)
-			elif key in ["ledger", "last_ledger"]:
+			elif key in ["ledger", "last_ledger"] and inner is Dictionary:
 				for category: String in inner:
 					inner[category] = int(inner[category])
 			else:

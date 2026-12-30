@@ -79,9 +79,11 @@ static func take_loan(w: TeamWorld, team: Dictionary) -> Dictionary:
 ## Low assumes bold sponsors never pay; high assumes they always do.
 static func forecast(w: TeamWorld, team: Dictionary) -> Dictionary:
 	var weekly := 0
-	for amount: int in weekly_bills(w, team).values():
+	var bills := weekly_bills(w, team)
+	for amount: int in bills.values():
 		weekly += amount
 	var weeks_left := maxi(0, w.season_weeks() - w.week())
+	var loan_left: int = mini(team.loan, team.loan_weekly * weeks_left)
 	var races_left := maxi(0, w.season_races(team.series_id) - int(team.season_races))
 	var rank := w.strength_rank(team.id)
 	var count := w.teams_in(team.series_id).size()
@@ -95,7 +97,7 @@ static func forecast(w: TeamWorld, team: Dictionary) -> Dictionary:
 			# Season targets pay at the end, so they can't be counted on before then.
 			if deal.target.get("kind", "") != "season_position":
 				bonus += deal.bonus
-	var base: int = team.money - weekly * weeks_left + int((purse + flat) * races_left)
+	var base: int = team.money - (weekly - bills.loan) * weeks_left - loan_left + int((purse + flat) * races_left)
 	return {
 		"weekly_costs": weekly,
 		"low": base,

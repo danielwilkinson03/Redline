@@ -78,8 +78,7 @@ static func leave(s: Dictionary) -> void:
 
 static func new_season(w: TeamWorld) -> void:
 	for s: Dictionary in w.state.staff.values():
-		var learning := 2.0 if s.trait == "teacher" else 0.0
-		s.skill = clampf(s.skill + (w.rng.randf_range(-1.0, 2.0) + learning) * (1.0 - s.skill / 130.0), 8.0, 96.0)
+		s.skill = clampf(s.skill + w.rng.randf_range(-1.0, 2.0) * (1.0 - s.skill / 130.0), 8.0, 96.0)
 		var team_id: String = s.team_id
 		if team_id != "":
 			s.seasons_left -= 1
@@ -91,6 +90,14 @@ static func new_season(w: TeamWorld) -> void:
 		elif team_id != "" and s.seasons_left <= 0:
 			w.note("staff_left", team_id, "%s has left: the contract ended." % s.name, {"role": s.role})
 			leave(s)
+
+
+## Over the years a pit crew becomes as good as its chief. A teacher gets there faster, and further.
+static func drill_crew(w: TeamWorld, team: Dictionary) -> void:
+	var chief := w.staff_in(team.id, "crew_chief")
+	var teacher: bool = chief.get("trait", "") == "teacher"
+	var goal := w.staff_skill(team.id, "crew_chief") + (8.0 if teacher else 0.0)
+	team.pit_crew = clampf(lerpf(team.pit_crew, goal, 0.5 if teacher else 0.25), 5.0, 100.0)
 
 
 ## Keep a spread of people looking for work in every job and at every level.

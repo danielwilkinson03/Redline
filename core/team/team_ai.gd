@@ -59,10 +59,15 @@ static func _parts(w: TeamWorld, team: Dictionary) -> void:
 	if not team.designs.has(team.testing) and not least.is_empty() and team.money > 0:
 		CarRules.set_testing(w, team, least.id)
 
+	if team.projects.size() >= CarRules.project_slots(team):
+		return
+	var spare := MoneyRules.spare(w, team)
 	while team.projects.size() < CarRules.project_slots(team):
 		var bold: bool = w.rng.randf() < 0.7 * team.habits.aggression
-		if MoneyRules.spare(w, team) < CarRules.project_cost(team, bold):
+		var cost := CarRules.project_cost(team, bold)
+		if spare < cost:
 			return
+		spare -= cost
 		var pick := ""
 		var pick_value := 0.0
 		for area: String in TeamBalance.AREAS:
@@ -122,11 +127,14 @@ static func _drivers(w: TeamWorld, team: Dictionary) -> void:
 	var offer := {"seasons": w.rng.randi_range(1, 3), "start": "next"}
 	var best := {}
 	var best_value := -INF
+	var spare := MoneyRules.spare(w, team)
 	for d: Dictionary in w.state.drivers.values():
 		if not d.next.is_empty() or not _may_approach(w, team, d):
 			continue
+		if spare <= 0 and DriverMarket.buyout_fee(w, team, d) > 0:
+			continue
 		var wants := DriverMarket.ask(w, team, d.id, offer, true)
-		if not wants.ok or wants.salary > seat_budget(team) * 1.5 or wants.fee > MoneyRules.spare(w, team) / 2:
+		if not wants.ok or wants.salary > seat_budget(team) * 1.5 or (wants.fee > 0 and wants.fee > spare / 2):
 			continue
 		var value := driver_value(team, d, wants.salary)
 		value -= 15.0 * wants.fee / TeamBalance.money(1.0, team.tier)

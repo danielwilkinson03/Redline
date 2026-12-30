@@ -5,7 +5,6 @@ extends RefCounted
 
 const AREAS: Array[String] = ["power", "grip", "cooling", "reliability"]
 const SKILLS: Array[String] = ["speed", "tire_care", "racecraft", "wet", "nerve"]
-const SKILL_WEIGHT := {"speed": 0.4, "tire_care": 0.18, "racecraft": 0.18, "wet": 0.1, "nerve": 0.14}
 const AREA_WEIGHT := {"power": 0.34, "grip": 0.34, "cooling": 0.14, "reliability": 0.18}
 const STAFF_ROLES: Array[String] = ["race_engineer", "designer", "crew_chief"]
 const STAFF_TRAITS := {
@@ -26,7 +25,7 @@ const START_FACILITY: Array[int] = [0, 0, 2, 3]
 
 const UNIT := 1_000_000.0
 const DEFAULT_SEASON_WEEKS := 26
-const DEFAULT_SEASON_RACES := 10
+const DEFAULT_RACES: Array[int] = [0, 8, 10, 12]
 
 # Average per team per season, multiplied by TIER_MONEY.
 const SPONSOR_POT := 1.5

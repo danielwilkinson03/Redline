@@ -224,7 +224,7 @@ func test_staff_can_be_hired_and_change_the_numbers() -> void:
 			best = s
 	var answer := w.hire_staff(me, best.id, 2)
 	check(answer.ok, answer.get("reason", ""))
-	check_near(w.race_entries([me])[0].crew.pit_crew, best.skill, 0.001)
+	check_near(w.race_entries([me])[0].crew.pit_crew, (best.skill + w.team(me).pit_crew) / 2.0, 0.001)
 
 
 func test_debt_warns_then_finishes_the_team() -> void:
@@ -284,3 +284,80 @@ func test_race_money_follows_each_series_calendar() -> void:
 	check_near(low * 8.0, TeamBalance.money(TeamBalance.RACE_PURSE, 1), 1.0)
 	var top: Dictionary = w.teams_in("top")[0]
 	check_near(MoneyRules.race_purse(w, top) * 12.0, TeamBalance.money(TeamBalance.RACE_PURSE, 3), 1.0)
+
+
+func test_dropping_a_driver_pays_what_they_were_promised() -> void:
+	var d: Dictionary = w.team_drivers(me)[0]
+	d.contract = {"salary": 100_000, "seasons_left": 3, "lead": false, "stand_in": false}
+	check_equal(DriverMarket.severance(w, d), 150_000)
+	d.next = {"team_id": me, "salary": 200_000, "seasons_left": 2, "lead": false, "stand_in": false}
+	check_equal(DriverMarket.severance(w, d), 250_000, "a renewal is a promise too")
+	d.next.team_id = w.teams_in("low")[0].id
+	check_equal(DriverMarket.severance(w, d), 50_000, "a rival takes over after this season")
+	d.next = {}
+	var free := _free_driver()
+	var wants := w.ask_driver(me, free.id, {"start": "now", "seasons": 1, "replaces": d.id})
+	check_equal(wants.payoff, 150_000, "the cost is shown before signing")
+
+
+func test_number_one_promise_covers_next_season_too() -> void:
+	var mine := w.team_drivers(me)
+	mine[0].next = {"team_id": me, "salary": 1000, "seasons_left": 1, "lead": true, "stand_in": false}
+	mine[1].contract.seasons_left = 1
+	var free := _free_driver()
+	var terms := {"start": "now", "seasons": 2, "lead": true, "replaces": mine[1].id}
+	check(not w.ask_driver(me, free.id, terms).ok, "next season's number one is promised already")
+	terms.seasons = 1
+	check(w.ask_driver(me, free.id, terms).ok, "this season is still open")
+
+
+func test_letting_an_academy_driver_go_cancels_their_seat() -> void:
+	var youth := DriverRules.rookie(w)
+	w.team(me).base.academy = 1
+	w.join_academy(me, youth.id)
+	youth.next = {"team_id": me, "salary": 50_000, "seasons_left": 2, "lead": false, "stand_in": false}
+	check(w.release_driver(me, youth.id).cost >= 50_000, "the promised seat is paid off")
+	check(youth.id not in DriverMarket.next_lineup(w, me), "the seat is free again")
+
+
+func test_wet_races_teach_wet_driving() -> void:
+	var d := DriverRules.create(w, 20, 40.0, 80.0)
+	var before: float = d.skills.wet
+	DriverRules.after_race(d, {"position": 5}, 5, false)
+	check_equal(d.skills.wet, before)
+	DriverRules.after_race(d, {"position": 5}, 5, true)
+	check(d.skills.wet > before, "wet skill should grow")
+
+
+func test_forecast_stops_counting_a_loan_once_repaid() -> void:
+	var t := w.team(me)
+	var before: int = w.money_forecast(me).low
+	t.loan = 10_000
+	t.loan_weekly = 5_000
+	check_equal(w.money_forecast(me).low, before - 10_000)
+
+
+func test_sponsor_money_fits_the_number_of_races() -> void:
+	var t := w.team(me)
+	var offer: Dictionary = t.sponsor_offers[0]
+	var season: int = offer.per_race * 8
+	w.advance_week({"races_by_series": {"low": 16}})
+	check_near(offer.per_race * 16.0, season, 16_000.0)
+
+
+func test_damaged_saves_are_reported_not_crashed_on() -> void:
+	var saved := w.to_dict()
+	for key: String in saved:
+		if key == "rng":
+			continue
+		var broken := saved.duplicate(true)
+		broken.erase(key)
+		check(not TeamWorld.from_dict(broken).validate().is_empty(), "missing %s went unnoticed" % key)
+	for list: String in ["teams", "drivers", "staff"]:
+		var id: String = saved[list].keys()[0]
+		for key: String in saved[list][id]:
+			if key in ["short_name", "code"]:
+				continue
+			var broken := saved.duplicate(true)
+			broken[list][id][key] = null
+			check(not TeamWorld.from_dict(broken).validate().is_empty(), "damaged %s %s went unnoticed" % [list, key])

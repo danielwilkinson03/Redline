@@ -34,10 +34,8 @@ static func add(w: TeamWorld, d: Dictionary) -> Dictionary:
 
 
 static func overall(skills: Dictionary) -> float:
-	var total := 0.0
-	for key: String in TeamBalance.SKILLS:
-		total += skills[key] * TeamBalance.SKILL_WEIGHT[key]
-	return total
+	# Written out rather than looped: this runs thousands of times a week.
+	return skills.speed * 0.4 + skills.tire_care * 0.18 + skills.racecraft * 0.18 + skills.wet * 0.1 + skills.nerve * 0.14
 
 
 static func growth_rate(age: int) -> float:

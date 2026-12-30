@@ -38,7 +38,7 @@ static func _blank_team(w: TeamWorld, id: String, name: String, series_id: Strin
 		"colors": {}, "habits": {}, "money": 0, "ledger": {}, "last_ledger": {}, "reputation": 50.0,
 		"base": {}, "building": {}, "cars": [], "designs": {}, "projects": [], "testing": "",
 		"sponsors": {"main": {}, "side_a": {}, "side_b": {}}, "sponsor_offers": [],
-		"loan": 0, "loan_weekly": 0, "debt_weeks": 0, "season_races": 0,
+		"pit_crew": TeamBalance.STAFF_MEAN[tier], "loan": 0, "loan_weekly": 0, "debt_weeks": 0, "season_races": 0,
 	}
 	for facility: String in TeamBalance.FACILITIES:
 		team.base[facility] = TeamBalance.START_FACILITY[tier]
@@ -130,6 +130,7 @@ static func _given_team(w: TeamWorld, given: Dictionary) -> void:
 	team.colors = given.colors.duplicate()
 	for habit: String in ["early_pit", "rain_gamble", "aggression", "team_orders", "adapts"]:
 		team.habits[habit] = float(given.habits.get(habit, 0.5))
+	team.pit_crew = float(given.get("pit_crew", team.pit_crew))
 	_build_cars(w, team, given.car, given.driver_ids)
 	for role: String in TeamBalance.STAFF_ROLES:
 		var staff_id: String = given.staff_ids.get(role, "")
