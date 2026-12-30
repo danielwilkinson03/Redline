@@ -49,6 +49,12 @@ if [ "$1" = start ]; then
 fi
 
 running || { echo "Not open. Start it with: tools/play.sh start"; exit 1; }
+for step in "$@"; do
+  if [[ -z "$step" || "$step" == *$'\n'* ]]; then
+    echo "Each step must be one line, and not empty."
+    exit 1
+  fi
+done
 shown="$(wc -l <"$folder/out")"
 printf '%s\n' "$@" >>"$folder/in"
 last="$(wc -l <"$folder/in")"

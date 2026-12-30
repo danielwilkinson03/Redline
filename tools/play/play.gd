@@ -43,6 +43,9 @@ func _loop() -> void:
 	_say("ready")
 	while true:
 		await process_frame
+		# Drawing without a graphics chip is slow enough to look like the phone being put away.
+		if _app.connector != null and "away_ms" in _app.connector:
+			_app.connector.away_ms = 1 << 40
 		var lines := FileAccess.get_file_as_string(_in).split("\n", false)
 		while _done < lines.size():
 			var line := lines[_done]
@@ -180,6 +183,10 @@ func _run(how: String) -> void:
 	if c == null or not c.has_method("step"):
 		_say("  no race on this screen")
 		return
+	if _app.screen.data.get("paused", false):
+		_say("  the race is paused, by the pause panel or a card. Close that first")
+		return
+	c.away_ms = 1 << 40  # Running on takes a while, and must not look like the phone being put away.
 	var steps := how.to_int() * 10 if how.is_valid_int() else 20000
 	var heard := ""
 	for i in steps:
@@ -198,10 +205,15 @@ func _run(how: String) -> void:
 		if call_ != null and how == "end":
 			_say("  lap %d call: %s -> %s" % [_app.screen.data.state.lap, call_.text, call_.options[0].title])
 			_app.screen.act("call", {"id": call_.id, "option": call_.options[0].id, "car_id": call_.car_id})
+	if not how.is_valid_int():
+		_say("  the race never got there")
 
 
 ## Lets weeks pass from the home screen, settling any race from the ratings.
 func _weeks(n: int) -> void:
+	if _app.game.session == null or _app.game.session.live != null:
+		_say("  no career is open, or its race is under way: finish that first")
+		return
 	for i in n:
 		var career: Career = _app.game.session.career
 		if career.phase == Career.RACE:
