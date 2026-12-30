@@ -286,7 +286,14 @@ func _headline() -> String:
 		"start": "The opening lap", "stop": "Pit stop timing", "no_stop": "Staying out", "rivals_out": "Rivals dropping out",
 		"pass": "Passing on track", "lost_place": "Being passed on track",
 	}.get(top["kind"], "A key moment")
-	return "%s %s %s %s" % [what, "won" if top["places"] > 0 else "cost", driver, _places(top["places"])]
+	# The same thing may have happened more than once in the race, so give the total.
+	var total := 0
+	for m in _moments:
+		if m["car_id"] == top["car_id"] and m["kind"] == top["kind"]:
+			total += m["places"]
+	if signi(total) != signi(top["places"]):
+		total = top["places"]
+	return "%s %s %s %s" % [what, "won" if total > 0 else "cost", driver, _places(total)]
 
 
 func _words(m: Dictionary) -> Dictionary:

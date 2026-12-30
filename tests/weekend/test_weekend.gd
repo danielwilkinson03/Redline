@@ -313,6 +313,37 @@ func test_every_screen_fits_with_real_data() -> void:
 	Look.text_scale = 1.0
 
 
+func test_very_long_driver_names_fit() -> void:
+	for id: String in _game.session.team.state.drivers:
+		_game.session.team.state.drivers[id]["name"] = "Bartholomew Featherstonehaugh-Cholmondeley"
+	_app.go("prep")
+	for step: String in ["track", "cars", "plan"]:
+		_app.screen._to(step)
+		await _check_fits("prep " + step)
+	await _press("Go to qualifying")
+	_app.screen.act("start_qualifying", {"windows": {}})
+	_app.go("race")
+	_race_to_the_end()
+	await _press("See what decided it")
+	await _check_fits("debrief")
+
+
+func test_a_weekend_saved_before_practice_existed_carries_on() -> void:
+	_app.go("prep")
+	await _start_race()
+	_run(30.0)
+	for car: Dictionary in _game.session.career.weekend["cars"].values():
+		car.erase("practice")
+		car.erase("practice_id")
+	for entry: Dictionary in _game.session.live.setup["entries"]:
+		entry.erase("practice")
+	await _reopen()
+	_app.go("race")
+	_race_to_the_end()
+	await _press("See what decided it")
+	check(not _app.screen.data.moments.is_empty(), "the debrief is empty")
+
+
 # --- Helpers ---
 
 func _loss_range(engineer: EngineerForecast) -> float:
