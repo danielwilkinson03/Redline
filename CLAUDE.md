@@ -32,6 +32,7 @@ GitHub runs both on every pull request (`.github/workflows/check.yml`) and keeps
 
 ### Saved games
 - Saved games survive every update. A change to the saved format ships with a migration and a test that loads a save from the previous version.
+- `tests/career/saves` holds a save from every released version. Add to it; never replace or delete one. `test_saves.gd` says how when the format changes.
 
 ### Content
 - This repo is public. Tests, examples, screenshots and commit messages use made-up data, never Daniel's personal details.
