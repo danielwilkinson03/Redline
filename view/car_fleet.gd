@@ -61,13 +61,17 @@ func show_cars(cars: Array, race_time: float, seconds: float) -> void:
 
 func set_weather(wetness: float, moment: float) -> void:
 	_spray_node.visible = spray_enabled and wetness > 0.05
-	_spray_look.set_shader_parameter("strength", 0.34 * smoothstep(0.05, 0.6, wetness))
+	_spray_look.set_shader_parameter("strength", 0.8 * smoothstep(0.05, 0.6, wetness))
 	_spray_look.set_shader_parameter("moment", moment)
 
 
 func place_of(car_id: String) -> Transform3D:
 	var car: Car = _cars.get(car_id)
 	return car.body.transform if car != null else Transform3D.IDENTITY
+
+
+func node_of(car_id: String) -> Node3D:
+	return _cars[car_id].body
 
 
 func car_ids() -> Array:

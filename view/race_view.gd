@@ -14,8 +14,12 @@ extends Control
 ## Someone tapped a car. The view does not follow it unless told to.
 signal car_tapped(car_id: String)
 
+const SKY_SHADER := preload("res://view/shaders/sky.gdshader")
 const RAIN_SHADER := preload("res://view/shaders/rain.gdshader")
+const MAX_COVERED := 0.5
 const RAIN_STREAKS := 700
+## From higher than this, such as on the map, falling rain would be out of scale.
+const RAIN_VISIBLE_M := 320.0
 const TAP_REACH := 110.0
 const TAP_SLIP := 24.0
 ## Close-up moments worth cutting to when they happen to the followed car.
@@ -27,6 +31,13 @@ const QUALITY := {
 	"high": {"sharpness": 1.0, "smooth_edges": Viewport.MSAA_4X, "glow": true, "spray": true},
 }
 
+## How much of the top, in design pixels, is hidden behind something such as the lap
+## counter. The cameras aim for the part that shows.
+var covered_top := 0.0:
+	set(value):
+		covered_top = value
+		_fit()
+
 var _screen := SubViewport.new()
 var _picture := TextureRect.new()
 var _tags := CarTags.new()
@@ -34,9 +45,11 @@ var _world := Node3D.new()
 var _camera := RaceCamera.new()
 var _fleet: CarFleet
 var _crews: PitCrews
+var _sound: RaceSound
 var _made_track: TrackModel
 var _plain_track: GeneratedTrack
 var _environment := Environment.new()
+var _sky_look := ShaderMaterial.new()
 var _rain_node := MultiMeshInstance3D.new()
 var _rain_look := ShaderMaterial.new()
 var _quality := "medium"
@@ -46,6 +59,8 @@ var _last_frame := 0
 var _rate := 0.0
 var _moment := 0.0
 var _rain := 0.0
+## The rain the sky was last drawn for. Changing the sky is costly, so it moves in steps.
+var _clouds := 0.0
 var _wetness := 0.0
 var _touches := {}
 var _tap_from := Vector2.INF
@@ -54,6 +69,7 @@ var _tap_from := Vector2.INF
 func _init() -> void:
 	clip_contents = true
 	_screen.own_world_3d = true
+	_screen.audio_listener_enable_3d = true
 	_screen.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(_screen)
 	_picture.texture = _screen.get_texture()
@@ -98,6 +114,9 @@ func setup(race: Dictionary) -> void:
 	_crews = PitCrews.new()
 	_crews.build(race["entries"], places)
 	_world.add_child(_crews)
+	_sound = RaceSound.new()
+	_sound.build(race["entries"], places, _fleet)
+	_world.add_child(_sound)
 	_tags.queue_free()
 	_tags = CarTags.new()
 	_tags.build(race["entries"])
@@ -143,8 +162,12 @@ func show_state_after(state: Dictionary, delta: float) -> void:
 		if car["car_id"] == _followed:
 			followed = car
 	_camera.follow(followed, _fleet.place_of(followed["car_id"]), _rate, delta)
-	_rain_look.set_shader_parameter("reach",
-			clampf(_camera.global_position.distance_to(_fleet.place_of(followed["car_id"]).origin) * 1.3, 26.0, 160.0))
+	_sound.show_state(state, _followed, _camera.shot() == "pit", _rate, delta)
+	var distance := _camera.global_position.distance_to(_fleet.place_of(followed["car_id"]).origin)
+	_rain_node.visible = _rain > 0.02 and distance < RAIN_VISIBLE_M
+	_rain_look.set_shader_parameter("reach", clampf(distance * 1.3, 26.0, 160.0))
+	# Haze is for depth near the road. Looking down from far above, it would only dim the map.
+	_environment.fog_density = (0.0005 + 0.0014 * _rain) * minf(150.0 / maxf(distance, 1.0), 1.0)
 	_tags.show_cars(cars, _followed, _camera, _fleet, size.x / maxf(_screen.size.x, 1.0))
 
 
@@ -184,6 +207,7 @@ func set_quality(level: String) -> void:
 
 
 func _fit() -> void:
+	_camera.covered = clampf(covered_top / maxf(size.y, 1.0), 0.0, MAX_COVERED)
 	var sharpness: float = QUALITY[_quality]["sharpness"]
 	# Sizes here are in design units, and the phone may use more or fewer real pixels.
 	var pixels := size * get_viewport_transform().get_scale() * sharpness if is_inside_tree() else size * sharpness
@@ -202,7 +226,13 @@ func _paint_garages(entries: Array, places: CarPlaces) -> void:
 # --- Sky and weather ----------------------------------------------------------
 
 func _build_sky() -> void:
-	_environment.background_mode = Environment.BG_COLOR
+	_sky_look.shader = SKY_SHADER
+	var sky := Sky.new()
+	sky.sky_material = _sky_look
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	_environment.sky = sky
+	_environment.background_mode = Environment.BG_SKY
+	_environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.ambient_light_color = Color("8fa6cc")
 	_environment.ambient_light_energy = 0.55
@@ -222,10 +252,13 @@ func _build_sky() -> void:
 
 
 func _set_night(scenery: Dictionary) -> void:
-	var palette: Array = scenery.get("palette", ["#0E1420"])
-	var sky := Color(str(palette[0])).darkened(0.25)
-	_environment.background_color = sky
-	_environment.fog_light_color = sky.lightened(0.08)
+	var palette: Array = scenery.get("palette", ["#0E1420", "#26364A", "#FF7A2F"])
+	var high := Color(str(palette[0])).darkened(0.25)
+	var low := Color(str(palette[1]))
+	_sky_look.set_shader_parameter("high", high)
+	_sky_look.set_shader_parameter("low", low.darkened(0.35))
+	_sky_look.set_shader_parameter("glow", Color(str(palette[2])))
+	_environment.fog_light_color = high.lerp(low, 0.35)
 
 
 func _build_rain() -> void:
@@ -251,11 +284,12 @@ func _build_rain() -> void:
 func _show_weather(state: Dictionary, share: float) -> void:
 	_rain = lerpf(_rain, float(state["rain"]), share)
 	_wetness = lerpf(_wetness, float(state["wetness"]), share)
-	_rain_node.visible = _rain > 0.02
 	_rain_node.multimesh.visible_instance_count = int(RAIN_STREAKS * clampf(0.25 + _rain, 0.0, 1.0))
 	_rain_look.set_shader_parameter("amount", smoothstep(0.0, 0.35, _rain))
 	_rain_look.set_shader_parameter("moment", _moment)
-	_environment.fog_density = 0.0005 + 0.0014 * _rain
+	if absf(_rain - _clouds) > 0.01:
+		_clouds = _rain
+		_sky_look.set_shader_parameter("cloud", smoothstep(0.0, 0.3, _clouds))
 	_fleet.set_weather(_wetness, _moment)
 	if _made_track != null:
 		_made_track.set_wetness(_wetness)

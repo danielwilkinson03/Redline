@@ -7,7 +7,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, skip_vertex_tr
 uniform sampler2D road_shape : filter_nearest, repeat_disable;
 uniform int samples = 2;
 uniform float step_m = 2.0;
-uniform float half_width = 0.75;
+uniform float half_width = 0.5;
 uniform float height = 0.14;
 uniform float rise = 0.0;
 uniform float strength = 1.0;
@@ -40,7 +40,9 @@ void vertex() {
 	wide *= mix(1.0 - 0.75 * back, 0.6 + 1.6 * back, cloudy);
 	spot += across * (UV.x * 2.0 - 1.0) * wide;
 	spot.y += height + rise * back;
-	fade = pow(1.0 - back, 1.3) * step(0.5, MODEL_MATRIX[3].y);
+	// Low cameras sit inside their own car's ribbon, so it clears around the lens.
+	float clear = smoothstep(4.0, 26.0, length(CAMERA_POSITION_WORLD - spot));
+	fade = mix(0.12, 1.0, clear) * pow(1.0 - back, 1.3) * step(0.5, MODEL_MATRIX[3].y);
 	VERTEX = (VIEW_MATRIX * vec4(spot, 1.0)).xyz;
 }
 

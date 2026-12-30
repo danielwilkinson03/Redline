@@ -8,7 +8,7 @@ uniform float lamp_side = 9.0;
 uniform float road_length = 2000.0;
 uniform float wetness = 0.0;
 uniform float paint = 1.0;
-uniform vec3 asphalt : source_color = vec3(0.10, 0.105, 0.13);
+uniform vec3 asphalt : source_color = vec3(0.21, 0.22, 0.26);
 uniform vec3 lamp_color : source_color = vec3(1.0, 0.82, 0.58);
 uniform vec3 night : source_color = vec3(0.25, 0.32, 0.55);
 uniform vec3 kerb_color : source_color = vec3(0.85, 0.12, 0.12);
@@ -32,11 +32,12 @@ float soft_grain(vec2 p) {
 			mix(grain(p + vec2(0.0, 1.0)), grain(p + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// Meters to the nearest lamp. Lamps alternate sides of the road.
-vec2 to_lamp(vec2 spot) {
-	float index = floor(spot.y / lamp_gap);
-	float side = mod(index, 2.0) < 0.5 ? 1.0 : -1.0;
-	return vec2(spot.x - side * lamp_side, spot.y - (index + 0.5) * lamp_gap);
+// Light from the nearest lamp on each side. Lamps alternate sides of the road.
+float lamps(vec2 spot, float spread) {
+	float pair = lamp_gap * 2.0;
+	vec2 right_lamp = vec2(spot.x - lamp_side, mod(spot.y + lamp_gap * 0.5, pair) - lamp_gap);
+	vec2 left_lamp = vec2(spot.x + lamp_side, mod(spot.y - lamp_gap * 0.5, pair) - lamp_gap);
+	return exp(-dot(right_lamp, right_lamp) / spread) + exp(-dot(left_lamp, left_lamp) / spread);
 }
 
 void vertex() {
@@ -66,8 +67,7 @@ void fragment() {
 	base = mix(base, mix(vec3(0.8), kerb_color, step(0.5, fract(UV.y / 5.0))), kerb);
 	base = mix(base, ground, COLOR.b);
 
-	vec2 lamp = to_lamp(UV);
-	float pool = exp(-dot(lamp, lamp) / 170.0);
+	float pool = lamps(UV, 170.0);
 	vec3 light = night * 0.85 + lamp_color * pool * 2.1;
 	float soaked = wetness * mix(0.5, 1.0, on_road);
 	vec3 shown = base * light * (1.0 - 0.45 * soaked);
@@ -78,8 +78,7 @@ void fragment() {
 		float ripple = (soft_grain(UV * vec2(2.4, 1.3)) - 0.5) * 0.12;
 		vec3 bounce = vec3(view.x + ripple, max(-view.y, 0.12), view.z + ripple);
 		vec3 reach = bounce * (8.0 / bounce.y);
-		vec2 seen = to_lamp(UV + vec2(dot(reach, right), dot(reach, ahead)));
-		float mirror = exp(-dot(seen, seen) / 14.0);
+		float mirror = lamps(UV + vec2(dot(reach, right), dot(reach, ahead)), 14.0);
 		float glancing = 0.25 + 0.75 * pow(1.0 - clamp(-view.y, 0.0, 1.0), 2.0);
 		float puddle = smoothstep(0.35, 0.75, patches);
 		shown += lamp_color * mirror * glancing * soaked * (0.35 + 0.9 * puddle);

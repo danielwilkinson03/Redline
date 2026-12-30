@@ -1,4 +1,4 @@
-class_name FakeRace
+class_name SampleRace
 extends RefCounted
 ## A made-up race for testing and photographing the 3D view: cars loop at a speed that
 ## dips in corners, one stops in the pits, one retires, and rain comes and goes. It
