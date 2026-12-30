@@ -86,6 +86,8 @@ func go(id: String) -> void:
 		return
 	if _route(id) == current:
 		return
+	if _route(id) == "menu":
+		id = "menu"
 	# Tabs are places, not steps: back from any of them leads home, then out.
 	if SCREENS[id] != "":
 		_history.assign(["menu"] if id == "home" else ["menu", "home"])
@@ -121,6 +123,8 @@ func _route(id: String) -> String:
 
 func _open(asked: String) -> void:
 	var id := _route(asked)
+	if game != null:
+		game.entering(id)
 	if connector != null:
 		connector.closing()
 	var old := screen
@@ -221,7 +225,7 @@ func _process(delta: float) -> void:
 
 func _save() -> void:
 	if game != null:
-		game.save()
+		game.save_now()
 
 
 func _leave() -> void:

@@ -122,6 +122,27 @@ func test_a_save_cut_off_at_any_point_leaves_the_last_one() -> void:
 	check_equal(told["notices"], ["damaged_save_found"])
 
 
+func test_saving_in_the_background_keeps_the_moment_it_was_asked() -> void:
+	var session := _in_race(3)
+	check_equal(session.save(1, "1.0", true), OK)
+	session.live.run_lap()
+	check_equal(_resume().live.lap, 3)
+	session.save(2, "1.0", true)
+	store.erase("one")
+	check(not store.exists("one"), "a late write brought back an erased career")
+
+
+func test_a_failed_background_save_is_reported_by_the_next() -> void:
+	var session := _in_race(1)
+	session.save(1, "1.0")
+	var target := ROOT + "/one/live_1.sav"
+	DirAccess.make_dir_absolute(target)
+	session.save(2, "1.0", true)
+	check(session.save(3, "1.0", true) != OK, "the failure was hidden")
+	store.wait()
+	DirAccess.remove_absolute(target)
+
+
 func test_a_flipped_bit_is_noticed() -> void:
 	var session := _new_session()
 	session.save(1, "1.0")

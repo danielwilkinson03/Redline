@@ -146,6 +146,24 @@ func test_sample_screens_say_so_in_a_real_career() -> void:
 		check_equal(app._sample_note.visible, not connected, app.current)
 
 
+func test_a_quick_race_leaves_the_career_alone() -> void:
+	app.game.start_career("copper_finch")
+	var before: Dictionary = app.game.session.career.to_dict()
+	app.go("menu")
+	app.game.start_quick_race()
+	check(app.game.team_id() != "copper_finch", "no quick race")
+	check_equal(app.game.session.career.phase, Career.RACE)
+	app.go("prep")
+	app.game.save()
+	app.go("home")
+	check_equal(app.current, "menu", "a quick race has no home")
+	check_equal(app._history, [] as Array[String])
+	check(app.game.session.career.to_dict() == before, "the career changed")
+	_open_app()
+	app.game.open_career()
+	check(app.game.session.career.to_dict() == before, "the quick race was saved over the career")
+
+
 func test_two_seasons_on_real_screens() -> void:
 	app.game.start_career("copper_finch")
 	app.go("home")
