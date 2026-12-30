@@ -31,7 +31,7 @@ Units are meters, y is up and the front is -Z. A track model uses the same coord
 
 `tools/blender/tracks/parts.py` has helpers for these files: trees, boulders, cottages, field walls, and scattering pieces beside the road. Keep the whole track under the limits in `tests/models`.
 
-Pieces that several tracks share go in `build_scenery.py`. Domes, roofs and lit rings for your own pieces are in `rl_shapes.py`. A piece stands on the ground at the origin with its front toward +Y in Blender.
+Pieces that several tracks share go in `build_scenery.py`. Domes, roofs and lit rings for your own pieces are in `rl_shapes.py`. Houses, trees, rocks and hills are in `rl_places.py`, with `line_road` and `scatter` to place pieces along the barriers or on level ground. A piece stands on the ground at the origin with its front toward +Y in Blender.
 
 ## Keeping it fast
 - One material and one draw call per car. A shader tints it and turns the wheels.

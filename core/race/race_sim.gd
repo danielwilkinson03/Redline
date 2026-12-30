@@ -11,6 +11,8 @@ const RoadModel := preload("res://core/race/track_model.gd")
 const WeatherModel := preload("res://core/race/weather_model.gd")
 const Car := preload("res://core/race/race_car.gd")
 const Rivals := preload("res://core/race/race_rivals.gd")
+const Doubt := preload("res://core/insight/insight_doubt.gd")
+const TireForecast := preload("res://core/insight/tire_forecast.gd")
 
 const SAVE_VERSION := 1
 const DT := 0.25
@@ -111,6 +113,7 @@ func _make_car(entry: Dictionary, index: int) -> Car:
 	car.crew = float(crew.get("pit_crew", 50))
 	car.engineer = float(crew.get("engineer", 50))
 	car.engineer_trait = str(crew.get("engineer_trait", ""))
+	car.tire_doubt = Doubt.of_entry(entry, "tires")
 	car.chief_trait = str(crew.get("chief_trait", ""))
 	car.rain_gamble = float(habits.get("rain_gamble", 0.5))
 	car.early_pit = float(habits.get("early_pit", 0.5))
@@ -936,11 +939,9 @@ func state() -> Dictionary:
 			gap = car.finish_time - lead.finish_time + (laps - car.laps_done) * track.lap_time
 		elif car.status != Car.Status.OUT:
 			gap = maxf(0.0, lead_clock - track.clock_at(at))
-		var per_lap := _wear_per_lap(car)
-		var left := maxf(0.0, (0.95 - car.wear) / per_lap)
-		var spread := (0.34 - car.engineer * 0.0028) * (0.6 if car.engineer_trait == "tire_reader" else 1.0)
-		# The engineer's guess is off by a steady amount for each set of tires, never more than the range shows.
-		var guess := left * (1.0 + spread * 0.7 * Rolls.bell(race_seed, Rolls.Stream.QUALI, index, 500 + car.stops))
+		# The engineer is wrong by a steady amount for each set of tires.
+		var error := Rolls.bell(race_seed, Doubt.STREAM_TIRES, index, car.stops)
+		var tire_laps := TireForecast.laps_left(track, car.tire, car.wear, car.pace, car.wear_factor, wetness, car.tire_doubt, error)
 		list.append({
 			"car_id": car.car_id, "driver_id": car.driver_id, "team_id": car.team_id,
 			"position": car.position, "lap": clampi(car.laps_done + 1, 1, laps),
@@ -950,7 +951,7 @@ func state() -> Dictionary:
 			"fuel_laps": car.fuel, "pace": Rules.PACES[car.pace], "stops": car.stops,
 			"gap_leader_s": gap, "gap_ahead_s": maxf(0.0, gap - gap_before),
 			"last_lap_s": car.last_lap, "best_lap_s": car.best_lap,
-			"tire_laps_low": maxf(0.0, guess / (1.0 + spread)), "tire_laps_high": guess * (1.0 + spread),
+			"tire_laps_low": tire_laps[0], "tire_laps_high": tire_laps[1],
 			"pit_m": car.pit_m if car.status in [Car.Status.PIT_LANE, Car.Status.PIT_BOX] else -1.0,
 			"pit_call": Rules.TIRES[car.pit_tire] if car.pit_tire >= 0 else "",
 			"fuel_margin_laps": car.fuel - maxf(0.0, laps - car.dist / track.length),

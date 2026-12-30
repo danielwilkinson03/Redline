@@ -8,6 +8,8 @@ const DECIDING_SPEED := 0.12
 const WORDS_EVERY := 0.1
 ## Race seconds between fresh advice on pit stops and weather, which takes more working out.
 const ADVICE_EVERY := 2.0
+## Race seconds between fresh looks at the weather, unless the rain starts or stops.
+const SKY_EVERY := 10.0
 const RADIO_SECONDS := 5.0
 ## How long a message stays when another is waiting.
 const RADIO_LEAST := 2.5
@@ -28,6 +30,9 @@ var _mine: Array[String] = []
 var _advice := {}
 var _advice_t := -INF
 var _weather := {}
+var _engineer: EngineerForecast
+var _sky := {}
+var _sky_t := -INF
 var _radio: Variant = null
 var _radio_left := 0.0
 var _radio_waiting: Array[Array] = []
@@ -152,6 +157,7 @@ func _begin() -> bool:
 	_fixed = {"cars": cars, "mine": _mine, "track_points": _sim.setup["track"]["points"], "track_length_m": road.length}
 	for id in _mine:
 		_fixed["tires_" + id] = RaceWeekend.tire_choices(_sim, id)
+	_engineer = EngineerForecast.create(_sim, _mine[0])
 	_state = _sim.state()
 	_saved_lap = int(_state["lap"])
 	return true
@@ -345,9 +351,11 @@ func _pit(id: String) -> Dictionary:
 
 
 func _weather_words() -> Dictionary:
-	var helper := RaceWeekend.engineer(app.game.session)
-	var seen := RaceForecast.outlook(_sim, RaceForecast.car_of(_sim, _mine[0]).engineer, helper["reader"])
-	var raining: bool = seen["raining"]
+	var raining := _sim.rain > 0.03
+	if _sky.is_empty() or _sim.t - _sky_t >= SKY_EVERY or raining != _sky["raining"]:
+		_sky_t = _sim.t
+		_sky = _engineer.outlook()
+	var seen := _sky
 	var wet: float = _state["wetness"]
 	var now := "Raining" if raining else ("Wet track" if wet > 0.3 else ("Damp track" if wet > 0.08 else "Dry"))
 	var next := ""

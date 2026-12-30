@@ -3,6 +3,9 @@ extends UiConnector
 ## The session runs straight through once both times are chosen, so there is nothing to lose by
 ## leaving. The detail is kept with the weekend, so the grid can be shown again.
 
+const RainForecast := preload("res://core/insight/rain_forecast.gd")
+const InsightDoubt := preload("res://core/insight/insight_doubt.gd")
+
 const POINTS := 7
 ## Two cars sent at the same moment would spoil each other's lap.
 const APART_S := 9.0
@@ -65,13 +68,14 @@ func _finish(sim: QualifyingSim) -> void:
 
 func _choices() -> Dictionary:
 	var sim := QualifyingSim.create(_setup)
-	var helper := RaceWeekend.engineer(app.game.session)
+	var helper := RaceWeekend.engineer_name(app.game.session)
 	var mine := RaceWeekend.mine(_setup)
 	var times := []
 	for i in POINTS:
 		times.append(sim.last_call * i / (POINTS - 1.0))
 	var skill := float(mine[0]["crew"]["engineer"])
-	var rain := RaceForecast.rain(sim, skill, helper["reader"], 0.0, times)
+	var sky := RainForecast.create(sim.session_seed, sim.track.weather, sim.duration, sim.weather, InsightDoubt.of_entry(mine[0], "rain"))
+	var rain: Dictionary = sky.at(times, 0.0, sim.rain)
 	var low := []
 	var high := []
 	for i in POINTS:
@@ -80,14 +84,14 @@ func _choices() -> Dictionary:
 		low.append(clampf(gain - doubt - 0.7 * rain["high"][i], 0.02, 1.0))
 		high.append(clampf(gain + doubt - 0.7 * rain["low"][i], 0.05, 1.0))
 	var worst: float = rain["high"].max()
-	var words := "%s expects it to stay dry, so the track should be fastest at the end." % helper["name"]
+	var words := "%s expects it to stay dry, so the track should be fastest at the end." % helper
 	var headline := "The track gets faster as cars run on it"
 	if rain["low"][0] > 0.5:
 		headline = "It is wet out there"
-		words = "%s expects rain early on. The track may be better later if it dries." % helper["name"]
+		words = "%s expects rain early on. The track may be better later if it dries." % helper
 	elif worst >= 0.3:
 		headline = "The track gets faster, unless it rains"
-		words = "The band is what %s expects. It is wide where a shower may arrive." % helper["name"]
+		words = "The band is what %s expects. It is wide where a shower may arrive." % helper
 	return {
 		"phase": "choose", "headline": headline,
 		"grip": {"low": low, "high": high, "words": words,

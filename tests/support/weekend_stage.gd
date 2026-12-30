@@ -1,7 +1,7 @@
 extends Control
 ## Shows a real race weekend, stopped at one moment, for a picture.
 
-@export_enum("prep", "cars", "plan", "qualifying", "grid", "race", "call", "debrief") var moment := "prep"
+@export_enum("prep", "practice", "cars", "plan", "qualifying", "grid", "race", "call", "debrief") var moment := "prep"
 ## Which made-up career to use, so a picture can be of a race worth seeing.
 @export var career_seed := 5
 ## Race seconds to run before the picture.
@@ -20,6 +20,9 @@ func _ready() -> void:
 	_app.game = game
 	game.app = _app
 	_app.go("prep")
+	if moment == "practice":
+		_app.screen._scroll.set_deferred.call_deferred("scroll_vertical", 9999)
+		return
 	if moment in ["cars", "plan"]:
 		_app.screen._to(moment)
 	if moment in ["prep", "cars", "plan"]:
@@ -47,6 +50,13 @@ func _ready() -> void:
 	if moment == "debrief":
 		_app.screen.act("race_done")
 		_app.go("debrief")
+		# The picture is taken at once, so work out the background answers here.
+		var what_if: RaceWhatIf = _app.connector._debrief.what_if
+		_app.connector.closing()
+		what_if.cancelled = false
+		what_if.waiting = false
+		what_if.work_out_all()
+		_app.refresh()
 		return
 	_app.connector.away_ms = 1 << 40  # Drawing without a graphics chip takes seconds a frame.
 	_app.connector._open_view()
