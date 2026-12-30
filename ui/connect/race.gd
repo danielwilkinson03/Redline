@@ -364,7 +364,7 @@ func _names_of_mine() -> Dictionary:
 
 
 func _stop(id: String) -> Dictionary:
-	return RaceForecast.stop(_sim, id, _state)
+	return RaceForecast.stop(_sim, id)
 
 
 func _pit(id: String) -> Dictionary:

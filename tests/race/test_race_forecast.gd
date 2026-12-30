@@ -17,7 +17,7 @@ func test_asking_never_changes_the_race() -> void:
 		calls.next(asked, state, {"t3_1": "Test"})
 		if roundi(asked.t) % 10 == 0:
 			EngineerForecast.create(asked, "t3_1").outlook()
-			RaceForecast.stop(asked, "t3_1", state)
+			RaceForecast.stop(asked, "t3_1")
 			RaceForecast.plans(asked, "t3_1", "steady")
 	check_equal(Field.fingerprint(asked.result()), Field.fingerprint(plain.result()))
 
@@ -49,10 +49,9 @@ func test_the_rejoin_range_holds_when_rivals_stay_out() -> void:
 		var rival_stopped := false
 		while not sim.is_finished() and sim.t < 150.0:
 			sim.advance(0.25)
-			var state := sim.state()
 			for event: Dictionary in sim.take_events():
 				if event["type"] == "pit_in" and event["car_id"] == id:
-					places = RaceForecast.stop(sim, id, state)["places"]
+					places = RaceForecast.stop(sim, id)["places"]
 				elif event["type"] == "pit_in":
 					rival_stopped = true
 				elif event["type"] == "pit_out" and event["car_id"] == id and not rival_stopped:
