@@ -1,0 +1,177 @@
+class_name RaceCalls
+extends RefCounted
+## Spots the moments in a race when the player has a real decision to make, and puts it as one
+## question with two answers. Judged from the state of the race, not from events, so a race that
+## was left and resumed asks again about anything still undecided.
+##
+## A call is {id, car_id, kind, lap, from, text, options: [{id, title, note, commands}], urgent}.
+## `commands` is what to pass to RaceSim.command() if that answer is chosen. `id` "stay" is always
+## the answer that changes the least, and is what happens if nobody answers.
+
+const Rules := preload("res://core/race/race_rules.gd")
+const Car := preload("res://core/race/race_car.gd")
+
+## Race seconds to leave between calls, unless one can't wait.
+const QUIET_S := 15.0
+## A tire must be this much worse, in percent of a lap, before it is the wrong one for the track.
+const WRONG_TIRE := 1.5
+const KINDS: Array[String] = ["surface", "safety_car", "plan", "rain", "tires", "trouble", "fuel"]
+const URGENT: Array[String] = ["surface", "safety_car"]
+
+var _asked := {}
+var _last_t := -QUIET_S
+
+
+## The next question for the player, or {} when there is nothing to decide.
+## names: {car_id: the driver's name}, one for each of the player's cars.
+func next(sim: RaceSim, state: Dictionary, names: Dictionary) -> Dictionary:
+	if state["phase"] != "racing" or sim.flag_time >= 0.0:
+		return {}
+	var quiet: bool = sim.t - _last_t < QUIET_S
+	for kind in KINDS:
+		if quiet and not kind in URGENT:
+			continue
+		for car_id: String in names:
+			var car := RaceForecast.car_of(sim, car_id)
+			if car.done or car.status != Car.Status.RACING or car.dist < 0.0:
+				continue
+			var key := _key(kind, sim, car)
+			if key == "" or _asked.has(key):
+				continue
+			_asked[key] = true
+			_last_t = sim.t
+			return _put(kind, key, sim, car, state, names[car_id])
+	return {}
+
+
+## False once events have answered the question: the lap is over, or the car stopped or retired.
+func still_open(call_: Dictionary, sim: RaceSim) -> bool:
+	var car := RaceForecast.car_of(sim, call_["car_id"])
+	if car.done or car.status != Car.Status.RACING or sim.flag_time >= 0.0:
+		return false
+	if call_["kind"] in ["trouble", "fuel"]:
+		return car.laps_done + 1 <= int(call_["lap"]) + 1
+	return sim._can_still_pit(car) and _pit_lap(sim, car) <= int(call_["lap"])
+
+
+## What this moment is remembered by, or "" if there is no such decision now.
+static func _key(kind: String, sim: RaceSim, car: Car) -> String:
+	var here := "%s|%s|%d" % [kind, car.car_id, car.stops]
+	var left := sim.laps - car.dist / sim.track.length
+	var can_stop := sim._can_still_pit(car)
+	var free_to_stop := can_stop and car.pit_tire < 0
+	var on_wets := car.tire == Rules.Tire.WET
+	match kind:
+		"surface":
+			if free_to_stop and left > 1.5 and _wrong_by(sim, car) > WRONG_TIRE and not (on_wets and sim.rain > 0.03):
+				# Asked again two laps later if the player stays out and it is still wrong.
+				return "%s|%d" % [here, car.laps_done / 2]
+		"rain":
+			if free_to_stop and left > 1.5 and not on_wets and sim.rain * 1.25 > 0.35 and _wrong_by(sim, car) <= WRONG_TIRE:
+				return here
+		"safety_car":
+			if sim.safety_car and free_to_stop and car.tire_age >= 2 and left > 2.5 \
+					and _worth_stopping(sim, car, sim.pit_loss * RaceForecast.SAFETY_CAR_COST, 1):
+				return "%s|%d" % [here, roundi(sim.safety_car_since)]
+		"plan":
+			if can_stop and car.pit_tire >= 0 and car.pit_planned:
+				return "%s|%d" % [here, car.laps_done]
+		"tires":
+			if free_to_stop and not _stop_is_near(car) and left > 1.5:
+				var laps := (0.95 - car.wear) / sim._wear_per_lap(car)
+				if laps < 1.6 and laps < left - 0.4 and _worth_stopping(sim, car, sim.pit_loss, 2):
+					return here
+		"trouble":
+			if car.trouble and car.pace != Rules.Pace.SAVE and left > 0.7:
+				return here.get_slice("|", 0) + "|" + car.car_id
+		"fuel":
+			if car.fuel < left * 0.96 - 0.05 and car.pace != Rules.Pace.SAVE and left > 1.0:
+				return "%s|%s|%d" % [kind, car.car_id, car.laps_done / 4]
+	return ""
+
+
+## How much worse the car's tires are than the right kind for the track, in percent of a lap.
+static func _wrong_by(sim: RaceSim, car: Car) -> float:
+	var other := Rules.Tire.STEADY if car.tire == Rules.Tire.WET else Rules.Tire.WET
+	return Rules.surface_loss(car.tire, sim.wetness, sim.track.wet_grip) \
+		- Rules.surface_loss(other, sim.wetness, sim.track.wet_grip)
+
+
+static func _stop_is_near(car: Car) -> bool:
+	return car.plan.any(func(planned: Dictionary) -> bool:
+		return car.follow_plan and int(planned["lap"]) >= car.laps_done + 1 and int(planned["lap"]) <= car.laps_done + 3)
+
+
+## True if the quickest way home, on the track as it is, has a stop within this many laps.
+static func _worth_stopping(sim: RaceSim, car: Car, cost_now: float, within: int) -> bool:
+	var best := RacePlanner.best_from_here(sim.track, car.tire, car.wear, car.wear_factor, sim.wetness,
+		sim.laps - car.laps_done, cost_now, sim.pit_loss)
+	return best["stint"] > 0 and best["stint"] <= within
+
+
+static func _pit_lap(sim: RaceSim, car: Car) -> int:
+	return floori(sim._next_pit_entry(car) / sim.track.length) + 1
+
+
+static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dictionary, name: String) -> Dictionary:
+	var info := RaceForecast.stop(sim, car.car_id, state)
+	var tire: String = info["tire"]
+	if kind == "rain" or (kind == "surface" and car.tire != Rules.Tire.WET):
+		tire = "wet"
+	elif kind == "plan":
+		tire = info["booked"]["tire"]
+	var back := places_words(info["places"])
+	var pit := {"id": "pit", "title": "Pit %s" % ("this lap" if int(info["lap"]) == car.laps_done + 1 else "next lap"),
+		"note": "Fresh %s tires. Back out %s if no one else stops" % [tire, back],
+		"commands": [{"type": "pit", "car_id": car.car_id, "tire": tire, "crew": "careful"}]}
+	var stay := {"id": "stay", "title": "Stay out", "note": "Hold %s for now" % ordinal(car.position), "commands": []}
+	var text := ""
+	match kind:
+		"surface":
+			text = "It is too wet for these tires. I am sliding everywhere." if tire == "wet" \
+				else "The track is drying and the wet tires are overheating."
+			stay["note"] = "Hope it dries out soon" if tire == "wet" else "Safer if more rain comes"
+		"rain":
+			text = "It is raining, and the track is getting wetter."
+			stay["note"] = "Quicker for now, if the rain passes"
+		"safety_car":
+			text = "The safety car is out. Everyone is slow, so a stop now costs much less time."
+			stay["note"] = "Keep %s while others stop" % ordinal(car.position)
+		"plan":
+			text = "The plan says stop at the end of this lap."
+			pit["title"] = "Stop as planned"
+			pit["commands"] = []
+			stay["title"] = "Stay out longer"
+			stay["note"] = "You choose when to stop instead"
+			stay["commands"] = [{"type": "cancel_pit", "car_id": car.car_id}]
+		"tires":
+			text = "The tires are going. I can hold this for a lap, maybe two."
+			stay["title"] = "Stay out and save"
+			stay["note"] = "Drive gently and hold %s for now" % ordinal(car.position)
+			stay["commands"] = [{"type": "pace", "car_id": car.car_id, "value": "save"}]
+		"trouble":
+			text = "Something is wrong with the car. It may not last if I keep pushing."
+			pit = {"id": "save", "title": "Nurse it home", "note": "Slower, but more likely to finish",
+				"commands": [{"type": "pace", "car_id": car.car_id, "value": "save"}]}
+			stay = {"id": "stay", "title": "Keep racing", "note": "Hold the pace and hope", "commands": []}
+		"fuel":
+			text = "We are using too much fuel. At this pace I will have to slow down before the end."
+			pit = {"id": "save", "title": "Save fuel now", "note": "A little slower on every lap",
+				"commands": [{"type": "pace", "car_id": car.car_id, "value": "save"}]}
+			stay = {"id": "stay", "title": "Keep this pace", "note": "Slow down later instead", "commands": []}
+	return {"id": key, "car_id": car.car_id, "kind": kind, "lap": int(info["lap"]) if kind not in ["trouble", "fuel"] else car.laps_done + 1,
+		"from": "%s on the radio" % name, "text": text, "options": [pit, stay], "urgent": kind in URGENT}
+
+
+static func places_words(places: Dictionary) -> String:
+	var low := int(places["low"])
+	var high := int(places["high"])
+	if low == high:
+		return ordinal(low)
+	return "%s %s %s" % [ordinal(low), "or" if high == low + 1 else "to", ordinal(high)]
+
+
+static func ordinal(n: int) -> String:
+	if n % 100 in [11, 12, 13]:
+		return "%dth" % n
+	return "%d%s" % [n, {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")]

@@ -976,6 +976,11 @@ func _smooth_dist(car: Car, part: float) -> float:
 	return clampf(guess, car.from_dist, car.dist)
 
 
+func _wear_per_lap(car: Car) -> float:
+	return Rules.wear_per_m(car.tire, track.tire_wear, track.race_m) * track.length * car.wear_factor \
+		* Rules.PACE_WEAR[car.pace] * Rules.surface_wear(car.tire, wetness)
+
+
 ## Events since the last call.
 func take_events() -> Array[Dictionary]:
 	var fresh := events.slice(_events_taken)
