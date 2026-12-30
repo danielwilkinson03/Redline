@@ -17,6 +17,9 @@ signal car_tapped(car_id: String)
 const SKY_SHADER := preload("res://view/shaders/sky.gdshader")
 const RAIN_SHADER := preload("res://view/shaders/rain.gdshader")
 const MAX_COVERED := 0.5
+## Size in meters of the box of falling rain around the camera, by shot. It stays fixed
+## within a shot, because resizing it scrambles the streaks.
+const RAIN_BOX := {"high": 160.0, "chase": 28.0, "pit": 28.0, "trackside": 45.0}
 const RAIN_STREAKS := 700
 ## From higher than this, such as on the map, falling rain would be out of scale.
 const RAIN_VISIBLE_M := 320.0
@@ -145,13 +148,19 @@ func show_state_after(state: Dictionary, delta: float) -> void:
 	if _fleet == null:
 		push_error("Call setup() before show_state()")
 		return
+	if not is_inside_tree():
+		return
 	var race_time := float(state["t"])
 	var fresh := _known_time < 0.0 or race_time < _known_time
 	var moved := 0.0 if fresh else race_time - _known_time
 	_known_time = race_time
-	_rate = moved / delta if delta > 0.0 else 0.0
+	# Averaged over several frames, because one slow frame makes a single reading jump.
+	if moved <= 0.0:
+		_rate = 0.0
+	elif delta > 0.0:
+		_rate = lerpf(_rate, moved / delta, 1.0 - exp(-delta * 8.0))
 	# Effects slow down and stop with the race, but don't go wild when it is sped up.
-	var seconds := delta * minf(_rate, 1.5)
+	var seconds := minf(moved, delta * 1.5)
 	_moment += seconds
 	_show_weather(state, 1.0 if fresh else 1.0 - exp(-delta * 2.0))
 	var cars: Array = state["cars"]
@@ -165,7 +174,7 @@ func show_state_after(state: Dictionary, delta: float) -> void:
 	_sound.show_state(state, _followed, _camera.shot() == "pit", _rate, delta)
 	var distance := _camera.global_position.distance_to(_fleet.place_of(followed["car_id"]).origin)
 	_rain_node.visible = _rain > 0.02 and distance < RAIN_VISIBLE_M
-	_rain_look.set_shader_parameter("reach", clampf(distance * 1.3, 26.0, 160.0))
+	_rain_look.set_shader_parameter("reach", RAIN_BOX.get(_camera.shot(), 160.0))
 	# Haze is for depth near the road. Looking down from far above, it would only dim the map.
 	_environment.fog_density = (0.0005 + 0.0014 * _rain) * minf(150.0 / maxf(distance, 1.0), 1.0)
 	_tags.show_cars(cars, _followed, _camera, _fleet, size.x / maxf(_screen.size.x, 1.0))

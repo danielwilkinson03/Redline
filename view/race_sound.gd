@@ -64,7 +64,7 @@ static func revs_at(speed: float) -> float:
 
 func _hush_when_paused(state: Dictionary, rate: float, delta: float) -> void:
 	_still_for = 0.0 if rate > 0.0 else _still_for + delta
-	var paused: bool = _still_for > PAUSE_AFTER_S and state["phase"] == "racing"
+	var paused: bool = _still_for > PAUSE_AFTER_S and state["phase"] != "grid"
 	if paused != _paused:
 		_paused = paused
 		Sound.pause_race(paused)

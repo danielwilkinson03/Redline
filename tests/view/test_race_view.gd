@@ -60,6 +60,64 @@ func test_cars_move_smoothly_through_a_pit_stop() -> void:
 		_view.free()
 
 
+## The camera glides with the car, so the car should never lurch across the picture.
+func test_the_camera_stays_steady_through_a_pit_stop() -> void:
+	for camera: String in ["high", "chase"]:
+		var race := SampleRace.new(SampleRace.real_track("cinder_quay"))
+		race.stops[2] = 1
+		_open(race)
+		_view.set_camera(camera)
+		var car: String = race.setup["entries"][2]["car_id"]
+		_view.follow(car)
+		var before := Vector3.INF
+		var t := 38.0
+		while t < 64.0:
+			_view.show_state_after(race.state(t), FRAME)
+			var now := _camera().global_transform.affine_inverse() * _fleet().place_of(car).origin
+			if before.is_finite():
+				check(now.distance_to(before) < 0.9, "%s: lurched %.1f m at %.2f s" % [camera, now.distance_to(before), t])
+			before = now
+			t += FRAME
+		_view.free()
+
+
+func test_one_slow_frame_does_not_change_the_camera() -> void:
+	var race := SampleRace.new(SampleRace.real_track("cinder_quay"))
+	_open(race)
+	_view.set_camera("auto")
+	_camera().look_closer()
+	var t := 30.0
+	for i in 90:
+		t += FRAME
+		_view.show_state_after(race.state(t), FRAME)
+	check_equal(_camera().shot(), "chase")
+	t += FRAME * 4.0
+	_view.show_state_after(race.state(t), FRAME)
+	check_equal(_camera().shot(), "chase", "after a slow frame")
+
+
+func test_a_race_can_be_set_up_before_it_is_on_screen() -> void:
+	var race := SampleRace.new(SampleRace.real_track("cinder_quay"))
+	_view = preload("res://view/race_view.tscn").instantiate()
+	_view.setup(race.setup)
+	_view.show_state(race.state(10.0))
+	tree.root.add_child(_view)
+	_view.show_state_after(race.state(10.0), FRAME)
+	check(_camera().global_transform.is_finite(), "the camera is broken")
+
+
+func test_the_map_stays_in_view_when_zoomed_out() -> void:
+	for id: String in ["longfall", "swiftwater_mile"]:
+		var race := SampleRace.new(SampleRace.real_track(id))
+		_open(race)
+		_view.covered_top = 330.0
+		_view.set_camera("map")
+		_camera().zoom = RaceCamera.ZOOM_MAX
+		_view.show_state_after(race.state(10.0), FRAME)
+		check(_camera().global_position.y < _camera().far * 0.9, "%s is beyond the camera's reach" % id)
+		_view.free()
+
+
 func test_a_car_stops_at_its_own_garage() -> void:
 	var race := SampleRace.new(SampleRace.real_track("cinder_quay"))
 	var places := CarPlaces.new(race.setup)

@@ -17,6 +17,8 @@ const AUTO_SHOTS := [["high", 16.0], ["chase", 7.0], ["high", 16.0], ["trackside
 const AUTO_EVENT_SECONDS := 6.0
 ## Above this race speed, close shots pass too fast to follow.
 const CLOSE_SHOT_RATE := 2.5
+## Once pulled back, the race has to slow to this before close shots return.
+const CLOSE_AGAIN_RATE := 2.2
 
 ## 1 is the normal height. Larger is farther away.
 var zoom := 1.0
@@ -32,7 +34,10 @@ var _spot := -1
 var _bearing := 0.0
 var _has_bearing := false
 var _blend := 1.0
+## Where a glide starts, measured from the followed car so the glide keeps up with it.
 var _blend_from := Transform3D.IDENTITY
+var _was_in_pits := false
+var _too_fast := false
 var _blend_fov := 50.0
 var _auto_step := 0
 var _auto_seconds := 0.0
@@ -44,7 +49,7 @@ var _extent := Vector2.ONE
 func build(places: CarPlaces) -> void:
 	_places = places
 	near = 0.5
-	far = 3000.0
+	far = 8000.0
 	fov = 50.0
 	var box := AABB(places.road.points[0], Vector3.ZERO)
 	for point in places.road.points:
@@ -101,9 +106,13 @@ func follow(car: Dictionary, place: Transform3D, rate: float, delta: float) -> v
 	if wanted != "map":
 		# Tip the camera up, so its subject sits in the middle of the part that shows.
 		pose.basis = pose.basis * Basis(Vector3.RIGHT, _tall_angle(size, next_fov) * covered / 2.0)
-	if changed:
+	# The view ahead switches between the road and the pit lane, so glide across.
+	var in_pits := _places.in_pits(car)
+	var turned_off := in_pits != _was_in_pits
+	_was_in_pits = in_pits
+	if changed or turned_off:
 		_blend = 0.0 if _shot != "" and _can_glide(wanted, pose) else 1.0
-		_blend_from = global_transform
+		_blend_from = Transform3D(global_basis, global_position - place.origin)
 		_blend_fov = fov
 		_shot = wanted
 		_shot_car = car["car_id"]
@@ -111,13 +120,17 @@ func follow(car: Dictionary, place: Transform3D, rate: float, delta: float) -> v
 		_blend = 1.0
 	_blend = minf(_blend + delta / BLEND_SECONDS, 1.0)
 	var share := smoothstep(0.0, 1.0, _blend)
-	global_transform = _blend_from.interpolate_with(pose, share) if share < 1.0 else pose
+	global_transform = _glide(place, pose, share) if share < 1.0 else pose
 	fov = lerpf(_blend_fov, next_fov, share)
 
 
 ## The picture's height as an angle. fov is measured along the shorter side.
 func _tall_angle(size: Vector2, across: float) -> float:
 	return 2.0 * atan(tan(deg_to_rad(across) / 2.0) * maxf(size.y / size.x, 1.0))
+
+
+func _glide(place: Transform3D, pose: Transform3D, share: float) -> Transform3D:
+	return Transform3D(_blend_from.basis, _blend_from.origin + place.origin).interpolate_with(pose, share)
 
 
 func _can_glide(wanted: String, pose: Transform3D) -> bool:
@@ -128,7 +141,8 @@ func _can_glide(wanted: String, pose: Transform3D) -> bool:
 
 func _auto(car: Dictionary, rate: float, delta: float) -> String:
 	_event_seconds = maxf(_event_seconds - delta, 0.0)
-	if rate > CLOSE_SHOT_RATE or car["status"] == "out":
+	_too_fast = rate > (CLOSE_AGAIN_RATE if _too_fast else CLOSE_SHOT_RATE)
+	if _too_fast or car["status"] == "out":
 		return "high"
 	if _at_garage(car):
 		return "pit"
