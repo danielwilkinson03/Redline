@@ -9,9 +9,9 @@ extends RefCounted
 ## - cost: paid now
 ## - season_pay: added to yearly bills, which are paid week by week
 ## - pay_from: weeks until those bills change, when it isn't straight away
-## - per_race, bonus: added sponsor income, sure and hoped for
+## - monthly, goals: added sponsor income, sure and hoped for. `goals` comes from SponsorRules.goals_worth()
+## - budget: the departments' new monthly budget
 ## - rank: where the team would then stand on paper, which sets the race prizes to expect
-## - testing: the design put in the lab, in place of whatever is there
 static func money(w: TeamWorld, team: Dictionary, change := {}) -> Dictionary:
 	var f := MoneyRules.forecast(w, team)
 	var weeks_left := maxi(0, w.season_weeks() - w.week())
@@ -19,21 +19,25 @@ static func money(w: TeamWorld, team: Dictionary, change := {}) -> Dictionary:
 	var cost := int(change.get("cost", 0))
 	var sure := -cost
 	sure -= int(round(float(change.get("season_pay", 0)) / w.season_weeks())) * maxi(0, weeks_left - int(change.get("pay_from", 0)))
-	if change.has("testing"):
-		sure += MoneyRules.testing_bill(w, team, team.testing) - MoneyRules.testing_bill(w, team, change.testing)
-	sure += int(change.get("per_race", 0)) * races_left
+	sure += _weeks_of(w, int(change.get("monthly", 0))) * weeks_left
+	if change.has("budget") and not DepartmentRules.stopped(team):
+		sure += (_weeks_of(w, team.budget) - _weeks_of(w, change.budget)) * weeks_left
 	if change.has("rank"):
 		var teams := w.teams_in(team.series_id).size()
 		var gained := TeamBalance.position_share(change.rank, teams, 1.6) - TeamBalance.position_share(w.strength_rank(team.id), teams, 1.6)
 		sure += int(MoneyRules.race_purse(w, team) * gained * races_left)
-	var bonus := int(change.get("bonus", 0)) * races_left
+	var goals: Dictionary = change.get("goals", {"expected": 0, "high": 0})
 	return {
 		"now": team.money - cost,
 		"before": f.expected,
 		"low": f.low + sure,
-		"expected": f.expected + sure + int(bonus * MoneyRules.BONUS_ODDS),
-		"high": f.high + sure + bonus,
+		"expected": f.expected + sure + goals.expected,
+		"high": f.high + sure + goals.high,
 	}
+
+
+static func _weeks_of(w: TeamWorld, monthly: int) -> int:
+	return int(round(monthly * TeamBalance.MONTHS / float(w.season_weeks())))
 
 
 ## The balance forecast after borrowing.
@@ -47,17 +51,10 @@ static func loan(w: TeamWorld, team: Dictionary) -> Dictionary:
 	return after
 
 
-## One car's ratings with another design fitted.
-static func car_with(team: Dictionary, car_index: int, design_id: String) -> Dictionary:
-	var cars: Array = team.cars.duplicate(true)
-	cars[car_index].fitted[team.designs[design_id].area] = design_id
-	return CarRules.car_ratings({"designs": team.designs, "cars": cars}, car_index)
-
-
 ## Rank in the series on paper if `driver` had this seat.
 static func rank_with_driver(w: TeamWorld, team: Dictionary, car_index: int, driver: Dictionary) -> int:
 	var other := 1 - car_index
-	var car := CarRules.overall(CarRules.car_ratings(team, car_index)) * 0.55
+	var car := CarRules.overall(team.car) * 0.55
 	var mine := (car + DriverRules.overall(driver.skills) * 0.45 + w.car_rating(team, other)) / 2.0
 	var rank := 1
 	for t: Dictionary in w.teams_in(team.series_id):

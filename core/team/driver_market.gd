@@ -56,7 +56,7 @@ static func has_lead(w: TeamWorld, team_id: String, start: String, ignoring: Arr
 
 ## How far above this team's usual level a driver is.
 static func _above_team(team: Dictionary, overall: float) -> float:
-	return overall - (TeamBalance.DRIVER_MEAN[team.tier] + (team.reputation - 50.0) * 0.08)
+	return overall - (TeamBalance.DRIVER_MEAN[team.tier] + (team.popularity - 50.0) * 0.08)
 
 
 static func wants_stronger_team(team: Dictionary, d: Dictionary) -> bool:
@@ -224,6 +224,9 @@ static func make_offer(w: TeamWorld, team: Dictionary, driver_id: String, offer:
 			MoneyRules.book(w.team(d.team_id), wants.fee, "transfer_fees")
 			w.note("driver_bought_out", d.team_id, "%s will leave for %s next season." % [d.name, team.name],
 				{"driver_id": d.id, "fee": wants.fee, "to_team_id": team.id})
+		elif d.team_id not in ["", team.id]:
+			w.note("driver_leaving", d.team_id, "%s has signed for %s next season." % [d.name, team.name],
+				{"driver_id": d.id, "to_team_id": team.id})
 		d.next = terms
 		d.next.team_id = team.id
 	w.note("driver_signed", team.id, "%s has signed with %s%s." % [d.name, team.name, "" if start == "now" else " for next season"],

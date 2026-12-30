@@ -96,21 +96,6 @@ func test_past_records_fit_the_driver() -> void:
 	check(mixed > 70, "most records should be mixed, got %d" % mixed)
 
 
-func test_saves_from_before_this_still_load() -> void:
-	var w := _world()
-	var old := w.to_dict()
-	old.version = 1
-	old.erase("rival_book")
-	old.erase("player_book")
-	for t: Dictionary in old.teams.values():
-		t.erase("player_read")
-	for d: Dictionary in old.drivers.values():
-		d.erase("radio")
-	var again := TeamWorld.from_dict(TeamWorld.migrate(old, 1))
-	check_equal(again.validate(), [] as Array[String])
-	check(again.to_dict() == w.to_dict(), "the old save gained exactly the new fields")
-
-
 func test_habits_show_in_real_races() -> void:
 	# The same car, luck and field; only the habit differs.
 	var used := {}

@@ -25,27 +25,26 @@ func test_prizes_repairs_and_learning() -> void:
 	d.skills.wet = 30.0
 	d.potential.wet = 80.0
 	var record: Dictionary = d.record.duplicate()
-	for design: Dictionary in mine.designs.values():
-		design.proven = 0.0
-	mine.cars[1].fitted = mine.cars[0].fitted.duplicate()
+	var reliability: float = mine.car.reliability
+	var room := CarRules.headroom(mine, "reliability")
 	var rivals := _rivals()
-	world.on_event_result(_result({mine.cars[0].driver_id: 1, mine.cars[1].driver_id: 20}, true), _terms({"prizes": [90_000, 50_000], "learn": {"wet": 0.1}, "proving": 1}))
+	world.on_event_result(_result({mine.cars[0].driver_id: 1, mine.cars[1].driver_id: 20}, true), _terms({"prizes": [90_000, 50_000], "learn": {"wet": 0.1}, "proving": 1.0}))
 	check_equal(mine.ledger.event_prizes, 90_000)
 	check_equal(mine.money, 90_000 - TeamBalance.money(TeamBalance.CRASH_REPAIR, 1))
 	check_near(d.skills.wet, 35.0, 0.5)
 	check_equal(d.record, record, "a championship record counts an event")
-	check_near(mine.designs[mine.cars[0].fitted.power].proven, TeamBalance.RACE_PROVING * 2.5, 0.01)
+	check_near(mine.car.reliability, reliability + room, 0.01, "one car finished")
 	check_equal(mine.season_races, 0, "it counted as a championship race")
 	check(_rivals() == rivals, "a rival changed")
 	check_equal(world.validate(), [])
 
 
-func test_borrowed_cars_cost_no_repairs_and_prove_nothing() -> void:
+func test_borrowed_cars_cost_no_repairs_and_teach_nothing() -> void:
 	mine.money = 0
-	var parts: Dictionary = mine.designs.duplicate(true)
-	world.on_event_result(_result({mine.cars[0].driver_id: 3, mine.cars[1].driver_id: 20}, true), _terms({"same_cars": true}))
+	var car: Dictionary = mine.car.duplicate()
+	world.on_event_result(_result({mine.cars[0].driver_id: 3, mine.cars[1].driver_id: 20}, true), _terms({"same_cars": true, "proving": 1.0}))
 	check_equal(mine.money, 0)
-	check(mine.designs == parts, "a part changed")
+	check(mine.car == car, "the car changed")
 
 
 func test_a_borrowed_car_breaking_costs_no_trust() -> void:
@@ -58,23 +57,8 @@ func test_a_borrowed_car_breaking_costs_no_trust() -> void:
 		check_equal(d.trust, 50.0 if same_cars else 47.0)
 
 
-func test_taking_good_parts_off_never_wins_a_better_start() -> void:
-	var ids := world.team_ids()
-	var grid := func() -> Array:
-		var entries := world.race_entries(ids)
-		SpecialEvents.prepare_entries(SpecialEvents.find("back_to_front"), entries)
-		return entries.filter(func(e: Dictionary) -> bool: return e.is_player).map(func(e: Dictionary) -> int: return e.grid)
-	var fair: Array = grid.call()
-	for area: String in TeamBalance.AREAS:
-		var worst := CarRules.add_design(world, mine, area, 1.0, 100.0)
-		for car: Dictionary in mine.cars:
-			car.fitted[area] = worst.id
-	check(world.car_rating(mine, 0) < world.best_rating(mine, 0), "the parts were not worse")
-	check_equal(grid.call(), fair)
-
-
 func _terms(changes: Dictionary) -> Dictionary:
-	return {"fee": 0, "prizes": [], "learn": {}, "proving": 0, "same_cars": false}.merged(changes, true)
+	return {"fee": 0, "prizes": [], "learn": {}, "proving": 0.0, "same_cars": false}.merged(changes, true)
 
 
 func _rivals() -> Dictionary:

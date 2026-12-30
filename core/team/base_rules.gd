@@ -1,6 +1,6 @@
 class_name BaseRules
 extends RefCounted
-## The home base: workshop, simulator, test lab and driver academy.
+## Headquarters: a building for each department, the simulator and the driver academy.
 
 
 static func level(team: Dictionary, facility: String) -> int:
