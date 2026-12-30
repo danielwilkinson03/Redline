@@ -25,10 +25,10 @@ A night race under floodlights. All colors, type sizes and spacing are in `ui/lo
 | `ui/parts/` | Shared pieces: `Tap` (every button), `Choice`, `Tabs`, `CarTabs`, `TimingRow`, `TickGauge`, `LineChart`, `StintBar`, `TrackMap`, `TireMark`, `Helmet`, `CarPlan`, `Sheet` |
 | `ui/look/ui.gd` | Short builders for words, rows, columns, icons |
 
-Screens: `menu, home, drivers, car, staff, base, sponsors, calendar, standings, prep, qualifying, race, debrief, settings`.
+Screens: `menu, new_career, home, drivers, car, staff, base, sponsors, calendar, standings, prep, qualifying, race, debrief, season_end, job_offers, settings`.
 
 ## Connecting a screen
-Add `ui/connect/<id>.gd`, and nothing else needs editing. The app finds it by name; without it, the screen shows its sample data.
+Add `ui/connect/<id>.gd`, and nothing else needs editing. The app finds it by name; without it, the screen shows its sample data. So does a connected screen while no career is open, unless its `needs_career()` returns false.
 
 ```gdscript
 extends UiConnector
@@ -38,17 +38,19 @@ func get_data() -> Dictionary:
 
 func on_action(name: String, payload: Dictionary) -> bool:
 	if name == "sign_sponsor":
-		app.game.sign(payload.id)
+		app.game.session.team.sign_sponsor(app.game.team_id(), payload.id)
+		app.game.save()
 		app.refresh()
 		return true
 	return false  # lets the app handle "go" and "back"
 ```
 
 - `tick(delta)` runs every frame while the screen shows. `closing()` runs before it goes.
-- Shared game state lives in `ui/connect/game.gd`, extending `UiGame` (`ui/connect/game_connector.gd`). The app calls its `save()` when Android hides the game, and on back or close.
+- `app.game` is `ui/connect/game.gd`, shared by every connector. `app.game.session.career` and `.team` hold the rules, and `app.game.track(id)` finds a track.
+- Call `app.game.save()` after each decision and each lap. The app also calls it when Android hides the game, and on back or close.
+- Pass events from the rules to `app.game.news(events)` to show them on the home screen.
+- `app.go("home")` is right after any step: it opens the season end or job offers instead when one is due.
 - A screen announces what the player did as `action(name, payload)`. Search the screen's file for `act(` to see them all.
-- When the last screen is connected, remove the "sample data" note in `ui/sample/menu.gd`.
-- `new_career` when a career exists must ask before replacing it.
 
 ## The race screen
 - `show_data()` can run every frame. It changes words and gauges in place and never rebuilds a button.
@@ -61,3 +63,5 @@ func on_action(name: String, payload: Dictionary) -> bool:
 
 ## Checking
 `tests/ui/test_screens.gd` opens every screen at both text sizes, checks that it fits and that buttons are large enough, and presses every button. A new screen goes in `UiApp.SCREENS`, `ui/sample/` and `tests/screens/`.
+
+`tests/ui/test_career_flow.gd` plays a career in the real app by pressing its buttons. `CareerStage` in `tests/support` photographs a screen partway through a real career; its pictures start with `real_`.

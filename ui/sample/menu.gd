@@ -12,5 +12,5 @@ static func get_data() -> Dictionary:
 		],
 		"continue": {"note": "Kestrel Works, round 4 of 10"},
 		"smoothness_test": ResourceLoader.exists("res://perf/smoothness_test.tscn"),
-		"note": "Preview: every screen shows sample data for now.",
+		"quick_race": true,
 	}

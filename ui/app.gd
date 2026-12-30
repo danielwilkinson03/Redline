@@ -18,10 +18,13 @@ const SCREENS := {
 	"race": "",
 	"debrief": "",
 	"settings": "",
+	"new_career": "",
+	"season_end": "",
+	"job_offers": "",
 }
 
 ## The music for each screen; see assets/audio/sound.gd.
-const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "debrief": "result"}
+const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "debrief": "result", "season_end": "result"}
 
 var game: UiGame
 var current := ""
@@ -72,7 +75,7 @@ func go(id: String) -> void:
 	if not SCREENS.has(id):
 		push_error("No screen called %s" % id)
 		return
-	if id == current:
+	if _route(id) == current:
 		return
 	# Tabs are places, not steps: back from any of them leads home, then out.
 	if SCREENS[id] != "":
@@ -101,7 +104,13 @@ func refresh() -> void:
 	screen.show_data(connector.get_data() if connector != null else sample(current))
 
 
-func _open(id: String) -> void:
+## Home gives way to the season's end or job offers when one of those is due.
+func _route(id: String) -> String:
+	return game.route(id) if game != null else id
+
+
+func _open(asked: String) -> void:
+	var id := _route(asked)
 	if connector != null:
 		connector.closing()
 	var old := screen
@@ -119,9 +128,11 @@ func _open(id: String) -> void:
 		UiSound.music(piece)
 	var path := "res://ui/connect/%s.gd" % id
 	if ResourceLoader.exists(path):
-		connector = load(path).new()
-		connector.app = self
-		connector.screen = next
+		var found: UiConnector = load(path).new()
+		if not found.needs_career() or (game != null and game.session != null):
+			connector = found
+			connector.app = self
+			connector.screen = next
 	next.action.connect(_on_action.bind(next))
 	refresh()
 	if old != null:
@@ -150,6 +161,13 @@ func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> voi
 			UiSettings.put(action_name, payload.on)
 		"volume":
 			UiSound.set_volume(payload.which, payload.value)
+		# These three are only reached with sample data.
+		"continue_career":
+			go("home")
+		"new_career":
+			go("new_career")
+		"next_step", "quick_race":
+			go("prep")
 		"start_qualifying":
 			# Only reached while qualifying shows sample data.
 			screen.show_data.call_deferred(load("res://ui/sample/qualifying.gd").get_results())

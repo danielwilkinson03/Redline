@@ -4,7 +4,7 @@
 static func get_data() -> Dictionary:
 	return {
 		"title": "Foundry Cup",
-		"rule": {"title": "This season: smaller wings", "text": "Every car has less grip, so power counts for more than last year."},
+		"rules": [{"title": "This season: smaller wings", "text": "Every car has less grip, so power counts for more than last year."}],
 		"rounds": [
 			{"name": "Saltmarsh", "note": "Round 1. Two stops, light rain", "points": SampleWorld.loop("saltmarsh"), "state": "done", "result": "7th"},
 			{"name": "High Kiln", "note": "Round 2. Hot, hard on engines", "points": SampleWorld.loop("high_kiln"), "state": "done", "result": "6th"},
