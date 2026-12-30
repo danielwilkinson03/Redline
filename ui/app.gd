@@ -1,0 +1,177 @@
+class_name UiApp
+extends Control
+## The main scene: shows one screen at a time and moves between them.
+
+## Screen id: its tab, or "" when the navigation bar is hidden.
+const SCREENS := {
+	"menu": "",
+	"home": "home",
+	"drivers": "drivers",
+	"car": "car",
+	"staff": "team",
+	"base": "team",
+	"sponsors": "team",
+	"calendar": "season",
+	"standings": "season",
+	"prep": "",
+	"qualifying": "",
+	"race": "",
+	"debrief": "",
+	"settings": "",
+}
+
+## The music for each screen; see assets/audio/sound.gd.
+const MUSIC := {"menu": "menu", "settings": "", "race": "race", "debrief": "result"}
+
+var game: UiGame
+var current := ""
+var screen: UiScreen
+var connector: UiConnector
+
+var _history: Array[String] = []
+var _host := Control.new()
+var _nav := NavBar.new()
+
+
+static func new_screen(id: String) -> UiScreen:
+	return load("res://ui/screens/%s.gd" % id).new()
+
+
+static func sample(id: String) -> Dictionary:
+	return load("res://ui/sample/%s.gd" % id).get_data()
+
+
+func _ready() -> void:
+	UiSettings.apply()
+	get_tree().quit_on_go_back = false
+	get_tree().auto_accept_quit = false
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var back := ColorRect.new()
+	back.color = Look.NIGHT
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(back)
+	var stack := VBoxContainer.new()
+	stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stack.add_theme_constant_override("separation", 0)
+	add_child(stack)
+	_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_host.clip_contents = true
+	stack.add_child(_host)
+	stack.add_child(_nav)
+	_nav.picked.connect(func(id: String) -> void: go(id))
+	if ResourceLoader.exists("res://ui/connect/game.gd"):
+		game = load("res://ui/connect/game.gd").new()
+		game.app = self
+		game.opened()
+	if current == "":
+		go("menu")
+
+
+func go(id: String) -> void:
+	if not SCREENS.has(id):
+		push_error("No screen called %s" % id)
+		return
+	if id == current:
+		return
+	# Tabs are places, not steps: back from any of them leads home, then out.
+	if SCREENS[id] != "":
+		_history.assign(["menu"] if id == "home" else ["menu", "home"])
+	elif id == "menu":
+		_history.clear()
+	elif current != "":
+		_history.append(current)
+	_open(id)
+
+
+func back() -> void:
+	if screen != null and screen.handle_back():
+		return
+	if _history.is_empty():
+		_leave()
+		return
+	_open(_history.pop_back())
+
+
+## Shows the current screen again with fresh data.
+func refresh() -> void:
+	screen.show_data(connector.get_data() if connector != null else sample(current))
+
+
+func _open(id: String) -> void:
+	if connector != null:
+		connector.closing()
+	var old := screen
+	current = id
+	connector = null
+	var next := new_screen(id)
+	screen = next
+	next.above_nav = SCREENS[id] != ""
+	_nav.visible = next.above_nav
+	if next.above_nav:
+		_nav.put(SCREENS[id])
+	_host.add_child(next)
+	var piece: String = MUSIC.get(id, "weekend")
+	if piece != "":
+		UiSound.music(piece)
+	var path := "res://ui/connect/%s.gd" % id
+	if ResourceLoader.exists(path):
+		connector = load(path).new()
+		connector.app = self
+		connector.screen = next
+	next.action.connect(_on_action.bind(next))
+	refresh()
+	if old != null:
+		old.queue_free()
+	if not Look.reduce_motion:
+		next.modulate.a = 0.0
+		next.create_tween().tween_property(next, "modulate:a", 1.0, 0.12)
+
+
+func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> void:
+	if from != screen:
+		return
+	if connector != null and connector.on_action(action_name, payload):
+		return
+	match action_name:
+		"go":
+			go(payload.screen)
+		"back":
+			back()
+		"text_size":
+			UiSettings.put("text_scale", payload.value)
+			if SCREENS[current] != "":
+				_nav.put(SCREENS[current])
+			refresh.call_deferred()
+		"reduce_motion", "slow_for_calls":
+			UiSettings.put(action_name, payload.on)
+		"volume":
+			UiSound.set_volume(payload.which, payload.value)
+		"smoothness_test":
+			get_tree().change_scene_to_file("res://perf/smoothness_test.tscn")
+
+
+func _process(delta: float) -> void:
+	if connector != null:
+		connector.tick(delta)
+
+
+func _save() -> void:
+	if game != null:
+		game.save()
+
+
+func _leave() -> void:
+	_save()
+	get_tree().quit()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_save()
+			back()
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			_leave()
+		NOTIFICATION_APPLICATION_PAUSED:
+			_save()

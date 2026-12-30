@@ -11,6 +11,7 @@ GitHub runs both on every pull request (`.github/workflows/check.yml`) and keeps
 
 ## Layout
 - `docs/ARCHITECTURE.md`: folders, who owns what, and the data that passes between them. Read before writing code.
+- `docs/UI.md`: the visual style, the shared pieces and how to connect a screen to the rules. Read before touching `ui/`.
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
 - `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
 

@@ -110,7 +110,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - **Team:** static functions on `TeamWorld` in `core/team/team_world.gd`. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
 - **Career:** builds the race_setup from the calendar's track and `TeamWorld`, then applies the race_result.
 - **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.
-- **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly.
+- **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly. `ui/connect/<screen>.gd` joins one screen to the rules; see `docs/UI.md`.
 - **Sound:** the `Sound` autoload in `assets/audio/sound.gd`. Only `ui` and `view` call it.
 
 ## Tests

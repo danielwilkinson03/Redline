@@ -1,0 +1,241 @@
+extends TestCase
+## Every screen, with its sample data: fits the phone, has thumb-sized buttons,
+## and survives every button being pressed.
+
+const PHONE := Vector2(1280, 2856)
+const VARIANTS := {"race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"]}
+
+var _frame: SubViewport
+
+
+func before_each() -> void:
+	UiScreen.pretend_insets = UiStage.INSETS
+	Look.reduce_motion = true
+	UiSettings.path = "user://settings_test.cfg"
+	DirAccess.remove_absolute(UiSettings.path)
+	_frame = SubViewport.new()
+	_frame.size = PHONE
+	tree.root.add_child(_frame)
+
+
+func after_each() -> void:
+	_frame.queue_free()
+	UiScreen.pretend_insets = Vector2(-1, -1)
+	Look.reduce_motion = false
+	Look.text_scale = 1.0
+	DirAccess.remove_absolute(UiSettings.path)
+	UiSettings.path = "user://settings.cfg"
+
+
+func test_screens_fit_and_buttons_are_thumb_sized() -> void:
+	for text_scale: float in [1.0, 1.12]:
+		Look.text_scale = text_scale
+		for id: String in UiApp.SCREENS:
+			for sample: String in VARIANTS.get(id, ["get_data"]):
+				var s := await _open(id, sample)
+				var where := "%s %s at text size %s" % [id, sample, text_scale]
+				check(s.size == PHONE, "%s is %s" % [where, s.size])
+				check(s._root.get_combined_minimum_size().y <= PHONE.y, "%s is too tall" % where)
+				for c: Control in _controls(s):
+					var r := c.get_global_rect()
+					if c is Button:
+						check(r.size.x >= 150 and r.size.y >= 150, "%s: button %s is only %s" % [where, c.accessibility_name, r.size])
+						check(c.accessibility_name != "", "%s: a button has no spoken name" % where)
+					if (c is Button or c is Label) and c.size.x > 0:
+						check(r.position.x >= -1 and r.end.x <= PHONE.x + 1, "%s: %s runs off the side" % [where, c.text if c is Label else c.accessibility_name])
+				s.queue_free()
+				await tree.process_frame
+
+
+## What crosses into a screen may have been through JSON, which turns whole
+## numbers into decimals.
+func test_screens_accept_json_data() -> void:
+	for id: String in UiApp.SCREENS:
+		for sample: String in VARIANTS.get(id, ["get_data"]):
+			var given: Dictionary = _sample(id, sample)
+			var s := UiApp.new_screen(id)
+			_frame.add_child(s)
+			s.show_data(JSON.parse_string(JSON.stringify(given)))
+			await tree.process_frame
+			for l: Control in _controls(s):
+				if l is Label:
+					check(not l.text.contains(".0 ") and not l.text.ends_with(".0"), "%s shows a decimal: %s" % [id, l.text])
+			s.queue_free()
+			await tree.process_frame
+
+
+func test_every_button_can_be_pressed() -> void:
+	for id: String in UiApp.SCREENS:
+		for sample: String in VARIANTS.get(id, ["get_data"]):
+			var first := await _open(id, sample)
+			var count := _buttons(first).size()
+			first.queue_free()
+			for i in count:
+				var s := await _open(id, sample)
+				var button := _buttons(s)[i]
+				if not button.disabled:
+					button.pressed.emit()
+					await tree.process_frame
+					# Whatever opened, press everything in it once too.
+					for n in s.get_children():
+						if n is Sheet:
+							for b in _buttons(n):
+								if is_instance_valid(b) and not b.disabled:
+									b.pressed.emit()
+					await tree.process_frame
+					check(s.is_inside_tree(), "%s closed itself" % id)
+				s.queue_free()
+
+
+func test_live_race_updates_without_rebuilding_buttons() -> void:
+	var s := await _open("race", "get_data")
+	var before := _buttons(s)
+	var next := _sample("race", "get_data")
+	next.state.lap = 8
+	next.state.cars[4].tire_laps_high = 0.0
+	next.state.cars[4].tire_laps_low = 0.0
+	s.show_data(next)
+	await tree.process_frame
+	check(_buttons(s) == before, "buttons were replaced")
+	check_equal(s._lap.text, "Lap 8 of 16")
+	check_equal(s._tire_words.text, "Tires worn out")
+	check(s.view_rect().size.y > 1200, "the 3D window is only %s tall" % s.view_rect().size.y)
+
+
+func test_the_live_race_can_be_put_in_its_window() -> void:
+	var s := await _open("race", "get_data")
+	var live := Control.new()
+	s.mount_view(live)
+	await tree.process_frame
+	check_equal(live.get_global_rect(), s.view_rect())
+
+
+func test_pit_choice_becomes_a_command() -> void:
+	var s := await _open("race", "get_data")
+	var sent := []
+	s.action.connect(func(n: String, p: Dictionary) -> void: sent.append([n, p]))
+	_press(s, "Pit stop")
+	await tree.process_frame
+	_press(s, "Sprint")
+	await tree.process_frame
+	_press(s, "Quick")
+	await tree.process_frame
+	_press(s, "Pit at the end of this lap")
+	check_equal(sent, [["command", {"type": "pit", "car_id": "kestrel_1", "tire": "sprint", "crew": "quick"}]])
+
+
+func test_erasing_a_career_takes_two_presses() -> void:
+	var s := await _open("settings", "get_data")
+	var sent := []
+	s.action.connect(func(n: String, _p: Dictionary) -> void: sent.append(n))
+	_press(s, "Erase career")
+	await tree.process_frame
+	check_equal(sent, [])
+	_press(s, "Erase it")
+	check_equal(sent, ["erase_career"])
+
+
+func test_moving_around() -> void:
+	var app := UiApp.new()
+	_frame.add_child(app)
+	await tree.process_frame
+	check_equal(app.current, "menu")
+	app.go("home")
+	app.go("car")
+	app.back()
+	check_equal(app.current, "home", "back from a tab")
+	app.go("prep")
+	app.screen._to("cars")
+	await tree.process_frame
+	app.back()
+	check_equal(app.screen._step, "track", "back goes one step first")
+	app.back()
+	check_equal(app.current, "home")
+	app.back()
+	check_equal(app.current, "menu")
+	for id: String in UiApp.SCREENS:
+		app.go(id)
+		check(app.screen.is_node_ready(), "%s did not open" % id)
+	app.queue_free()
+
+
+func test_a_drag_scrolls_and_does_not_press() -> void:
+	var s := await _open("car", "get_data")
+	var pressed := []
+	s.action.connect(func(n: String, _p: Dictionary) -> void: pressed.append(n))
+	# Scrolling by touch only works where Godot believes there is a touch screen.
+	Input.emulate_touch_from_mouse = true
+	var at := Vector2(640, 1900)
+	_touch(at, true)
+	for i in 12:
+		# Android turns a finger into mouse events, which is what Godot scrolls by.
+		var e := InputEventMouseMotion.new()
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT
+		e.position = at - Vector2(0, 40 * (i + 1))
+		e.global_position = e.position
+		e.relative = Vector2(0, -40)
+		_frame.push_input(e)
+		await tree.process_frame
+	_touch(at - Vector2(0, 480), false)
+	await tree.process_frame
+	Input.emulate_touch_from_mouse = false
+	check(s._scroll.scroll_vertical > 200, "scrolled only %d" % s._scroll.scroll_vertical)
+	check_equal(s._pick, "")
+	check_equal(pressed, [])
+
+
+func test_settings_are_remembered_and_survive_damage() -> void:
+	UiSettings.put("slow_for_calls", false)
+	UiSettings.put("text_scale", 1.12)
+	check_equal(UiSettings.get_all().slow_for_calls, false)
+	check_near(Look.text_scale, 1.12, 0.001)
+	UiSettings.put("text_scale", "huge")
+	check_equal(UiSettings.get_all().text_scale, 1.0, "a wrong value falls back")
+
+
+func _touch(at: Vector2, down: bool) -> void:
+	var m := InputEventMouseButton.new()
+	m.button_index = MOUSE_BUTTON_LEFT
+	m.position = at
+	m.global_position = at
+	m.pressed = down
+	m.device = InputEvent.DEVICE_ID_EMULATION
+	_frame.push_input(m)
+
+
+func _sample(id: String, sample: String) -> Dictionary:
+	return load("res://ui/sample/%s.gd" % id).call(sample)
+
+
+func _open(id: String, sample: String) -> UiScreen:
+	var s := UiApp.new_screen(id)
+	_frame.add_child(s)
+	s.show_data(_sample(id, sample))
+	await tree.process_frame
+	await tree.process_frame
+	return s
+
+
+func _press(s: Node, spoken: String) -> void:
+	for b in _buttons(s):
+		if b.accessibility_name.begins_with(spoken):
+			b.pressed.emit()
+			return
+	check(false, "no button called %s" % spoken)
+
+
+func _buttons(n: Node) -> Array[Button]:
+	var out: Array[Button] = []
+	for c in _controls(n):
+		if c is Button:
+			out.append(c)
+	return out
+
+
+func _controls(n: Node) -> Array[Control]:
+	var out: Array[Control] = []
+	for c in n.get_children():
+		if c is Control and c.is_visible_in_tree():
+			out.append(c)
+			out.append_array(_controls(c))
+	return out
