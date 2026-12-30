@@ -149,9 +149,9 @@ static func _contrary(sim: RaceSim, car: Car) -> float:
 	return -0.7 if sim.cars[sim._leader()].stops > car.stops else 0.8
 
 
-## Teams that use team orders ask the slower car to move over, once a lap at most.
+## Teams that use team orders ask the slower car to move over, once a race for each car.
 static func _order_teammate(sim: RaceSim, car: Car) -> void:
-	if car.team_orders <= 0.6 or car.mate < 0 or sim.safety_car or car.team_order_lap == car.laps_done:
+	if car.team_orders <= 0.6 or car.mate < 0 or sim.safety_car or car.team_ordered:
 		return
 	var mate := sim.cars[car.mate]
 	if mate.position != car.position - 1 or mate.status != Car.Status.RACING or mate.done or mate.yield_to >= 0:
@@ -161,7 +161,7 @@ static func _order_teammate(sim: RaceSim, car: Car) -> void:
 	# The lead driver needs only a small edge.
 	var needed := 1.6 - 1.2 * car.team_orders - (0.4 if car.rating_loss < mate.rating_loss else 0.0)
 	if mate.base_loss - car.base_loss > needed:
-		car.team_order_lap = car.laps_done
+		car.team_ordered = true
 		sim._give_order(mate, "let_by")
 
 

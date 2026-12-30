@@ -13,12 +13,12 @@ const SAVED: Array[String] = [
 	"pit_tire", "pit_quick", "pit_planned", "pit_from", "pit_m", "pit_wait", "pit_time_in", "stops", "worn_told",
 	"laps_done", "lap_started", "last_lap", "best_lap", "yield_to", "yield_until", "orders_against",
 	"order_counted", "dnf_cause", "position", "checkpoint", "follow_plan", "grid",
-	"ask", "said", "asked_tires", "asked_stay", "radio_right", "radio_wrong", "trust_change", "team_order_lap", "wait_lap",
+	"ask", "said", "asked_tires", "asked_stay", "radio_right", "radio_wrong", "trust_change", "gave_way", "team_ordered", "wait_lap",
 ]
 ## The fields above that saves from version 1 lack, with what they start as.
 const ADDED_IN_2 := {
 	"ask": {}, "said": {}, "asked_tires": -1, "asked_stay": -1, "radio_right": 0, "radio_wrong": 0,
-	"trust_change": 0.0, "team_order_lap": -1, "wait_lap": -1,
+	"trust_change": 0.0, "gave_way": false, "team_ordered": false, "wait_lap": -1,
 }
 
 # From the setup.
@@ -110,18 +110,19 @@ var dnf_cause: String = ""
 var position: int
 var checkpoint: int
 var follow_plan: bool
-var team_order_lap: int = -1  # when this car's team last asked its teammate to move over
+var team_ordered: bool  # this car's team has asked its teammate to move over
 var wait_lap: int = -1  # the lap a stop was put off on, to let the player stop first
 
 # The radio, for the player's cars. Replace these dictionaries, never change them in place:
 # a save being written may still be reading them.
 var ask: Dictionary = {}  # the question waiting for an answer: {kind, other, until}
-var said: Dictionary = {}  # the claim waiting to be checked: {kind, right, agreed, laps}
+var said: Dictionary = {}  # the claim waiting to be checked: {kind, right, agreed, lap, laps}
 var asked_tires: int = -1  # the set, counted in stops, each thing was last said about
 var asked_stay: int = -1
 var radio_right: int
 var radio_wrong: int
 var trust_change: float
+var gave_way: bool  # the player has given way to this driver over team orders
 
 ## Current loss by cause, in percent, and seconds lost so far this lap. See Rules.Loss.
 var losses: PackedFloat64Array

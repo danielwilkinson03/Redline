@@ -247,6 +247,8 @@ static func past_record(d: Dictionary) -> Dictionary:
 	var calls := mini(9, 2 + maxi(0, int(d.age) - 18))
 	var right := 0
 	var chance := clampf(0.4 + float(d.honesty) * 0.006, 0.0, 0.97)
+	var luck := RandomNumberGenerator.new()
+	luck.seed = ("radio|" + String(d.id)).hash()
 	for i in calls:
-		right += int(float(("%s|radio|%d" % [d.id, i]).hash() % 1000) / 1000.0 < chance)
+		right += int(luck.randf() < chance)
 	return {"right": right, "wrong": calls - right}

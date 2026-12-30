@@ -124,6 +124,7 @@ func test_a_driver_held_back_can_be_released() -> void:
 			asked += 1
 			check(sim.command(_answer(sim.cars[9], "agree")), "the answer was taken")
 			check(not sim._holds.has("t5"), "the hold is over")
+			check_equal(sim.cars[9].orders_against, 0, "and no longer held against you")
 	check(asked > 0, "nobody asked to be let past")
 
 
@@ -158,3 +159,60 @@ func test_a_race_saved_before_drivers_spoke_still_runs() -> void:
 	check(again != null, "the old race loads")
 	again.run_to_end()
 	check_shape("race_result", again.result())
+
+
+func test_changing_your_mind_takes_the_trust_back() -> void:
+	var sim := _dry(3, 95.0)
+	var car := sim.cars[8]
+	_until_asked(sim, car, "tires")
+	sim.command(_answer(car, "agree"))
+	sim.command({"type": "cancel_pit", "car_id": car.car_id})
+	check_near(car.trust_change, 0.0, 0.001)
+	sim.run_to_end()
+	check(car.trust_change < 0.0, "ignoring a driver who was right costs trust in the end")
+
+
+func test_silence_costs_no_trust() -> void:
+	var sim := _dry(3, 95.0)
+	_until_asked(sim, sim.cars[8], "tires")
+	sim.run_to_end()
+	check_near(sim.cars[8].trust_change, 0.0, 0.001)
+	check_equal(sim.cars[8].radio_right, 1, "but the record still counts")
+
+
+func test_backing_down_builds_trust_only_once() -> void:
+	var argued := 0
+	for race_seed in 8:
+		var sim := _dry(race_seed, 60.0, [], 0.0)
+		sim.advance(45.0)
+		var first := sim.cars[8] if sim.cars[8].position < sim.cars[9].position else sim.cars[9]
+		for i in 5:
+			sim.command({"type": "order", "car_id": first.car_id, "value": "let_by"})
+			argued += int(sim.command(_answer(first, "agree")))
+		check(first.trust_change <= Radio.TRUST_LISTENED, "trust %.1f" % first.trust_change)
+	check(argued >= 5, "nobody argued")
+
+
+func test_an_order_does_not_lose_a_waiting_question() -> void:
+	var sim := _dry(3, 95.0, [], 0.0)
+	var car := sim.cars[8]
+	_until_asked(sim, car, "tires")
+	Radio.set_aside(car)
+	check(car.said.is_empty() and car.asked_tires != car.stops, "the driver can ask again")
+	check(_until_asked(sim, car, "tires"), "and does")
+
+
+func test_a_called_stop_put_off_still_replaces_the_planned_one() -> void:
+	var tried := 0
+	for race_seed in 4:
+		var sim := _dry(race_seed, 95.0, [{"lap": 5, "tire": "steady"}])
+		var car := sim.cars[8]
+		while car.laps_done < 2:
+			sim.advance(1.0)
+		sim.command({"type": "pit", "car_id": car.car_id, "tire": "steady", "crew": "careful"})
+		if not _until_asked(sim, car, "stay"):
+			continue
+		tried += 1
+		sim.command(_answer(car, "agree"))
+		check_equal(car.plan.map(func(stop: Dictionary) -> int: return stop["lap"]), [4])
+	check(tried > 0, "nobody asked to stay out")

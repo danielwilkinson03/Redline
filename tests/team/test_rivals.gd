@@ -89,6 +89,11 @@ func test_past_records_fit_the_driver() -> void:
 			all += record.right + record.wrong
 		return float(right) / all
 	check(share.call(95.0) > share.call(35.0) + 0.2, "honest drivers have better records")
+	var mixed := 0
+	for i in 100:
+		var record := RivalRules.past_record({"id": "x%d" % i, "age": 26, "honesty": 60.0})
+		mixed += int(record.right > 0 and record.wrong > 0)
+	check(mixed > 70, "most records should be mixed, got %d" % mixed)
 
 
 func test_saves_from_before_this_still_load() -> void:

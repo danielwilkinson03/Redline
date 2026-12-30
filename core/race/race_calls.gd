@@ -10,6 +10,7 @@ extends RefCounted
 
 const Rules := preload("res://core/race/race_rules.gd")
 const Car := preload("res://core/race/race_car.gd")
+const Radio := preload("res://core/race/driver_radio.gd")
 
 ## Race seconds to leave between calls, unless one can't wait.
 const QUIET_S := 15.0
@@ -85,12 +86,11 @@ static func _key(kind: String, sim: RaceSim, car: Car) -> String:
 			if not car.ask.is_empty() and sim.t < float(car.ask["until"]):
 				return "%s|%s|%d" % [here, car.ask["kind"], roundi(car.ask["until"])]
 		"plan":
-			# A driver who has just been told to stop as planned needs no second question.
-			if can_stop and car.pit_tire >= 0 and car.pit_planned and car.asked_stay != car.stops:
+			if can_stop and car.pit_tire >= 0 and car.pit_planned and not Radio.stop_is_settled(car):
 				return "%s|%d" % [here, car.laps_done]
 		"tires":
-			# Judging the tires is the driver's job. The engineer steps in only when they fail to.
-			if free_to_stop and not _stop_is_near(car) and left > 1.5 and car.said.get("kind", "") == "silent" \
+			# Judging the tires is the driver's job. The engineer steps in only once they are finished.
+			if free_to_stop and not _stop_is_near(car) and left > 1.5 and car.wear > Radio.NO_WARNING \
 					and _worth_stopping(sim, car, sim.pit_loss, 2):
 				return here
 		"trouble":
@@ -172,7 +172,9 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 			stay["note"] = "You choose when to stop instead"
 			stay["commands"] = [{"type": "cancel_pit", "car_id": car.car_id}]
 		"tires":
-			text = "%s hasn't said a word, but those tires are finished." % name
+			var spoke: bool = car.asked_tires == car.stops and car.said.get("kind", "") != "silent"
+			text = ("%s's tires are finished now. Every lap on them costs more." if spoke \
+				else "%s hasn't said a word, but those tires are finished.") % name
 			stay["title"] = "Stay out and save"
 			stay["note"] = "Drive gently and hold %s for now" % ordinal(car.position)
 			stay["commands"] = [{"type": "pace", "car_id": car.car_id, "value": "save"}]

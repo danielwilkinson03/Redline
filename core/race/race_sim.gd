@@ -285,6 +285,7 @@ func _give_order(car: Car, value: String) -> bool:
 				_yield(car)
 			else:
 				_log("order_refused", car.index, mate.index, "trust", {"trust": car.trust})
+				Radio.set_aside(car)
 				Radio.ask(self, car, "swap", mate.index)
 		_:
 			return false
@@ -653,7 +654,7 @@ func _retire(car: Car, cause: String, why: String) -> void:
 	car.speed = 0.0
 	car.passing = -1
 	car.pit_tire = -1
-	car.ask = {}
+	Radio.settle(self, car)
 	_log("retired", car.index, -1, why, {"cause": cause})
 	var chance := track.safety_car_chance * (1.6 if cause == "crash" else 0.4)
 	if Rolls.unit(race_seed, Rolls.Stream.SAFETY_CAR, car.index) < chance:
@@ -736,7 +737,7 @@ func _end_pass(car: Car) -> void:
 	var why := car.pass_why
 	if target.yield_to == car.index:
 		target.yield_to = -1
-		target.orders_against += 1
+		target.orders_against += int(target.is_player)  # trust in the player is all this is for
 		why = "order"
 	_log("overtake", car.index, target.index, why if why != "" else _why_faster(car, target))
 

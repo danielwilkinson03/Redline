@@ -10,7 +10,7 @@ extends RefCounted
 ##   stay     don't stop me yet, these are good for another lap
 ##   release  I am quicker than my teammate, let me race   (after a `hold` order)
 ##   swap     why should I give up this place?              (after a `let_by` order)
-## No answer leaves the last order standing. A claim left unanswered counts as refused.
+## No answer leaves the last order standing and costs no trust: the question may never have been shown.
 
 const Rolls := preload("res://core/race/race_rolls.gd")
 const Rules := preload("res://core/race/race_rules.gd")
@@ -46,7 +46,7 @@ static func think(sim: RaceSim, car: Car) -> void:
 	if car.asked_tires != car.stops and car.said.is_empty() and car.wear > NO_WARNING \
 			and laps_left > 2.0 and not sim.safety_car and car.pit_tire < 0 and car.ask.is_empty():
 		car.asked_tires = car.stops
-		car.said = {"kind": "silent", "right": false, "laps": 0.0, "agreed": true}
+		car.said = {"kind": "silent", "right": false, "laps": 0.0, "agreed": true, "lap": -1}
 		return
 	if not car.ask.is_empty() or sim.safety_car or sim.flag_time >= 0.0:
 		return
@@ -65,7 +65,8 @@ static func think(sim: RaceSim, car: Car) -> void:
 static func _claim(sim: RaceSim, car: Car, kind: String, right: bool) -> void:
 	# An earlier claim about the same set has been overtaken by this one, so it counts now.
 	_count(car)
-	car.said = {"kind": kind, "right": right, "agreed": false,
+	# `lap` is how many laps were done when the player answered, or -1.
+	car.said = {"kind": kind, "right": right, "agreed": false, "lap": -1,
 		"laps": maxf(0.0, (0.95 - car.wear) / sim._wear_per_lap(car))}
 	ask(sim, car, kind)
 
@@ -76,6 +77,17 @@ static func ask(sim: RaceSim, car: Car, kind: String, other: int = -1) -> void:
 		return
 	car.ask = {"kind": kind, "other": other, "until": sim.t + sim.track.lap_time}
 	sim._log("radio", car.index, other, kind)
+
+
+## Makes way for a more pressing question. A claim not yet answered can be made again later.
+static func set_aside(car: Car) -> void:
+	if car.ask.get("kind", "") in ["tires", "stay"]:
+		car.said = {}
+		if car.ask["kind"] == "tires":
+			car.asked_tires = -1
+		else:
+			car.asked_stay = -1
+	car.ask = {}
 
 
 ## Questions close by themselves once events have overtaken them.
@@ -124,7 +136,8 @@ static func answer(sim: RaceSim, car: Car, call_: Dictionary) -> bool:
 		"release":
 			if agree:
 				sim._holds.erase(car.team_id)
-				car.trust_change += TRUST_RELEASED
+				car.orders_against = maxi(0, car.orders_against - 1)  # the order they were held by is gone
+				_reward(car, TRUST_RELEASED)
 			else:
 				car.trust_change += TRUST_KEPT_BACK
 				# A driver who doesn't trust the team may race anyway.
@@ -134,7 +147,7 @@ static func answer(sim: RaceSim, car: Car, call_: Dictionary) -> bool:
 					sim._log("order_broken", car.index, car.mate, "trust")
 		"swap":
 			if agree:
-				car.trust_change += TRUST_LISTENED
+				_reward(car, TRUST_LISTENED)
 			else:
 				# Told twice, most give in, and remember it.
 				car.trust_change += TRUST_KEPT_BACK
@@ -147,20 +160,39 @@ static func answer(sim: RaceSim, car: Car, call_: Dictionary) -> bool:
 	return true
 
 
+## Giving way over team orders builds trust once a race, or orders could be given just to take back.
+static func _reward(car: Car, trust: float) -> void:
+	if not car.gave_way:
+		car.gave_way = true
+		car.trust_change += trust
+
+
+## Records the answer to a claim. A later change of mind takes back what the first answer earned.
 static func _heard(car: Car, agree: bool) -> void:
 	if car.said.is_empty():
 		return
-	car.said = car.said.merged({"agreed": agree}, true)
-	if agree:
-		car.trust_change += TRUST_LISTENED
+	car.trust_change += TRUST_LISTENED * (int(agree) - int(car.said["agreed"]))
+	car.said = car.said.merged({"agreed": agree, "lap": car.laps_done}, true)
 
 
-## A pit call, or calling one off, answers the driver just as well as words do.
+## A pit call, or calling one off, answers the driver just as well as words do, and can go back on them.
 static func on_pit_call(car: Car, stopping: bool) -> void:
-	var kind: String = car.ask.get("kind", "")
-	if (kind == "tires" and stopping) or (kind == "stay" and not stopping):
-		_heard(car, true)
-		car.ask = {}
+	var kind: String = car.said.get("kind", "")
+	if car.ask.get("kind", "") in ["tires", "stay"]:
+		if stopping == (kind == "tires"):
+			_heard(car, true)
+			car.ask = {}
+	elif int(car.said.get("lap", -1)) >= 0:
+		if kind == "tires" and (stopping or car.said["agreed"]):
+			_heard(car, stopping)
+		elif kind == "stay" and int(car.said["lap"]) == car.laps_done:
+			_heard(car, not stopping)
+
+
+## True if the player and driver have already settled whether to make the stop now due.
+static func stop_is_settled(car: Car) -> bool:
+	return car.said.get("kind", "") == "stay" and int(car.said["lap"]) >= 0 \
+		and car.laps_done - int(car.said["lap"]) <= (1 if car.said["agreed"] else 0)
 
 
 ## The set a stop now would best be made for, with the track as it is.
@@ -176,8 +208,10 @@ static func _pit_lap(sim: RaceSim, car: Car) -> int:
 static func _put_off_stop(sim: RaceSim, car: Car) -> void:
 	var lap := _pit_lap(sim, car) + 1
 	var kept: Array[Dictionary] = [{"lap": lap, "tire": Rules.TIRES[car.pit_tire], "quick": car.pit_quick}]
+	# As with any stop the player calls, it takes the place of one planned for the next lap or two.
+	var replaces := 0 if car.pit_planned else 2
 	for stop in car.plan:
-		if int(stop["lap"]) > lap:
+		if int(stop["lap"]) > lap + replaces:
 			kept.append(stop)
 	car.plan = kept
 	car.follow_plan = true
@@ -201,7 +235,7 @@ static func _count(car: Car) -> void:
 		car.radio_right += 1
 	else:
 		car.radio_wrong += 1
-	if not car.said["agreed"]:
+	if not car.said["agreed"] and int(car.said["lap"]) >= 0:
 		car.trust_change += TRUST_IGNORED_RIGHT if car.said["right"] else TRUST_IGNORED_WRONG
 	car.said = {}
 
