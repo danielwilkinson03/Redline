@@ -216,6 +216,23 @@ func test_the_last_race_of_a_season_shows_what_it_earned() -> void:
 	check(_app.screen.data.earned.any(func(e: Dictionary) -> bool: return e.title == "Prize money"), "no prize money: %s" % [_app.screen.data.earned])
 
 
+func test_a_quick_race_plays_through_and_ends_at_the_menu() -> void:
+	var before: Dictionary = _game.session.career.to_dict()
+	_app.go("menu")
+	_game.start_quick_race()
+	_app.go("prep")
+	_app.go("qualifying")
+	await _qualify()
+	await _press("Start the race")
+	check(_app.screen.data.quick, "the race screen was not told")
+	_race_to_the_end()
+	await _press("See what decided it")
+	check_equal(_app.current, "debrief")
+	await _press("Back to the team")
+	check_equal(_app.current, "menu")
+	check(_game.session.career.to_dict() == before, "the career changed")
+
+
 func test_a_race_cannot_count_twice() -> void:
 	await _start_race()
 	_game.session.live.run_to_end()
