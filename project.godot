@@ -7,6 +7,10 @@ config/name="Redline"
 run/main_scene="res://ui/app.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 
+[autoload]
+
+Sound="*res://assets/audio/sound.gd"
+
 [display]
 
 window/size/viewport_width=1280
