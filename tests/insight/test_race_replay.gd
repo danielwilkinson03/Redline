@@ -75,7 +75,8 @@ func test_a_replay_changes_neither_the_race_nor_the_next_replay() -> void:
 
 
 func test_a_retired_car_cannot_be_taken_over_after_it_stopped() -> void:
-	for i in 40:
+	var seen := 0
+	for i in 12:
 		var setup := Field.setup(500 + i, "cinder_quay")
 		setup["player_team_id"] = "t4"
 		for n: int in [6, 7]:
@@ -89,9 +90,17 @@ func test_a_retired_car_cannot_be_taken_over_after_it_stopped() -> void:
 			continue
 		var replay := _ready_replay([setup, result])
 		for moment in replay.moments():
-			check_equal(moment["places"].has(out[0]["car_id"]), moment["lap"] <= int(out[0]["laps"]) + 1, "lap %d" % moment["lap"])
-		return
-	check(false, "nobody retired")
+			var sim_at := replay.start(moment["lap"])
+			var running := sim_at.cars.filter(func(c: RefCounted) -> bool: return c.car_id in replay.player_cars() and c.status != c.Status.OUT)
+			check(not running.is_empty(), "lap %d has nothing to control" % moment["lap"])
+			check_equal(running.map(func(c: RefCounted) -> String: return c.car_id), _in_grid_list(sim_at, moment["places"]), "lap %d" % moment["lap"])
+		seen += 1
+	check(seen > 3, "only %d races had a retirement" % seen)
+
+
+## The ids in `places`, in the order the race lists its cars.
+func _in_grid_list(sim: RaceSim, places: Dictionary) -> Array:
+	return sim.cars.filter(func(c: RefCounted) -> bool: return places.has(c.car_id)).map(func(c: RefCounted) -> String: return c.car_id)
 
 
 func test_a_race_that_cannot_be_rebuilt_is_refused() -> void:

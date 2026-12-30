@@ -98,16 +98,30 @@ func _comparison(race: Dictionary, names: Dictionary) -> Dictionary:
 		var car := {"car_id": c["car_id"], "name": names[c["car_id"]], "color": colors[c["car_id"]], "gained": c["gained"],
 			"real": _place(real), "replay": _place(other), "real_stops": _stops(real["stops"]), "replay_stops": _stops(other["stops"]),
 			"real_places": real["places"], "replay_places": other["places"]}
+		car.merge(_verdict(real, other))
 		cars.append(car)
-		if car["real"] != car["replay"] and (most.is_empty() or absi(car["gained"]) > absi(most["gained"])):
+		if car["tone"] != 0 and (most.is_empty() or absi(car["gained"]) > absi(most["gained"])):
 			most = car
 	var headline := "It ends the same way"
 	if not most.is_empty():
-		var better: bool = most["replay"] != "Out" and (most["gained"] > 0 or most["real"] == "Out")
-		headline = "%s does %s this way: %s, not %s" % [most["name"], "better" if better else "worse",
+		headline = "%s does %s this way: %s, not %s" % [most["name"], "better" if most["tone"] > 0 else "worse",
 			_in_a_line(most["replay"]), _in_a_line(most["real"])]
 	return {"phase": "result", "headline": headline, "from": race["from"], "field": race["setup"]["entries"].size(),
 		"race_laps": int(race["setup"]["laps"]), "cars": cars}
+
+
+## How a replay turned out for one car: {verdict, tone}, with tone above 0 for better and below for
+## worse. Finishing always beats dropping out, whatever the places say.
+static func _verdict(real: Dictionary, other: Dictionary) -> Dictionary:
+	if real["out"] and other["out"]:
+		return {"verdict": "Out either way", "tone": 0}
+	if real["out"] or other["out"]:
+		return {"verdict": "Out this time" if other["out"] else "Finishes this time", "tone": -1 if other["out"] else 1}
+	var gained: int = real["position"] - other["position"]
+	if gained == 0:
+		return {"verdict": "No change", "tone": 0}
+	return {"verdict": "%d %s %s" % [absi(gained), "place" if absi(gained) == 1 else "places", "better" if gained > 0 else "worse"],
+		"tone": signi(gained)}
 
 
 static func _place(story: Dictionary) -> String:

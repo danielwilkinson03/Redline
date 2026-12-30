@@ -21,10 +21,10 @@ static func get_result() -> Dictionary:
 	return {
 		"phase": "result", "headline": "Vrel does better this way: 7th, not 10th", "from": 8, "field": 12,
 		"cars": [
-			{"car_id": "kestrel_1", "name": "Okafor", "color": SampleWorld.COLOR, "real": "3rd", "replay": "4th", "gained": -1,
+			{"car_id": "kestrel_1", "name": "Okafor", "color": SampleWorld.COLOR, "real": "3rd", "replay": "4th", "verdict": "1 place worse", "tone": -1,
 				"real_stops": "Lap 10 for wet tires", "replay_stops": "Lap 10 for wet tires",
 				"real_places": [5, 5, 4, 5, 5, 5, 5, 4, 3, 2, 6, 5, 4, 4, 3, 3, 3], "replay_places": [5, 5, 4, 5, 5, 5, 5, 4, 3, 2, 6, 6, 5, 5, 4, 4, 4]},
-			{"car_id": "kestrel_2", "name": "Vrel", "color": SampleWorld.COLOR, "real": "10th", "replay": "7th", "gained": 3,
+			{"car_id": "kestrel_2", "name": "Vrel", "color": SampleWorld.COLOR, "real": "10th", "replay": "7th", "verdict": "3 places better", "tone": 1,
 				"real_stops": "Lap 9 for steady tires, lap 11 for wet tires", "replay_stops": "Lap 10 for wet tires",
 				"real_places": [9, 9, 8, 8, 9, 9, 9, 8, 7, 11, 11, 11, 10, 10, 11, 10, 10], "replay_places": [9, 9, 8, 8, 9, 9, 9, 8, 7, 7, 9, 9, 8, 8, 7, 7, 7]},
 		],

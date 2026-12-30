@@ -17,6 +17,7 @@ var _told_laps := {}  # car_id -> the last lap its real stops were mentioned on
 func on_action(name: String, payload: Dictionary) -> bool:
 	if _sim != null and name == "skip":
 		_skipping = true
+		_call = {}
 		_say("Running on to the finish...")
 		_show()
 		return true
@@ -24,7 +25,9 @@ func on_action(name: String, payload: Dictionary) -> bool:
 
 
 func step(delta: float) -> void:
-	if _skipping and not _paused:
+	if _skipping:
+		if _paused:
+			return  # What has been skipped must not turn into news or questions.
 		var until := Time.get_ticks_msec() + SKIP_MS
 		while not _sim.is_finished() and Time.get_ticks_msec() < until:
 			_sim.advance(RaceSim.DT)

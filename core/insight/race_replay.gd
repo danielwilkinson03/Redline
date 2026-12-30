@@ -10,6 +10,8 @@ extends RefCounted
 ## prepare() takes about as long as one race at full speed, so call it off the main thread. Set
 ## `cancelled` to make it give up.
 
+const Car := preload("res://core/race/race_car.gd")
+
 var cancelled := false
 ## Whether prepare() has finished, and whether it could rebuild the race. Set by the caller, on the
 ## main thread, with put().
@@ -48,18 +50,21 @@ func player_cars() -> Array[String]:
 
 
 ## Each lap the player can take over from, with where their cars were as it began:
-## [{lap, places: {car_id: position}}]. Cars already out are left out.
+## [{lap, places: {car_id: position}}]. Cars already out are left out. Exact once `works` is true;
+## before that it comes from the lap times, and may hold a lap too many.
 func moments() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
-	for lap in range(1, int(_setup["laps"]) + 1):
+	for lap in range(1, (_starts.size() if works else int(_setup["laps"])) + 1):
 		var places := {}
-		for id in _mine:
-			var rows: Array = _laps[id]
-			if rows.size() >= lap or (rows.size() == lap - 1 and _rows[id]["dnf"]):
-				places[id] = int(rows[lap - 2]["position"]) if lap > 1 else int(_rows[id]["grid"])
-				if works:
-					# Where the car is at the moment itself, which can differ from when it crossed the line.
-					places[id] = _place_in(_starts[lap - 1], id)
+		if works:
+			for car: Dictionary in _starts[lap - 1]["cars"]:
+				if car["car_id"] in _mine and car["status"] != Car.Status.OUT:
+					places[car["car_id"]] = int(car["position"])
+		else:
+			for id in _mine:
+				var rows: Array = _laps[id]
+				if rows.size() >= lap or (rows.size() == lap - 1 and _rows[id]["dnf"]):
+					places[id] = int(rows[lap - 2]["position"]) if lap > 1 else int(_rows[id]["grid"])
 		if places.is_empty():
 			break
 		found.append({"lap": lap, "places": places})
@@ -69,16 +74,18 @@ func moments() -> Array[Dictionary]:
 ## Runs the race again and returns what put() needs. Empty if it did not come out the same.
 func prepare() -> Array[Dictionary]:
 	var starts: Array[Dictionary] = []
-	var last := moments().size()
 	var sim := RaceSim.create(_setup)
 	var done := 0
 	while not sim.is_finished() and not cancelled:
-		if starts.size() < last and _begun(sim) > starts.size():
+		if starts.size() < sim.laps and _begun(sim) > starts.size():
 			sim.take_events()  # A replay's news starts from here.
-			starts.append(sim.to_dict())
+			var start_ := sim.to_dict()
+			for i in sim.cars.size():
+				start_["cars"][i]["car_id"] = sim.cars[i].car_id
+			starts.append(start_)
 		done = _rerun.make_calls(sim, done)
 		sim.advance(RaceSim.DT)
-	if cancelled or starts.size() != last or not _rerun.matches(sim):
+	if cancelled or not _rerun.matches(sim):
 		starts.clear()
 	return starts
 
@@ -111,20 +118,13 @@ func compare(replayed: Dictionary) -> Array[Dictionary]:
 	return found
 
 
-## The lap the first of the player's cars has begun.
+## The lap the first of the player's running cars has begun, or 0 if none is running.
 func _begun(sim: RaceSim) -> int:
-	var lap := 1
+	var lap := 0
 	for car in sim.cars:
-		if car.car_id in _mine:
+		if car.car_id in _mine and car.status != Car.Status.OUT:
 			lap = maxi(lap, car.laps_done + 1)
 	return lap
-
-
-static func _place_in(start_: Dictionary, car_id: String) -> int:
-	for i: int in start_["cars"].size():
-		if start_["setup"]["entries"][i]["car_id"] == car_id:
-			return int(start_["cars"][i]["position"])
-	return 0
 
 
 static func _story(result: Dictionary, car_id: String) -> Dictionary:

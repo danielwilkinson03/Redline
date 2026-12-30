@@ -77,11 +77,8 @@ func _result() -> void:
 
 
 func _car(c: Dictionary) -> Control:
-	var gained := int(c.gained)
-	var verdict := "No change"
-	if gained != 0:
-		verdict = "%d %s %s" % [absi(gained), "place" if absi(gained) == 1 else "places", "better" if gained > 0 else "worse"]
-	var good := Look.GAIN if gained > 0 else (Look.LIMIT if gained < 0 else Look.MUTED)
+	var tone := int(c.tone)
+	var good := Look.GAIN if tone > 0 else (Look.LIMIT if tone < 0 else Look.MUTED)
 	var tall := LineChart.make([
 		{"name": "What if", "color": c.color, "values": c.replay_places, "span": _span()},
 		{"name": "Real", "color": "#a8beb2", "main": false, "values": c.real_places, "span": _span()},
@@ -94,7 +91,7 @@ func _car(c: Dictionary) -> Control:
 		box.custom_minimum_size.x = 10
 		return box
 	return Ui.col([
-		Ui.row([Ui.text(c.name, "head"), Ui.text(verdict, "strong", good, false)], 24),
+		Ui.row([Ui.text(c.name, "head"), Ui.text(c.verdict, "strong", good, false)], 24),
 		Ui.row([result.call("Real race", c.real, c.real_stops, Look.CREAM), result.call("What if", c.replay, c.replay_stops, Look.CREAM)], 32),
 		tall,
 	], 28)

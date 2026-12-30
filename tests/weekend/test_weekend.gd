@@ -302,6 +302,11 @@ func test_a_what_if_replay_changes_nothing_real() -> void:
 	_run(30.0)
 	_app.back()
 	await _press("Skip to the finish")
+	_app.connector.step(0.1)
+	_app.screen.pause()
+	_run(2.0)
+	check(_app.connector._radio_waiting.is_empty() and _app.screen.data.call == null, "pausing a skip let old news through")
+	await _press("Back to the replay")
 	for i in 10000:
 		_app.connector.step(0.1)
 		if _app.screen.data.state.phase == "finished":
@@ -327,6 +332,16 @@ func test_a_what_if_replay_changes_nothing_real() -> void:
 	await _press("Back to the team")
 	await _reopen()
 	check(_everything_real() == before, "the reopened career is different")
+
+
+func test_dropping_out_is_never_called_better() -> void:
+	var words: Script = load("res://ui/connect/what_if.gd")
+	var tone := func(real: Array, other: Array) -> int:
+		return words._verdict({"position": real[0], "out": real[1]}, {"position": other[0], "out": other[1]})["tone"]
+	check_equal(tone.call([12, true], [12, false]), 1)
+	check_equal(tone.call([19, false], [18, true]), -1)
+	check_equal(tone.call([12, true], [11, true]), 0)
+	check_equal(tone.call([5, false], [3, false]), 1)
 
 
 func test_a_quick_race_can_be_replayed_too() -> void:
