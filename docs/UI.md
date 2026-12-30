@@ -26,7 +26,7 @@ A night race under floodlights. All colors, type sizes and spacing are in `ui/lo
 | `ui/parts/` | Shared pieces: `Tap` (every button), `Choice`, `Tabs`, `CarTabs`, `TimingRow`, `TickGauge`, `LineChart`, `StintBar`, `TrackMap`, `TireMark`, `Helmet`, `CarPlan`, `Sheet` |
 | `ui/look/ui.gd` | Short builders for words, rows, columns, icons |
 
-Screens: `menu, new_career, home, drivers, car, staff, base, sponsors, money, calendar, standings, prep, qualifying, race, debrief, what_if, replay, season_end, job_offers, settings`.
+Screens: `menu, new_career, home, drivers, car, staff, base, sponsors, money, calendar, standings, event, prep, qualifying, race, debrief, what_if, replay, season_end, job_offers, settings`.
 
 ## Connecting a screen
 Add `ui/connect/<id>.gd`, and nothing else needs editing. The app finds it by name; without it, the screen shows its sample data. So does a connected screen while no career is open, unless its `needs_career()` returns false.

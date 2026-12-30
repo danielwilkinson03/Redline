@@ -32,7 +32,10 @@ func get_data() -> Dictionary:
 		cars.append({"car_id": id, "driver": RaceWeekend.surname(entry["driver"]["name"]), "color": entry["color"],
 			"note": _driver_note(entry["driver"]), "setup": chosen["setup_id"], "start_tire": chosen["start_tire"],
 			"plan": chosen["plan_id"]})
+	var event := SpecialEvents.find(_setup.get("event", ""))
 	return {
+		"event": {} if event.is_empty() else {"title": event["title"], "text": event["text"]},
+		"no_qualifying": event.has("grid"),
 		"track": {"name": track["name"], "points": track["points"], "laps": _setup["laps"]},
 		"problem": {"title": track.get("strategy", {}).get("title", track["name"]), "text": track.get("strategy", {}).get("problem", "")},
 		"demands": _demands(track),

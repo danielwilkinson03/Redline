@@ -43,6 +43,23 @@ const PROMOTION_PARTS := 0.38
 const CRASH_REPAIR := 0.02
 const BREAKDOWN_REPAIR := 0.012
 
+# Special events, by id (core/career/special_events.gd). Two come up each season.
+# Aim, over a season: about +0.03 for an average computer-driven team that enters both, about
+# +0.15 for a strong one, and no worse than about -0.10 for one that does badly. tools/race/events.gd measures it.
+const EVENT_FEES := {"long_haul": 0.035, "back_to_front": 0.035, "storm_run": 0.035, "level_field": 0.045, "all_or_nothing": 0.04}
+## What each car earns for 1st, 2nd and so on.
+const EVENT_PRIZES := {
+	"long_haul": [0.155, 0.12, 0.095, 0.08, 0.065, 0.055, 0.045, 0.035, 0.03, 0.025],
+	"back_to_front": [0.14, 0.105, 0.085, 0.07, 0.06, 0.05, 0.04, 0.035, 0.03, 0.025],
+	"storm_run": [0.145, 0.115, 0.095, 0.08, 0.065, 0.055, 0.045, 0.035, 0.03, 0.025],
+	"level_field": [0.165, 0.13, 0.11, 0.09, 0.075, 0.06, 0.05, 0.04, 0.03, 0.025],
+	"all_or_nothing": [0.29, 0.17, 0.1],
+}
+## How far a driver who finishes moves toward their best. A normal race is 0.006.
+const EVENT_LEARNING := {"back_to_front": {"racecraft": 0.04}, "storm_run": {"wet": 0.05}, "level_field": {"nerve": 0.03}}
+## Extra races' worth of proof for the parts on a car that finishes.
+const EVENT_PROVING := {"long_haul": 2}
+
 # Debt: past the limit for this many weeks in a row, the team is finished.
 const DEBT_LIMIT := 0.25
 const DEBT_WEEKS := 6

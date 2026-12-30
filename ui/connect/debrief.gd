@@ -3,7 +3,7 @@ extends UiConnector
 ## RaceDebrief explains the race at once. The "what if" answers re-run it in the background and
 ## appear as they are ready.
 
-const EARNED := {"race_prizes": "Prize money", "sponsors": "Sponsors", "sponsor_bonuses": "Sponsor bonuses", "repairs": "Repairs"}
+const EARNED := {"race_prizes": "Prize money", "sponsors": "Sponsors", "sponsor_bonuses": "Sponsor bonuses", "event_prizes": "Event prize", "repairs": "Repairs"}
 
 var _debrief: RaceDebrief
 var _tasks: Array[int] = []
@@ -27,6 +27,11 @@ func get_data() -> Dictionary:
 	for entry: Dictionary in RaceWeekend.mine(race["setup"]):
 		points += int(race["points"].get(entry["driver"]["id"], 0))
 	var earned := [{"title": "Points", "value": "+%d" % points}]
+	var event := SpecialEvents.find(race.get("event", ""))
+	if not event.is_empty():
+		earned = [{"title": "Entry fee, already paid", "value": Look.money(-SpecialEvents.terms(event["id"], race["tier"])["fee"])}]
+		if not race["earned"].has("event_prizes"):
+			earned.append({"title": "Event prize", "value": "None"})
 	for source: String in EARNED:
 		if race["earned"].has(source):
 			earned.append({"title": EARNED[source], "value": Look.money(race["earned"][source])})
