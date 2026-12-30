@@ -47,19 +47,24 @@ WATER_DROP = 4.0
 RADIUS = {"grandstand": 20, "warehouse": 24, "tower_block": 14, "container_stack": 20, "dock_crane": 26,
           "blast_furnace": 42, "lighthouse": 12, "barge": 22, "floodlight": 1.5, "marshal_post": 2.5,
           "arrow_board": 4, "arrow_board_left": 4}
+# Shared pieces with lamps that light the ground around them
+LIT = ("blast_furnace", "container_stack", "dock_crane", "tower_block", "warehouse")
 
 
 def load_theme(track_id):
     """The track's own look, from tracks/<id>.py. Every name in that file is optional."""
     theme = types.SimpleNamespace(
         VERGE="#1f3026", WATER=False, FILLER=(("warehouse", 1), ("container_stack", 1)), FILLER_COUNT=46,
-        GROUND=None, PIECES={}, LANDMARKS={}, ground_height=None, is_land=None, extras=None)
+        GROUND=None, PIECES={}, LANDMARKS={}, LIT=(), BOATS=0, SHORE="bank",
+        ground_height=None, ground_colour=None, is_land=None, extras=None)
     path = os.path.join(HERE, "tracks", f"{track_id}.py")
     if os.path.exists(path):
         found = runpy.run_path(path)
         for name in vars(theme):
             if name in found:
                 setattr(theme, name, found[name])
+    else:
+        print(f"  {track_id} has no file in tools/blender/tracks, so it gets a plain look")
     return theme
 
 
@@ -243,7 +248,7 @@ class Builder:
     def ground_light(self, x, z):
         """Track light spilling out, plus lamps around the buildings and stacks."""
         extra = 0.0
-        for kind in sorted({k for k, _ in self.filler} | set(self.theme.LANDMARKS.values()) | set(self.theme.PIECES)):
+        for kind in (*LIT, *self.theme.LIT):
             for px, _, pz, *_ in self.places.get(kind, ()):
                 d2 = (px - x) ** 2 + (pz - z) ** 2
                 if d2 < 6400:
@@ -268,6 +273,10 @@ class Builder:
             [round(float(v), 3) for v in (pos[0], pos[1], pos[2], yaw, scale)])
         if kind in self.radius:
             self.taken.append((pos[0], pos[2], self.radius[kind] * scale))
+
+    def put(self, kind, x, z, facing=None, turn=0.0, scale=1.0):
+        """Stand a piece on the ground. Use this from a theme's `extras`."""
+        self.place(kind, (x, self.ground_at(x, z) - 0.05, z), facing, turn, scale)
 
     def ribbon(self, mb, stations, columns, paint, smooth=True):
         """Skin between sideways positions. `columns(i)` gives (lateral, height) pairs, left to right."""
@@ -530,10 +539,10 @@ class Builder:
                 self.taken.append((x, z, r))
                 self.places.setdefault(kind, []).append([*self.grounded(x, z)[:3], round(turn, 3), 1.0])
                 placed += 1
-        if self.water:
+        if self.water and self.theme.BOATS:
             boats = 0
             for _ in range(600):
-                if boats >= 7:
+                if boats >= self.theme.BOATS:
                     break
                 x, z = rng.uniform(lo[0], hi[0]), rng.uniform(lo[1], hi[1])
                 if self.is_water(x, z, 24) and all(math.hypot(x - a, z - b) > 24 + r for a, b, r in self.taken):
@@ -601,7 +610,8 @@ class Builder:
             for a, x in enumerate(ca):
                 for b, z in enumerate(cb):
                     d = min(self.dist[a, b], self.dist[a + 1, b + 1])
-                    self.land[a, b] = bool(self.theme.is_land(self, x, z, d, inside[a, b]))
+                    self.land[a, b] = bool(self.theme.is_land(self, x, z, d, inside[a, b]) or any(
+                        math.hypot(x - u, z - v) < r + 8 for u, v, r in self.landmark_spots))
         elif self.water:
             # Docks: everything well outside the lap is water, in square steps
             for a, x in enumerate(ca):
@@ -656,6 +666,7 @@ class Builder:
         rng = random.Random(1)
         rim = Paint(self.accent, glow=0.55)
         quay = Paint("#2c323b")
+        lit_quay = self.theme.SHORE == "quay"
         nx, nz = self.land.shape
         for a in range(nx):
             for b in range(nz):
@@ -664,7 +675,10 @@ class Builder:
                 mb = parts.setdefault((a // 32, b // 32), MeshBuilder())
                 far = min(1.0, self.dist[a, b] / 320)
                 shade = (0.60 + 0.22 * rng.random()) * (1 - 0.5 * far)
-                paint = Paint(tuple(dark * (1 - shade) + mid * shade))
+                colour = tuple(dark * (1 - shade) + mid * shade)
+                if self.theme.ground_colour:
+                    colour = self.theme.ground_colour(self, self.gx[a] + CELL / 2, self.gz[b] + CELL / 2, colour)
+                paint = Paint(colour)
                 corners = ((a, b), (a, b + 1), (a + 1, b + 1), (a + 1, b))
                 q = []
                 for u, v in corners:
@@ -674,7 +688,7 @@ class Builder:
                 mb.face(q, paint)
                 if not self.water:
                     continue
-                # Quay wall and its lights wherever land meets water
+                # An edge wherever land meets water: a lit quay wall, or a plain bank
                 for (da, db), (c0, c1) in {(-1, 0): (0, 1), (0, 1): (1, 2), (1, 0): (2, 3), (0, -1): (3, 0)}.items():
                     na, nb = a + da, b + db
                     if 0 <= na < nx and 0 <= nb < nz and self.land[na, nb]:
@@ -684,7 +698,9 @@ class Builder:
                     top1 = (self.gx[u1], -self.gz[v1], self.height[u1, v1])
                     lo0 = mb.vert(top0[0], top0[1], self.water_y - 0.5)
                     lo1 = mb.vert(top1[0], top1[1], self.water_y - 0.5)
-                    mb.face((lo0, lo1, mb.vert(*top1), mb.vert(*top0)), quay)
+                    mb.face((lo0, lo1, mb.vert(*top1), mb.vert(*top0)), quay if lit_quay else paint)
+                    if not lit_quay:
+                        continue
                     inx, inz = -da * 0.7, -db * 0.7
                     mb.face((mb.vert(top0[0], top0[1], top0[2] + 0.12),
                              mb.vert(top1[0], top1[1], top1[2] + 0.12),

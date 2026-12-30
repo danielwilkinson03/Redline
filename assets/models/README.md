@@ -16,12 +16,15 @@ Units are meters, y is up and the front is -Z. A track model uses the same coord
 ## Adding a track
 1. Write `tools/blender/tracks/<id>.py`. Every name in it is optional:
    - `VERGE` (color beside the road), `WATER` (True adds water where there is no land), `GROUND` (two colors to blend; default is the first two of the data's `palette`)
+   - With water: `SHORE` (`"bank"` for a plain edge, the default, or `"quay"` for a lit harbor wall) and `BOATS`, how many barges, default 0
    - `FILLER = ((piece, weight), ...)`, scattered over the land, and `FILLER_COUNT`, default 46
    - `PIECES = {"oak": (make_function, radius_m)}`: scenery only this track uses. Each function returns a `MeshBuilder`.
+   - `LIT = ("hut", ...)`: which of your pieces light the ground around them. Default none.
    - `LANDMARKS = {"Name in the track data": "piece"}`
    - `ground_height(builder, x, z, clear, h)` returns the new height; `clear` is meters past the barrier
-   - `is_land(builder, x, z, dist, inside)` returns True for land; only asked when `WATER` is True
-   - `extras(builder)`: runs before the filler is scattered, for anything placed by hand, with `builder.place(piece, position, facing)`
+   - `ground_colour(builder, x, z, colour)` returns the color of one ground cell, as red, green and blue from 0 to 1
+   - `is_land(builder, x, z, dist, inside)` returns True for land; only asked when `WATER` is True. Landmarks always get land under them.
+   - `extras(builder)`: runs before the filler is scattered, for anything placed by hand, with `builder.put(piece, x, z, facing)`, which stands it on the ground
 2. Run `tools/blender/build.sh track <id>`. It writes `tracks/<id>.glb`, and `scenery/<id>.glb` for `PIECES`.
 3. Copy `tracks/cinder_quay.glb.import` for each new file, change the names in it and delete its `uid`, `path` and `dest_files` lines. Then run `tools/import.sh`. The track tests cover every track that has a model.
 4. Copy `tests/screens/models_track.tscn` with your `track_id`, to photograph it.

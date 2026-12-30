@@ -60,8 +60,7 @@ void fragment() {
 	} else if (slot == 2) {
 		base *= ribbon.rgb;
 	} else if (slot == 4) {
-		// Deepened, because these thin glowing rings wash out to white
-		base *= pow(tire_band.rgb, vec3(2.2));
+		base *= tire_band.rgb;
 	}
 	// Glowing parts ignore the scene's light, so ribbon colours stay true.
 	ALBEDO = base * (1.0 - COLOR.a);
