@@ -144,7 +144,7 @@ func _show_tip(tip: Dictionary) -> void:
 	card.add_theme_stylebox_override("panel", box)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_card = card
-	if app.current == "race":
+	if _on_pit_wall():
 		# Over the picture, so the buttons under a thumb never move.
 		add_child(card)
 		move_child(card, 0)
@@ -206,7 +206,7 @@ func _bring_into_view() -> void:
 
 
 func _place() -> void:
-	var racing := app != null and app.current == "race" and app.screen is UiScreen
+	var racing := app != null and _on_pit_wall() and app.screen is UiScreen
 	var clear := racing and _top_sheet() == null and not is_instance_valid(_sheet)
 	_button.visible = clear
 	if racing:
@@ -248,7 +248,7 @@ func _draw() -> void:
 # --- The race waits while something of ours is being read ---
 
 func _hold() -> void:
-	if app.current != "race":
+	if not _on_pit_wall():
 		return
 	var reading := is_instance_valid(_sheet) or (is_instance_valid(_card) and _top_sheet() == null)
 	if reading and not app.screen.data.get("paused", false):
@@ -259,6 +259,11 @@ func _hold() -> void:
 		# The pause panel does its own waking up.
 		if not is_instance_valid(app.screen._pause_sheet) or app.screen._pause_sheet.is_queued_for_deletion():
 			app.screen.act("pause", {"on": false})
+
+
+## A what-if replay is the race screen too.
+func _on_pit_wall() -> bool:
+	return app.current in ["race", "replay"]
 
 
 func _top_sheet() -> Sheet:

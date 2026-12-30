@@ -22,6 +22,8 @@ const ABOUT := {
 	"qualifying": "One fast lap for each car decides where it starts the race.",
 	"race": "The pit wall. The cars drive themselves. You choose how hard they push, when they stop, and on which tires.",
 	"debrief": "What won and lost places, so the next race goes better.",
+	"what_if": "Run the race you just finished again with different calls, and compare. Nothing here changes your career.",
+	"replay": "The pit wall again, in a copy of a race you have already finished. Nothing here counts.",
 	"season_end": "Where everyone finished, and what changes next season.",
 	"new_career": "Pick a team to run. A weaker team is a harder start.",
 	"job_offers": "Your team ran out of money. Your career goes on with one of these.",
@@ -172,7 +174,11 @@ const TOPICS := {
 		"text": "The moments that mattered most. +2 means two places won, and a red number means places lost. Look for the ones you could have changed."},
 	"what_if": {"group": "The season", "title": "If you had chosen differently", "on": ["debrief"], "words": "probably|would have|would|might have|likely",
 		"text": "The same race run again with a different pit stop. Rivals might have acted differently, so it says what would probably have happened, not what certainly would."},
-	"lines": {"group": "The season", "title": "The lines", "on": ["debrief", "home"], "words": "1st",
+	"take_over": {"group": "The season", "title": "Taking over", "on": ["what_if"], "words": "take over from|you took over",
+		"text": "Everything before that lap stays as it was. From there the calls are yours to make again. Moments start a lap early, so you have time to do something different."},
+	"same_luck": {"group": "The season", "title": "The same weather and luck", "on": ["what_if"], "words": "same luck|better|worse|no change|this time|out either way",
+		"text": "It rains when it did before, and make the same calls and you get the same race. So whatever comes out differently started with a call you changed."},
+	"lines": {"group": "The season", "title": "The lines", "on": ["debrief", "home", "what_if"], "words": "1st",
 		"text": "Your place over time. Higher is better. A sudden drop in a race is often a pit stop, and the line climbs back as the others stop too."},
 	"tips": {"group": "The season", "title": "Tips for new players", "on": ["settings"], "words": "tips for new players",
 		"text": "Short cards that explain your first week and first race while you make the real choices. Turn them off and on here. Turning them on starts them again from the beginning."},
@@ -196,6 +202,8 @@ static func find(root: Node, screen_id: String) -> Array[String]:
 ## The topics that explain these words on this screen.
 static func explains(words: String, screen_id: String) -> Array[String]:
 	var found: Array[String] = []
+	if screen_id == "replay":
+		screen_id = "race"  # The same screen, so the same words mean the same things.
 	for id: String in TOPICS:
 		var topic: Dictionary = TOPICS[id]
 		if topic.has("on") and screen_id not in topic.on:

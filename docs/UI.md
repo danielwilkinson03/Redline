@@ -26,7 +26,7 @@ A night race under floodlights. All colors, type sizes and spacing are in `ui/lo
 | `ui/parts/` | Shared pieces: `Tap` (every button), `Choice`, `Tabs`, `CarTabs`, `TimingRow`, `TickGauge`, `LineChart`, `StintBar`, `TrackMap`, `TireMark`, `Helmet`, `CarPlan`, `Sheet` |
 | `ui/look/ui.gd` | Short builders for words, rows, columns, icons |
 
-Screens: `menu, new_career, home, drivers, car, staff, base, sponsors, money, calendar, standings, prep, qualifying, race, debrief, season_end, job_offers, settings`.
+Screens: `menu, new_career, home, drivers, car, staff, base, sponsors, money, calendar, standings, prep, qualifying, race, debrief, what_if, replay, season_end, job_offers, settings`.
 
 ## Connecting a screen
 Add `ui/connect/<id>.gd`, and nothing else needs editing. The app finds it by name; without it, the screen shows its sample data. So does a connected screen while no career is open, unless its `needs_career()` returns false.
@@ -76,6 +76,11 @@ func on_action(name: String, payload: Dictionary) -> bool:
 - Pausing sends `pause`; `leave_race` means the player is going to the menu and expects the race to be kept.
 - While `data.call` is set, the driver's question replaces the controls.
 - `UiSettings.get_all().slow_for_calls` says whether to slow the race for a call.
+
+## What-if replays
+- The debrief opens `what_if`, where the player picks a lap. `replay` then runs the race from there, and `what_if` compares the two.
+- `replay` is the race screen and its connector, extended. Change the pit wall in `race.gd` and replays follow.
+- A replay lives only in `app.game.last_race`. It never touches `session` and never saves. `test_a_what_if_replay_changes_nothing_real` checks this byte for byte.
 
 ## Checking
 `tests/ui/test_screens.gd` opens every screen at both text sizes, checks that it fits and that buttons are large enough, and presses every button. A new screen goes in `UiApp.SCREENS`, `ui/sample/` and `tests/screens/`.

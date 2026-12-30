@@ -3,7 +3,7 @@ extends TestCase
 ## and survives every button being pressed.
 
 const PHONE := Vector2(1280, 2856)
-const VARIANTS := {"drivers": ["get_data", "get_talks"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"]}
+const VARIANTS := {"drivers": ["get_data", "get_talks"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"]}
 
 var _frame: SubViewport
 
@@ -269,6 +269,20 @@ func test_erasing_a_career_takes_two_presses() -> void:
 	check_equal(sent, [])
 	_press(s, "Erase it")
 	check_equal(sent, ["erase_career"])
+
+
+func test_two_moments_on_one_lap_can_both_be_chosen() -> void:
+	var d := _sample("what_if", "get_data")
+	d.moments[1].lap = d.moments[0].lap
+	var s := UiApp.new_screen("what_if")
+	_frame.add_child(s)
+	s.show_data(d)
+	await tree.process_frame
+	_press(s, d.moments[1].title)
+	await tree.process_frame
+	await tree.process_frame
+	check(_buttons(s).any(func(b: Button) -> bool: return b.accessibility_name == d.moments[1].title + ", chosen"), "the second was not chosen")
+	s.queue_free()
 
 
 func test_moving_around() -> void:

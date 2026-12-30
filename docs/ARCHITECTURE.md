@@ -21,7 +21,7 @@ data/  ->  core/  ->  view/ and ui/
 | Folder | Holds |
 |---|---|
 | `core/race` | Race and qualifying simulation |
-| `core/insight` | Forecasts before and during a race, and the debrief after it |
+| `core/insight` | Forecasts before and during a race, and the debrief and what-if replays after it |
 | `core/team` | Drivers, car development, staff, sponsors, money, home base |
 | `core/career` | Calendar, points, promotion, rule changes, saved games |
 | `core/shared` | The shapes below, as checks (`shapes.gd`) |
@@ -144,6 +144,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - **Race advice:** `RaceForecast` (`core/race/race_forecast.gd`) works out plans, stops and orders for the screens. `RaceCalls` (`core/race/race_calls.gd`) spots the moments worth a decision and gives each as a question with commands for its answers. Neither changes the race.
 - **Forecasts:** `EngineerForecast.create(sim, car_id)`, kept for the whole race. `rain()`, `tire_life(tire)`, `tires_left()` and `pit_stop(quick)` each give a low and a high. Before the race, make it from `RaceSim.create(setup)`. Screens show these and never `sim.weather`. `tools/insight/check_forecasts.gd` compares them with what happens over many races; run it after changing weather, tires or pit stops.
 - **Debrief:** `RaceDebrief.create(setup, result)`, with the exact setup the race started with, then `report()`. Each moment's `places` add up to the grid place minus the finish. "What if" answers re-run the race and take several seconds, so call `what_if.prepare()` and then `what_if.work_out(i)` for each question off the main thread, hand each result to `what_if.put()` on the main thread, and ask for `report()` again. This relies on every pit wall call going through `RaceSim.command()`.
+- **What-if replays:** `RaceReplay.create(setup, result)`, then `put(prepare())`, with `prepare()` off the main thread. If `works` is true, `start(lap)` gives a new `RaceSim` from the start of that lap, with the same weather and luck, and `compare(result)` sets its result beside the real one. `RaceRerun` repeats the player's calls and checks the match, for this and the debrief.
 - **Team:** a `TeamWorld` object from `core/team/team_world.gd`, made with `TeamWorld.create(seed, series, world)`. It holds every team, and every change goes through it. Screens may read the other rule files directly to preview a choice; `WhatIf` works out what one would do to the money and the team. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
 - **Career:** `GameSession` in `core/career/game_session.gd` holds the `Career`, the `TeamWorld` and any live race, and is what `ui` talks to. `Career.phase` says what the player can do next. `start_live()` and `finish_live()` run a race weekend; `save()` and `resume()` keep it safe. `GameData.load_all()` reads `data/`.
 - **Quick results:** races the player doesn't watch are decided by `QuickRace` from the `rating` that `TeamWorld.race_entries()` adds to each entry.
