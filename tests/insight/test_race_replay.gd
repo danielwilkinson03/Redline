@@ -91,7 +91,7 @@ func test_a_retired_car_cannot_be_taken_over_after_it_stopped() -> void:
 		var replay := _ready_replay([setup, result])
 		for moment in replay.moments():
 			var sim_at := replay.start(moment["lap"])
-			var running := sim_at.cars.filter(func(c: RefCounted) -> bool: return c.car_id in replay.player_cars() and c.status != c.Status.OUT)
+			var running := sim_at.cars.filter(func(c: RefCounted) -> bool: return c.car_id in replay.player_cars() and c.status != RaceReplay.Car.Status.OUT)
 			check(not running.is_empty(), "lap %d has nothing to control" % moment["lap"])
 			check_equal(running.map(func(c: RefCounted) -> String: return c.car_id), _in_grid_list(sim_at, moment["places"]), "lap %d" % moment["lap"])
 		seen += 1
