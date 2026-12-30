@@ -84,7 +84,7 @@ const TOPICS := {
 	"grid": {"group": "Before the race", "title": "Qualifying and the grid", "on": ["qualifying", "prep", "debrief"], "words": "qualifying|grid|starts|started",
 		"text": "Before the race, every car tries to set one fast lap. The fastest starts at the front. That starting order is called the grid."},
 	"windows": {"group": "Before the race", "title": "Early, Middle or Late", "on": ["qualifying"], "words": "early|middle|late",
-		"text": "When the car goes out for its fast lap. The track gets quicker as more cars drive on it, so Late is usually best. The risk is rain arriving first. You can split your cars to be safe."},
+		"text": "When the car goes out for its fast lap. The track gets quicker as more cars drive on it, but Late is also when most cars are out, and catching one spoils your lap. Rain can turn it all around. You can split your two cars to be safe."},
 
 	# --- The car ---
 	"power": {"group": "The car", "title": "Power", "on": ["car", "new_career", "staff", "base"], "words": "power|engine|engines",

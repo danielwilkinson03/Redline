@@ -114,8 +114,8 @@ func _choices() -> Dictionary:
 			return {"car_id": e["car_id"], "driver": RaceWeekend.surname(e["driver"]["name"]), "color": e["color"], "window": ""}),
 		"windows": [
 			{"id": "early", "title": "Early", "note": "Clear track, but slow"},
-			{"id": "middle", "title": "Middle", "note": "Safe, but busy with other cars"},
-			{"id": "late", "title": "Late", "note": "Fastest if it stays dry"},
+			{"id": "middle", "title": "Middle", "note": "In between: some grip, some traffic"},
+			{"id": "late", "title": "Late", "note": "Usually the fastest track, but the busiest"},
 		],
 	}
 
