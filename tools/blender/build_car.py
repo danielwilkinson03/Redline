@@ -25,7 +25,7 @@ HEADLIGHT = Paint("#eaf4ff", glow=1.0)
 STRIP = Paint(glow=1.0, slot=RIBBON)
 TAIL = Paint("#ff2a2a", glow=1.0)
 # The band round each tire is recoloured by the game to show the tire type.
-TIRE_BAND = Paint("#ffffff", glow=0.25, slot=4)
+TIRE_BAND = Paint("#d8d8d8", glow=0.12, slot=4)  # more glow washes the color out
 
 # Wheel centres in Blender axes: (x, y, radius, width). Keep in step with car.gdshader.
 WHEELS = [(-0.80, 1.55, 0.34, 0.32), (0.80, 1.55, 0.34, 0.32),

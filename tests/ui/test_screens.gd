@@ -13,6 +13,7 @@ func before_each() -> void:
 	Look.reduce_motion = true
 	UiSettings.path = "user://settings_test.cfg"
 	DirAccess.remove_absolute(UiSettings.path)
+	load("res://ui/connect/game.gd").root = "user://test_screens"
 	_frame = SubViewport.new()
 	_frame.size = PHONE
 	tree.root.add_child(_frame)
@@ -25,6 +26,7 @@ func after_each() -> void:
 	Look.text_scale = 1.0
 	DirAccess.remove_absolute(UiSettings.path)
 	UiSettings.path = "user://settings.cfg"
+	load("res://ui/connect/game.gd").root = "user://saves"
 
 
 func test_screens_fit_and_buttons_are_thumb_sized() -> void:

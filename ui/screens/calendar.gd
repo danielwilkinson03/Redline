@@ -10,8 +10,8 @@ func build() -> void:
 	t.picked.connect(go)
 	fixed(t)
 	var p := page(0)
-	if data.get("rule") != null:
-		p.add_child(Ui.panel(Ui.col([Ui.text(data.rule.title, "head"), Ui.text(data.rule.text, "body", Look.MUTED)], 12)))
+	for rule: Dictionary in data.rules:
+		p.add_child(Ui.panel(Ui.col([Ui.text(rule.title, "head"), Ui.text(rule.text, "body", Look.MUTED)], 12)))
 		p.add_child(Ui.space(40))
 	for r: Dictionary in data.rounds:
 		var now: bool = r.state == "next"

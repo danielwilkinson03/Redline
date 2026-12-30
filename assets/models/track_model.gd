@@ -9,6 +9,8 @@ extends Node3D
 ##     world.set_wetness(0.6)
 
 const SCENERY := preload("res://assets/models/scenery/scenery.glb")
+## Pieces that belong to one track only, if it has any.
+const OWN_SCENERY := "res://assets/models/scenery/%s.glb"
 const PIT := preload("res://assets/models/pit/pit.glb")
 const ROAD := preload("res://assets/models/materials/road.tres")
 const WATER := preload("res://assets/models/materials/water.tres")
@@ -80,6 +82,9 @@ func _build(geometry: Node3D) -> void:
 		pit_boxes.append(to_transform(box))
 		_team_pieces.append([])
 	var pieces := _meshes(SCENERY)
+	var own: String = OWN_SCENERY % info["id"]
+	if ResourceLoader.exists(own):
+		pieces.merge(_meshes(load(own)), true)
 	var team_meshes := _meshes(PIT)
 	places = info["places"]
 	for kind: String in places:

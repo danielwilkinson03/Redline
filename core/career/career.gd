@@ -11,7 +11,7 @@ extends RefCounted
 ## `team` arguments are the TeamWorld, which holds every team's cars, people and money.
 ## Functions that move time on return an array of events: {type, team_id, text, data}.
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 const MANAGE := "manage"
 const RACE := "race"
@@ -41,6 +41,8 @@ var weekend := {}
 var history := []
 ## Teams the player has run: [{team_id, from_season, from_week}].
 var stints := []
+## What the player has not yet been told: [{type, team_id, text}]. The screens fill and clear it.
+var news := []
 
 ## Track dictionaries by id. Game content, so it is supplied on start and load rather than saved.
 var _tracks := {}
@@ -242,6 +244,7 @@ func to_dict() -> Dictionary:
 		"weekend": weekend.duplicate(true),
 		"history": history.duplicate(true),
 		"stints": stints.duplicate(true),
+		"news": news.duplicate(true),
 	}
 
 
@@ -270,6 +273,7 @@ static func from_dict(data: Dictionary, tracks: Array) -> Career:
 	career.weekend = data["weekend"].duplicate(true)
 	career.history = data["history"].duplicate(true)
 	career.stints = data["stints"].duplicate(true)
+	career.news = data["news"].duplicate(true)
 	career._use_tracks(tracks)
 	if not career.validate().is_empty():
 		return null
@@ -278,7 +282,9 @@ static func from_dict(data: Dictionary, tracks: Array) -> Career:
 
 
 ## Brings data saved by an older version up to SAVE_VERSION, one version at a time.
-static func migrate(data: Dictionary, _from_version: int) -> Dictionary:
+static func migrate(data: Dictionary, from_version: int) -> Dictionary:
+	if from_version < 2:
+		data["news"] = []
 	return data
 
 
