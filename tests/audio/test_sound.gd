@@ -141,6 +141,47 @@ func test_only_nearest_engines_play() -> void:
 	check_equal(cars[1].get_child_count(), 0)
 
 
+func test_close_car_follows_throttle() -> void:
+	var car := Node3D.new()
+	car.position = Vector3(0, 78, 0)
+	world.add_child(car)
+	sound.add_engine(car, 0)
+	sound.set_engine(car, 0.8, 1.0)
+	await _wait(0.6)
+	var loud := await _peak(&"Race")
+	sound.set_engine(car, 0.8, 0.0)
+	await _wait(0.6)
+	check(await _peak(&"Race") < loud * 0.75, "lifting off the throttle changed nothing")
+
+
+func test_leaving_a_paused_race_is_silent() -> void:
+	sound.set_rain(1.0)
+	sound.set_crowd(1.0)
+	sound.play(&"thunder")
+	await _wait(1.0)
+	sound.pause_race(true)
+	await _wait(0.5)
+	sound.stop_race()
+	await _wait(0.15)
+	check(await _peak(&"Race") < 0.0001, "race sounds came back after leaving")
+
+
+func test_alert_is_not_cut_off() -> void:
+	sound.play(&"alert_decision")
+	for i in SoundPlayer.MAX_EFFECTS * 2:
+		sound.play(&"thunder")
+	check(sound._players.any(func(p: AudioStreamPlayer) -> bool:
+			return p.playing and p.stream == sound._effects[&"alert_decision"]), "the alert was cut off")
+
+
+func test_unknown_names_do_no_harm() -> void:
+	check(not sound.has_effect(&"no_such_sound"), "a missing effect was reported as present")
+	sound.play_music(&"")
+	sound.stop_race()
+	sound.stop_race()
+	check_equal(sound.current_music(), &"")
+
+
 func test_rain_fades_in_and_stops() -> void:
 	sound.set_rain(0.2)
 	sound._process(2.0)

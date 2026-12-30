@@ -15,6 +15,8 @@ const FOLDER := "res://assets/audio/"
 const RACE_LAYERS: Array[StringName] = [&"race_base", &"race_drive", &"race_tense"]
 ## Closing pieces play once, then the calm theme follows.
 const CLOSING_MUSIC: Array[StringName] = [&"win", &"result"]
+## Effects that happen on the track. They hush and end with the race, as do all pit_ and start_ effects.
+const TRACK_EFFECTS: Array[StringName] = [&"car_pass", &"crowd_cheer", &"impact", &"thunder", &"tire_screech"]
 const ENGINE_VOICES := 3
 const MAX_ENGINES := 6
 const MAX_EFFECTS := 12
@@ -39,7 +41,6 @@ var effects_volume := 0.9:
 
 var _effects: Dictionary[StringName, AudioStream] = {}
 var _players: Array[AudioStreamPlayer] = []
-var _next_player := 0
 var _music: AudioStreamPlayer
 var _music_name := &""
 var _race_music: AudioStreamSynchronized
@@ -63,7 +64,6 @@ func _ready() -> void:
 			_effects[StringName(file.get_basename())] = load(FOLDER + "sfx/" + file)
 	for i in MAX_EFFECTS:
 		var player := AudioStreamPlayer.new()
-		player.bus = &"Effects"
 		add_child(player)
 		_players.append(player)
 	for loop_name: StringName in [&"rain_light", &"rain_heavy", &"crowd", &"pit_lane"]:
@@ -112,18 +112,31 @@ func play(effect: StringName) -> void:
 		push_error("Sound: no effect called '%s'" % effect)
 		return
 	var player := _free_player()
+	player.stop()
 	player.stream = _effects[effect]
+	player.bus = &"Race" if _is_track_effect(effect) else &"Effects"
+	player.set_meta(&"alert", effect.begins_with("alert_"))
 	player.play()
+	# Keep the most recently used player last, so the first is the oldest.
+	_players.erase(player)
+	_players.append(player)
 	if effect.begins_with("alert_"):
 		_duck_left = 0.9
 
 
+## With every player busy, the oldest sound gives way, but never an alert if it can be helped.
 func _free_player() -> AudioStreamPlayer:
 	for player in _players:
 		if not player.playing:
 			return player
-	_next_player = (_next_player + 1) % _players.size()
-	return _players[_next_player]
+	for player in _players:
+		if not player.get_meta(&"alert", false):
+			return player
+	return _players[0]
+
+
+func _is_track_effect(effect: StringName) -> bool:
+	return effect in TRACK_EFFECTS or effect.begins_with("pit_") or effect.begins_with("start_")
 
 
 # --- music -------------------------------------------------------------------
@@ -291,8 +304,14 @@ func stop_race() -> void:
 		if is_instance_valid(engine):
 			engine.queue_free()
 	_engines.clear()
+	for player in _players:
+		if player.bus == &"Race":
+			player.stop()
 	for loop_name in _loop_targets:
 		_loop_targets[loop_name] = 0.0
+		if _race_paused:   # already silent, so end now rather than swell back and fade
+			_loops[loop_name].stop()
+			_loops[loop_name].volume_linear = 0.0
 	_intensity_target = 0.0
 	_race_paused = false
 
@@ -367,6 +386,7 @@ class EngineSound extends Node3D:
 	const TOP_RPM := 12000.0
 	const LOW_RPM := 4500.0    # the speeds the two loops were made at
 	const HIGH_RPM := 9000.0
+	const CLOSE_BOOST_DB := 6.0  # the most a car gains by being right beside the camera
 	const MIX_LEVEL := 0.25    # six engines at once must sit under the alerts
 
 	var revs := 0.3
@@ -385,7 +405,6 @@ class EngineSound extends Node3D:
 		for player: AudioStreamPlayer3D in [_low, _high]:
 			player.bus = &"Race"
 			player.unit_size = distance
-			player.max_db = 0.0
 			player.attenuation_filter_cutoff_hz = 20500.0
 			player.panning_strength = 0.7
 			add_child(player)
@@ -411,3 +430,6 @@ class EngineSound extends Node3D:
 		_high.pitch_scale = rpm / HIGH_RPM
 		_low.volume_linear = loudness * cos(blend)
 		_high.volume_linear = loudness * sin(blend)
+		# The limit follows the volume, so a close car still answers to its throttle.
+		_low.max_db = maxf(-80.0, _low.volume_db) + CLOSE_BOOST_DB
+		_high.max_db = maxf(-80.0, _high.volume_db) + CLOSE_BOOST_DB
