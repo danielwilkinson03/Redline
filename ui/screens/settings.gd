@@ -14,6 +14,7 @@ func build() -> void:
 	p.add_child(Ui.col([Ui.text("Text size", "strong"), size_pick], 16))
 	p.add_child(Ui.col([
 		_switch("Slow down for decisions", "The race eases off when a call needs you.", "slow_for_calls"),
+		_switch("Tips for new players", "Short help in your first week and first race. Turning it on starts it again.", "tips"),
 		_switch("Less motion", "Turns off fades and moving backgrounds.", "reduce_motion"),
 	], 16))
 	p.add_child(Ui.col([

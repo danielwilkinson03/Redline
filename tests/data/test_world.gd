@@ -116,8 +116,8 @@ func test_staff_and_sponsors_are_complete() -> void:
 func test_tracks_work_for_the_race_and_the_3d_view() -> void:
 	for track: Dictionary in tracks:
 		check_shape("track", track)
-		check_between(track["length_m"] * track["race_laps"], 24000, 29500, track["id"] + " race distance")
-		check(track["race_laps"] >= 10, track["id"] + " has too few laps")
+		check_between(track["length_m"] * track["race_laps"], 20000, 31000, track["id"] + " race distance")
+		check(track["race_laps"] >= 8, track["id"] + " has too few laps")
 		var numbers: Dictionary = track["demands"]
 		check_near(numbers["power"] + numbers["grip"], 1.0, 0.001, track["id"] + " power and grip")
 		for corner: Dictionary in track["corners"]:

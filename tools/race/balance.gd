@@ -1,6 +1,7 @@
 extends SceneTree
 ## Runs many races without a screen and reports whether they are balanced.
 ##   tools/godot.sh --headless --script res://tools/race/balance.gd -- [races] [track ids...]
+## ONLY=overview, plans, calls or qualifying runs one part.
 ## For each track: lap and race time, what usually happens, and how fixed strategies compare
 ## when an average car uses each one against the same field with the same luck.
 
@@ -21,6 +22,8 @@ func _initialize() -> void:
 			_strategies(id, races)
 		if only in ["", "calls"]:
 			_calls(id, races)
+		if only in ["", "qualifying"]:
+			_qualifying(id, races)
 	quit()
 
 
@@ -152,3 +155,30 @@ func _calls(id: String, races: int) -> void:
 				places += car.position
 		text.append("%s %.1f s, place %.1f, finished %d%%" % [policy_name, total / maxi(1, finished), places / maxi(1, finished), 100 * finished / races])
 	print("   one call changed from plan %s %s: " % [advice["start_tire"], advice["stops"]], "; ".join(text))
+
+
+## Where an average car qualifies when sent out early, midway or late.
+func _qualifying(id: String, races: int) -> void:
+	for rain: float in [0.0, 1.0]:
+		var places := {"early": 0.0, "middle": 0.0, "late": 0.0}
+		var best := {"early": 0, "middle": 0, "late": 0}
+		var share := {"early": 0.08, "middle": 0.5, "late": 0.93}
+		for i in races:
+			var low := 99
+			var pick := ""
+			for slot: String in share:
+				var setup := Field.setup(9000 + i, id)
+				Field.set_weather(setup, rain)
+				Field.give_player(setup, CAR)
+				var sim := QualifyingSim.create(setup)
+				sim.advance(sim.last_call * share[slot])
+				sim.command({"type": "send", "car_id": "t5_2"})
+				sim.run_to_end()
+				var place: int = sim.result()["grid"].find("t5_2") + 1
+				places[slot] += float(place) / races
+				if place < low:
+					low = place
+					pick = slot
+			best[pick] += 1
+		print("   qualifying, %s: " % ("rain about" if rain > 0.0 else "dry"),
+			", ".join(share.keys().map(func(slot: String) -> String: return "%s place %.1f (best %d)" % [slot, places[slot], best[slot]])))

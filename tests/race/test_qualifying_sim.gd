@@ -81,7 +81,7 @@ func test_cars_never_jump_sideways() -> void:
 	var sim := QualifyingSim.create(_setup())
 	var before := {}
 	var worst := 0.0
-	for i in 60 * 120:
+	for i in 60 * 170:
 		sim.advance(1.0 / 60.0)
 		for car: Dictionary in sim.state()["cars"]:
 			if car["on_track"]:

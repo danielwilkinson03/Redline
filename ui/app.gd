@@ -45,6 +45,7 @@ var _history: Array[String] = []
 var _host := Control.new()
 var _nav := NavBar.new()
 var _sample_note := MarginContainer.new()
+var help := HelpLayer.new()
 
 
 static func new_screen(id: String) -> UiScreen:
@@ -77,8 +78,11 @@ func _ready() -> void:
 	_sample_note.add_child(Ui.pad(note, Look.MARGIN, 16, Look.MARGIN, 16))
 	_sample_note.visible = false
 	stack.add_child(_sample_note)
+	stack.add_child(help.dock)
 	stack.add_child(_nav)
 	_nav.picked.connect(func(id: String) -> void: go(id))
+	help.app = self
+	add_child(help)
 	if ResourceLoader.exists("res://ui/connect/game.gd"):
 		game = load("res://ui/connect/game.gd").new()
 		game.app = self
@@ -113,6 +117,8 @@ func go(id: String) -> void:
 
 func back() -> void:
 	UiSound.play("ui_back")
+	if help.handle_back():
+		return
 	if screen != null and screen.handle_back():
 		return
 	if _history.is_empty():
@@ -161,6 +167,7 @@ func _open(asked: String) -> void:
 	_sample_note.visible = connector == null and game != null and game.session != null
 	next.action.connect(_on_action.bind(next))
 	refresh()
+	help.opened()
 	if id == "debrief":
 		UiSound.music("win" if _won(next.data) else "result")
 	elif id == "season_end":
@@ -180,6 +187,7 @@ static func _won(debrief: Dictionary) -> bool:
 func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> void:
 	if from != screen:
 		return
+	help.heard(action_name, payload)
 	var handled := false
 	var refused := false
 	if connector != null:
@@ -205,6 +213,10 @@ func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> voi
 			refresh.call_deferred()
 		"reduce_motion", "slow_for_calls":
 			UiSettings.put(action_name, payload.on)
+		"tips":
+			help.set_tips(payload.on)
+		"help":
+			help.open_guide()
 		"volume":
 			UiSound.set_volume(payload.which, payload.value)
 		# These three are only reached with sample data.

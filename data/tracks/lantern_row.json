@@ -12,7 +12,7 @@
     "meridian_series",
     "world_title"
   ],
-  "race_laps": 14,
+  "race_laps": 11,
   "length_m": 1923.52,
   "spacing_m": 8.01467,
   "sectors_m": [
@@ -204,7 +204,7 @@
     ]
   },
   "demands": {
-    "tire_wear": 0.75,
+    "tire_wear": 0.95,
     "tire_warmup": 1.15,
     "fuel_use": 1.0,
     "cooling": 1.15,
