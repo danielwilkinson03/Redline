@@ -2,6 +2,11 @@ extends UiScreen
 ## Main menu. The ribbons of light behind it are the game's signature.
 
 
+func _init() -> void:
+	super()
+	backdrop = false  # It paints its own.
+
+
 func build() -> void:
 	var map := TrackMap.make(data.get("points", []))
 	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

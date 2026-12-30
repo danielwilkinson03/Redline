@@ -135,6 +135,60 @@ func test_news_is_never_lost_and_your_own_driver_leaving_is_news() -> void:
 	await _press("OK")
 	check_equal(app.screen.data.items[0].text, "News 5\nNews 6\nNews 7")
 
+func test_news_waits_until_it_has_been_seen() -> void:
+	app.game.start_career("copper_finch")
+	app.game.session.career.news.clear()
+	app.go("home")
+	app.game.news([{"type": "rules_announced", "team_id": "", "text": "New rules", "data": {}}])
+	app.game.next_week()
+	check(app.game.session.career.news.any(func(n: Dictionary) -> bool: return n.text == "New rules"), "unread news was thrown away")
+	check(Mailbox.has_news(app.game), "news for everyone does not open the mail")
+	app.go("mail")
+	app.game.next_week()
+	check(not app.game.session.career.news.any(func(n: Dictionary) -> bool: return n.text == "New rules"), "news already shown came back")
+
+
+func test_each_notice_is_dismissed_on_its_own() -> void:
+	app.game.start_career("copper_finch")
+	app.game.notices.assign(["First", "Second"])
+	app.go("mail")
+	Mailbox.answer(app.game, app.screen.data.items[1].id, "")
+	check_equal(app.game.notices, ["First"] as Array[String])
+
+
+func test_the_last_weeks_do_not_exaggerate_the_month() -> void:
+	app.game.start_career("copper_finch")
+	var team: TeamWorld = app.game.session.team
+	var career: Career = app.game.session.career
+	while career.phase == Career.MANAGE or career.phase == Career.RACE:
+		var left: int = team.money_forecast("copper_finch").expected - team.team("copper_finch").money
+		check(absi(app.game.money_a_month()) <= absi(left), "week %d shows %d of %d" % [career.week, app.game.money_a_month(), left])
+		if career.phase == Career.RACE:
+			_decide_race()
+		else:
+			app.game.next_week()
+
+
+func test_games_saved_by_older_versions_work_on_every_screen() -> void:
+	const OLD := "res://tests/career/saves"
+	for file in DirAccess.get_files_at(OLD):
+		if not (file.begins_with("game_") and file.ends_with(".sav")):
+			continue
+		SaveStore.new(ROOT).erase(Game.SLOT)
+		DirAccess.make_dir_recursive_absolute(ROOT.path_join(Game.SLOT))
+		DirAccess.copy_absolute(OLD.path_join(file), ROOT.path_join(Game.SLOT).path_join("live_0.sav"))
+		_open_app()
+		await tree.process_frame
+		check(app.game.open_career(), "%s did not open" % file)
+		for id: String in UiApp.SCREENS:
+			if UiApp.SCREENS[id] or id == "home":
+				app.go(id)
+				check_equal(app.current, id, file)
+				await _check_fits()
+		app.go("mail")
+		app.back()
+		check_equal(app.current, "home", file)
+
 
 func test_sample_screens_say_so_in_a_real_career() -> void:
 	app.game.start_career("copper_finch")

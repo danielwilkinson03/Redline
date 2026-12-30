@@ -63,7 +63,7 @@ func _begin() -> bool:
 	for id: String in places:
 		for stop in _replay.real_stops(id):
 			if stop["lap"] >= _from:
-				parts.append("%s%s stopped on lap %d for %s tires." % [intro, _names[id], stop["lap"], stop["tire"]])
+				parts.append("%s%s stopped on lap %d for %s tires." % [intro, _names[id], stop["lap"], TireMark.NAMES[stop["tire"]].to_lower()])
 				intro = ""
 	parts.append("Stops from your plan still happen. Any other calls you made later are yours to make again.")
 	_opening = " ".join(parts)
@@ -103,7 +103,7 @@ func _remind() -> void:
 		_told_laps[id] = lap
 		for stop in _replay.real_stops(id):
 			if stop["lap"] == lap and _state_status(id) == "racing":
-				_tell("In the real race, %s stopped at the end of this lap for %s tires." % [_names[id], stop["tire"]])
+				_tell("In the real race, %s stopped at the end of this lap for %s tires." % [_names[id], TireMark.NAMES[stop["tire"]].to_lower()])
 
 
 func _state_status(id: String) -> String:

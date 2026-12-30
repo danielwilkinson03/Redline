@@ -114,6 +114,7 @@ func _check_card(where: String) -> void:
 	check(card.position.x >= 0 and card.end.x <= PHONE.x and card.end.y <= PHONE.y, "%s: the card is off the screen" % where)
 	check(card.size.y < 640.0, "%s: the card is %s tall" % [where, card.size.y])
 	# The hub has no page to scroll. Its middle shrinks instead.
+	check(_app.screen._root.get_combined_minimum_size().y <= _app.screen.size.y + 1.0, "%s: the bottom bar is pushed off the screen" % where)
 	var page: float = _app.screen._scroll.size.y if _app.screen._scroll != null else _app.screen.find_children("*", "HubWheel", true, false)[0].size.y
 	check(page > 500.0, "%s: only %s is left for the page" % [where, page])
 	for b: Button in _app.help._card.find_children("*", "Button", true, false):

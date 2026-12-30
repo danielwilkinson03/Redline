@@ -271,6 +271,7 @@ func _update() -> void:
 			var c: Dictionary = state.cars[first + i]
 			var who: Dictionary = data.cars[c.car_id]
 			_rows[i].put({"pos": c.position, "name": who.name, "color": who.color, "tire": c.tire,
+				"tire_left": 1.0 - c.tire_wear if c.car_id in data.mine else -1.0,
 				"mine": c.car_id in data.mine, "gap": _gap(c)})
 	_tabs.put(_tab_data())
 

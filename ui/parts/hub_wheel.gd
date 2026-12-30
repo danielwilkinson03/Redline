@@ -16,6 +16,9 @@ const PLACES := [
 const ICONS := {"drivers": "hub_drivers", "academy": "hub_academy", "staff": "hub_engineers", "base": "hub_base", "car": "hub_car"}
 const BUTTON := Vector2(400, 290)
 const BADGE := 220.0
+## The height it is drawn for. In less, such as above a tip card, everything shrinks together.
+const FULL := 1100.0
+const SMALLEST := 0.62
 
 var _areas := {}
 var _color := Look.CREAM
@@ -29,7 +32,7 @@ static func make(areas: Dictionary, badge: Dictionary, color: Color) -> HubWheel
 	w._color = Look.lit(color)
 	w.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	w.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	w.custom_minimum_size.y = 1100
+	w.custom_minimum_size.y = FULL * SMALLEST
 	for place: Dictionary in PLACES:
 		var icon := Ui.icon(ICONS[place.id], 170, w._color)
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -45,28 +48,35 @@ static func make(areas: Dictionary, badge: Dictionary, color: Color) -> HubWheel
 	return w
 
 
+func _zoom() -> float:
+	return clampf(size.y / FULL, SMALLEST, 1.0)
+
+
 ## How far out the buttons sit, sideways and up.
 func _reach() -> Vector2:
-	return Vector2((size.x - BUTTON.x) / 2.0 / cos(deg_to_rad(18.0)) - 12.0, (size.y - BUTTON.y) / 1.81)
+	return Vector2((size.x - BUTTON.x * _zoom()) / 2.0 / cos(deg_to_rad(18.0)) - 12.0, (size.y - BUTTON.y * _zoom()) / 1.81)
 
 
 func _middle() -> Vector2:
 	# Three parts reach up or out and one straight down, so the middle sits a little low.
-	return Vector2(size.x / 2.0, BUTTON.y / 2.0 + _reach().y * 0.81)
+	return Vector2(size.x / 2.0, BUTTON.y * _zoom() / 2.0 + _reach().y * 0.81)
 
 
 func _place() -> void:
 	for i in PLACES.size():
 		var way := Vector2.from_angle(deg_to_rad(PLACES[i].turn))
 		_taps[i].size = BUTTON
-		_taps[i].position = _middle() + way * _reach() - BUTTON / 2.0
+		_taps[i].scale = Vector2.ONE * _zoom()
+		_taps[i].position = _middle() + way * _reach() - BUTTON * _zoom() / 2.0
 	_badge.size = Vector2(BADGE, BADGE)
-	_badge.position = _middle() - _badge.size / 2.0
+	_badge.scale = Vector2.ONE * _zoom()
+	_badge.position = _middle() - _badge.size * _zoom() / 2.0
 	queue_redraw()
 
 
 func _draw() -> void:
-	var c := _middle()
+	draw_set_transform(_middle(), 0.0, Vector2.ONE * _zoom())
+	var c := Vector2.ZERO
 	draw_circle(c, 205.0, Color(Look.CREAM, 0.06), true, -1.0, true)
 	var font := Look.font("num")
 	var px := Look.size("num")

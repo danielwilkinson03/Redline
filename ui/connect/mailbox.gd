@@ -13,6 +13,8 @@ const TO_DO := {
 	"prospect": ["drivers", "Young driver found", "See drivers"],
 }
 
+const NOTICE := "notice "
+
 ## To-do items put off this week, kept while the game is open.
 static var _later := {}
 
@@ -22,7 +24,7 @@ static func items(game: UiGame) -> Array:
 	var team: TeamWorld = game.session.team
 	var letters := []
 	for notice: String in game.notices:
-		letters.append({"id": "notice", "title": "Saved game", "text": notice, "options": []})
+		letters.append({"id": NOTICE + notice, "title": "Saved game", "text": notice, "options": []})
 	if not career.news.is_empty():
 		var lines: Array = game.latest_news().map(func(n: Dictionary) -> String: return n.text)
 		letters.append({"id": "news", "title": "News", "text": "\n".join(lines), "options": []})
@@ -42,15 +44,15 @@ static func items(game: UiGame) -> Array:
 	return letters
 
 
-## True when there is something the player should not miss: their own team's news, or an
-## invitation that lasts only this week.
+## True when there is something the player should not miss: news that concerns their own
+## team, or an invitation that lasts only this week.
 static func has_news(game: UiGame) -> bool:
-	return not game.notices.is_empty() or not game.session.career.open_event().is_empty() or game.session.career.news.any(func(n: Dictionary) -> bool: return n.team_id == game.team_id())
+	return not game.notices.is_empty() or not game.session.career.open_event().is_empty() or game.session.career.news.any(func(n: Dictionary) -> bool: return n.team_id in ["", game.team_id()])
 
 
 static func answer(game: UiGame, id: String, option: String) -> void:
-	if id == "notice":
-		game.notices.pop_front()
+	if id.begins_with(NOTICE):
+		game.notices.erase(id.trim_prefix(NOTICE))
 	elif id == "news":
 		game.news_read()
 		game.save()

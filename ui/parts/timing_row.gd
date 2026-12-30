@@ -1,7 +1,7 @@
 class_name TimingRow
 extends HBoxContainer
 ## One car in a timing list. Call put() to change it without rebuilding.
-## car: {pos, name, color, gap, tire?, mine?, note?}
+## car: {pos, name, color, gap, tire?, tire_left?, mine?, note?}
 
 var _pos: Label
 var _ribbon: Panel
