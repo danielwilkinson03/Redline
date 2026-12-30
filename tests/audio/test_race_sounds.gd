@@ -18,7 +18,7 @@ func before_each() -> void:
 		else:
 			rival = entry["car_id"]
 	view = preload("res://view/race_view.tscn").instantiate()
-	view.size = Vector2(640, 800)
+	view.set_deferred("size", Vector2(640, 800))
 	tree.root.add_child(view)
 	view.setup(race.setup)
 	view.follow(own)
