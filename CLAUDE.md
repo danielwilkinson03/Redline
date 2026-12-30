@@ -1,5 +1,5 @@
 # Redline
-A mobile racing simulation and strategy game for Android phones.
+A mobile racing simulation and strategy game for Android phones. The player runs the team and watches the simulated race; they never steer a car.
 Starter guide: the repo has no code yet. Expand this file in the first build.
 
 ## Commands
