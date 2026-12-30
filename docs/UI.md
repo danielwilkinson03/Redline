@@ -50,6 +50,8 @@ func on_action(name: String, payload: Dictionary) -> bool:
 - Call `app.game.save()` after each decision and each lap. The app also calls it when Android hides the game, and on back or close.
 - Pass events from the rules to `app.game.news(events)` to show them on the home screen.
 - `app.go("home")` is right after any step: it opens the season end or job offers instead when one is due.
+- If the rules turn the player down, such as when money is short, set `refused = true` in `on_action`, so the player hears the "not allowed" sound.
+- Buttons, back, switches, music and decisions that cost money already make their sounds. To give another decision one, add it to `ACTION_SOUNDS` in `ui/app.gd`.
 - A screen announces what the player did as `action(name, payload)`. Search the screen's file for `act(` to see them all.
 
 ## The race screen

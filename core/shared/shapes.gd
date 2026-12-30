@@ -18,7 +18,7 @@ const SHAPES := {
 	"planned_stop": {"lap": "whole", "tire": "sprint|steady|wet"},
 	"entry": {
 		"car_id": "text", "team_id": "text", "team_name": "text", "color": "color",
-		"is_player": "flag", "driver": "driver", "car": "car", "crew": "crew",
+		"paint?": "color", "trim?": "color", "is_player": "flag", "driver": "driver", "car": "car", "crew": "crew",
 		"habits": "habits", "grid?": "whole", "start_tire?": "sprint|steady|wet",
 		"setup?": "signed", "plan?": "[planned_stop]",
 	},

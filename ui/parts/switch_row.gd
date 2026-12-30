@@ -16,6 +16,7 @@ static func make(title: String, note: String, on: bool, changed: Callable) -> Ta
 		lines.add_child(Ui.text(note, "small", Look.MUTED))
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	var tap := Tap.make(Ui.row([lines, track]), "bare")
+	tap.sound = "ui_toggle"
 	var state := [on]
 	var paint := func() -> void:
 		tap.button.accessibility_name = "%s, %s" % [title, "on" if state[0] else "off"]

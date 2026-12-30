@@ -24,7 +24,10 @@ const SCREENS := {
 }
 
 ## The music for each screen; see assets/audio/sound.gd.
-const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "debrief": "result", "season_end": "result"}
+const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "debrief": "", "season_end": ""}
+
+## Sounds for decisions that spend money or start work, in place of the button's own.
+const ACTION_SOUNDS := {"sign_sponsor": "ui_money", "hire_staff": "ui_money", "build_part": "ui_upgrade", "expand_building": "ui_upgrade"}
 
 var game: UiGame
 var current := ""
@@ -97,6 +100,7 @@ func go(id: String) -> void:
 
 
 func back() -> void:
+	UiSound.play("ui_back")
 	if screen != null and screen.handle_back():
 		return
 	if _history.is_empty():
@@ -143,6 +147,10 @@ func _open(asked: String) -> void:
 	_sample_note.visible = connector == null and game != null and game.session != null
 	next.action.connect(_on_action.bind(next))
 	refresh()
+	if id == "debrief":
+		UiSound.music("win" if _won(next.data) else "result")
+	elif id == "season_end":
+		UiSound.music("win" if next.data.good else "result")
 	if old != null:
 		old.queue_free()
 	if not Look.reduce_motion:
@@ -150,10 +158,26 @@ func _open(asked: String) -> void:
 		next.create_tween().tween_property(next, "modulate:a", 1.0, 0.12)
 
 
+static func _won(debrief: Dictionary) -> bool:
+	return debrief.get("cars", []).any(func(car: Dictionary) -> bool:
+		return car.status == "finished" and int(car.position) == 1)
+
+
 func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> void:
 	if from != screen:
 		return
-	if connector != null and connector.on_action(action_name, payload):
+	var handled := false
+	var refused := false
+	if connector != null:
+		var asked := connector  # on_action may move to another screen
+		asked.refused = false
+		handled = asked.on_action(action_name, payload)
+		refused = asked.refused
+	if refused:
+		UiSound.play("ui_error")
+	elif ACTION_SOUNDS.has(action_name):
+		UiSound.play(ACTION_SOUNDS[action_name])
+	if handled:
 		return
 	match action_name:
 		"go":

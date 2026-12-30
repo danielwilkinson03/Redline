@@ -6,6 +6,8 @@ extends RefCounted
 
 var app: UiApp
 var screen: UiScreen
+## Set in on_action when the rules turn the player down, such as when money is short.
+var refused := false
 
 
 ## False for screens that also work before a career is open, such as the menu.

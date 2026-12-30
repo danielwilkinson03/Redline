@@ -35,6 +35,7 @@ func on_action(name: String, payload: Dictionary) -> bool:
 		if app.game.start_career(payload.id):
 			app.go("home")
 		else:
+			refused = true
 			app.refresh.call_deferred()
 		return true
 	return false
