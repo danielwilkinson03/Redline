@@ -25,7 +25,7 @@ Coordinates are Godot's: metres, right-handed, x = east, y = up, z = south. The 
 - `points`: [[x, y, z, width_m, bank_deg], ...] about every 8 m. Centre line, in driving order. Bank is positive when the road leans into a right-hander. Straight lines between points are accurate enough for the simulation; the 3D view may smooth through them.
 - Any position on the lap is `lap distance in metres` from the start/finish line, which is point 0.
 - `corners`: [{`number`, `name`, `entry_m`, `apex_m`, `exit_m`, `direction`: "left"|"right", `min_radius_m`}]. entry/exit can wrap past the line (exit_m < entry_m).
-- `overtaking_zones`: [{`start_m`, `end_m`, `ease`: 0..1}]
+- `overtaking_zones`: [{`start_m`, `end_m`, `ease`: 0..1}]. A zone often crosses the start line, and then `end_m` is smaller than `start_m`.
 - `sectors_m`: [end of sector 1, end of sector 2]
 - `grid`: {`first_slot_m` (behind the line), `slot_gap_m`, `side_offset_m`}
 - `pit_lane`: {`side`: "left"|"right", `entry_m`, `exit_m`, `length_m`, `speed_limit_kph`, `box_first_m`, `box_gap_m` (along the pit lane), `width_m`, `points`: [[x, y, z], ...] evenly spaced}. The pit points begin on the road at entry_m and end on it at exit_m.
@@ -41,7 +41,7 @@ Coordinates are Godot's: metres, right-handed, x = east, y = up, z = south. The 
 `id` (foundry_cup, meridian_series, world_title), `name`, `tier` (1 = lowest), `blurb`, `car`: {`power_kw`, `mass_kg`, `downforce` multiplier}. Points tables, season length, promotion and rule changes belong to core/career, not here.
 
 ## Team
-`id`, `name`, `short_name`, `code` (3 letters), `series_id`, `home`, `blurb`, `colors`: {`primary`, `secondary`, `ribbon`} hex, `car`: {`power`, `grip`, `cooling`, `reliability`} ratings, `pit_crew` rating, `driver_ids`: [2], `staff_ids`: {`race_engineer`, `designer`, `crew_chief`}, `sponsor_ids`: [safe, bold], `starter_pick` (a good first team for a new player), `habits`: {`early_pit` (0.5 = neutral, 1 = always first in), `rain_gamble`, `aggression`, `team_orders`, `adapts` (how fast it learns the player's habits)} all 0 to 1, `habit_note` (the habits in plain English)
+`id`, `name`, `short_name`, `code` (3 letters), `series_id`, `home`, `blurb`, `colors`: {`primary`, `secondary`, `ribbon`} hex. No two of the 30 ribbons look alike, so promoted teams stay easy to tell apart, `car`: {`power`, `grip`, `cooling`, `reliability`} ratings, `pit_crew` rating, `driver_ids`: [2], `staff_ids`: {`race_engineer`, `designer`, `crew_chief`}, `sponsor_ids`: [safe, bold], `starter_pick` (a good first team for a new player), `habits`: {`early_pit` (0.5 = neutral, 1 = always first in), `rain_gamble`, `aggression`, `team_orders`, `adapts` (how fast it learns the player's habits)} all 0 to 1, `habit_note` (the habits in plain English)
 
 Money is not here. `core/team` sets budgets, wages, and sponsor payments and targets.
 

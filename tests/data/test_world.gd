@@ -40,18 +40,21 @@ func test_ids_are_unique_and_well_formed() -> void:
 			seen[item["id"]] = true
 
 
-func test_each_series_has_ten_teams_with_their_own_colors() -> void:
+func test_each_series_has_ten_teams() -> void:
 	check_equal(series.map(func(s: Dictionary) -> String: return s["id"]), SERIES)
 	for id: String in SERIES:
 		var field := teams.filter(func(t: Dictionary) -> bool: return t["series_id"] == id)
 		check_equal(field.size(), 10, id)
 		check(field.any(func(t: Dictionary) -> bool: return t["starter_pick"]), id + " has no starter team")
-		for a in field.size():
-			for b in range(a + 1, field.size()):
-				var first := Color(field[a]["colors"]["ribbon"])
-				var second := Color(field[b]["colors"]["ribbon"])
-				var apart := Vector3(first.r - second.r, first.g - second.g, first.b - second.b).length()
-				check(apart > 0.2, "%s and %s look alike" % [field[a]["id"], field[b]["id"]])
+
+
+func test_every_ribbon_color_stands_apart_so_promoted_teams_do_not_clash() -> void:
+	for a in teams.size():
+		for b in range(a + 1, teams.size()):
+			var first := Color(teams[a]["colors"]["ribbon"])
+			var second := Color(teams[b]["colors"]["ribbon"])
+			var apart := Vector3(first.r - second.r, first.g - second.g, first.b - second.b).length()
+			check(apart > 0.2, "%s and %s look alike" % [teams[a]["id"], teams[b]["id"]])
 
 
 func test_each_team_has_its_people_and_sponsors() -> void:
@@ -119,6 +122,9 @@ func test_tracks_work_for_the_race_and_the_3d_view() -> void:
 		check_near(numbers["power"] + numbers["grip"], 1.0, 0.001, track["id"] + " power and grip")
 		for corner: Dictionary in track["corners"]:
 			check(corner["min_radius_m"] >= 18.0, "%s corner %d is too tight" % [track["id"], corner["number"]])
+		for zone: Dictionary in track["overtaking_zones"]:
+			var reach := fposmod(zone["end_m"] - zone["start_m"], track["length_m"])
+			check_between(reach, 20, 500, track["id"] + " overtaking zone length")
 
 
 func test_each_series_has_its_tracks_and_each_track_its_own_problem() -> void:
