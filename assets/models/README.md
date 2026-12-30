@@ -29,6 +29,8 @@ Units are meters, y is up and the front is -Z. A track model uses the same coord
 3. Copy `tracks/cinder_quay.glb.import` for each new file, change the names in it and delete its `uid`, `path` and `dest_files` lines. Then run `tools/import.sh`. The track tests cover every track that has a model.
 4. Copy `tests/screens/models_track.tscn` with your `track_id`, to photograph it.
 
+`tools/blender/tracks/parts.py` has helpers for these files: trees, boulders, cottages, field walls, and scattering pieces beside the road. Keep the whole track under the limits in `tests/models`.
+
 Pieces that several tracks share go in `build_scenery.py`. Domes, roofs and lit rings for your own pieces are in `rl_shapes.py`. Houses, trees, rocks and hills are in `rl_places.py`, with `line_road` and `scatter` to place pieces along the barriers or on level ground. A piece stands on the ground at the origin with its front toward +Y in Blender.
 
 ## Keeping it fast

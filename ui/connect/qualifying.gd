@@ -1,0 +1,154 @@
+extends UiConnector
+## Qualifying: the player picks when each car goes out, and the real session decides the grid.
+## The session runs straight through once both times are chosen, so there is nothing to lose by
+## leaving. The detail is kept with the weekend, so the grid can be shown again.
+
+const POINTS := 7
+## Two cars sent at the same moment would spoil each other's lap.
+const APART_S := 9.0
+
+var _setup: Dictionary
+
+
+func get_data() -> Dictionary:
+	var session := app.game.session
+	if session.career.phase != Career.RACE:
+		app.go.call_deferred("home")
+		return app.sample("qualifying")
+	if session.live is QualifyingSim:
+		_finish(session.live)
+	if _setup.is_empty():
+		_setup = session.career.race_setup(session.team)
+	if session.career.weekend.has("grid"):
+		return _results()
+	return _choices()
+
+
+func on_action(name: String, payload: Dictionary) -> bool:
+	match name:
+		"send_window":
+			return true
+		"start_qualifying":
+			_run(payload["windows"])
+			app.refresh.call_deferred()
+			return true
+	return false
+
+
+func _run(windows: Dictionary) -> void:
+	var session := app.game.session
+	if session.career.weekend.has("grid"):
+		return
+	var sim: QualifyingSim = session.start_live("qualifying")
+	if sim == null:
+		return
+	var times := []
+	for car_id: String in windows:
+		times.append([RaceWeekend.WINDOWS[windows[car_id]] * sim.last_call, car_id])
+	times.sort()
+	for i in range(1, times.size()):
+		times[i][0] = maxf(times[i][0], times[i - 1][0] + APART_S)
+	for time: Array in times:
+		sim.advance(time[0] - sim.t)
+		sim.command({"type": "send", "car_id": time[1]})
+	session.career.weekend["windows"] = windows.duplicate()
+	_finish(sim)
+
+
+func _finish(sim: QualifyingSim) -> void:
+	sim.run_to_end()
+	var result: Dictionary = app.game.session.finish_live()["result"]
+	app.game.session.career.weekend["qualifying"] = {"rows": result["classification"],
+		"rained": result["events"].any(func(e: Dictionary) -> bool: return e["type"] == "rain_start")}
+	app.game.save()
+
+
+func _choices() -> Dictionary:
+	var sim := QualifyingSim.create(_setup)
+	var helper := RaceWeekend.engineer(app.game.session)
+	var mine := RaceWeekend.mine(_setup)
+	var times := []
+	for i in POINTS:
+		times.append(sim.last_call * i / (POINTS - 1.0))
+	var skill := float(mine[0]["crew"]["engineer"])
+	var rain := RaceForecast.rain(sim, skill, helper["reader"], 0.0, times)
+	var low := []
+	var high := []
+	for i in POINTS:
+		var gain := 0.2 + 0.7 * i / (POINTS - 1.0)
+		var doubt := (0.02 + 0.07 * (1.0 - skill / 100.0)) * (0.4 + i / (POINTS - 1.0))
+		low.append(clampf(gain - doubt - 0.7 * rain["high"][i], 0.02, 1.0))
+		high.append(clampf(gain + doubt - 0.7 * rain["low"][i], 0.05, 1.0))
+	var worst: float = rain["high"].max()
+	var words := "%s expects it to stay dry, so the track should be fastest at the end." % helper["name"]
+	var headline := "The track gets faster as cars run on it"
+	if rain["low"][0] > 0.5:
+		headline = "It is wet out there"
+		words = "%s expects rain early on. The track may be better later if it dries." % helper["name"]
+	elif worst >= 0.3:
+		headline = "The track gets faster, unless it rains"
+		words = "The band is what %s expects. It is wide where a shower may arrive." % helper["name"]
+	return {
+		"phase": "choose", "headline": headline,
+		"grip": {"low": low, "high": high, "words": words,
+			"marks": [{"x": 0, "text": "Early"}, {"x": 3, "text": "Middle"}, {"x": 6, "text": "Late"}]},
+		"cars": mine.map(func(e: Dictionary) -> Dictionary:
+			return {"car_id": e["car_id"], "driver": RaceWeekend.surname(e["driver"]["name"]), "color": e["color"], "window": ""}),
+		"windows": [
+			{"id": "early", "title": "Early", "note": "Clear track, but slow"},
+			{"id": "middle", "title": "Middle", "note": "Safe, but busy with other cars"},
+			{"id": "late", "title": "Late", "note": "Fastest if it stays dry"},
+		],
+	}
+
+
+func _results() -> Dictionary:
+	var career := app.game.session.career
+	var grid: Dictionary = career.weekend["grid"]
+	var detail: Dictionary = career.weekend.get("qualifying", {"rows": [], "rained": false})
+	var by_car := {}
+	for row: Dictionary in detail["rows"]:
+		by_car[row["car_id"]] = row
+	var entries: Array = _setup["entries"].duplicate()
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return grid[a["car_id"]] < grid[b["car_id"]])
+	var rows := []
+	var mine := []
+	var pole := 0.0
+	for entry: Dictionary in entries:
+		var row: Dictionary = by_car.get(entry["car_id"], {})
+		var time := float(row.get("time", 0.0))
+		var first := rows.is_empty()
+		if first:
+			pole = time
+		var gap := "No time" if time <= 0.0 else (lap_words(time) if first else "+%.2f" % (time - pole))
+		rows.append({"pos": int(grid[entry["car_id"]]), "name": entry["driver"]["name"], "color": entry["color"],
+			"mine": entry["is_player"], "gap": gap if not row.is_empty() else ""})
+		if entry["is_player"]:
+			mine.append([RaceWeekend.surname(entry["driver"]["name"]), int(grid[entry["car_id"]]), row])
+	return {
+		"phase": "results",
+		"result_headline": "%s starts %s" % [mine[0][0], Look.ordinal(mine[0][1])],
+		"result_note": " ".join(mine.map(func(m: Array) -> String: return _why(m, detail["rained"], m == mine[0]))),
+		"results": rows,
+	}
+
+
+## What helped or hurt one car, from what really happened on its lap.
+static func _why(who: Array, rained: bool, leading: bool) -> String:
+	var row: Dictionary = who[2]
+	var start := "" if leading else "%s starts %s. " % [who[0], Look.ordinal(who[1])]
+	if row.is_empty():
+		return start.strip_edges()
+	var lost: Dictionary = row["lost"]
+	if float(lost["mistake"]) >= 0.3:
+		return start + "%s made a mistake that cost about %.1f seconds." % [who[0], lost["mistake"]]
+	if float(row["wetness"]) > 0.15:
+		return start + "%s ran on a wet track." % who[0]
+	if float(lost["traffic"]) >= 0.15:
+		return start + "%s lost about %.1f seconds in traffic." % [who[0], lost["traffic"]]
+	return start + ("%s had a clean lap on a dry track." if rained else "%s had a clean lap.") % who[0]
+
+
+static func lap_words(seconds: float) -> String:
+	var minutes := int(seconds / 60.0)
+	return "%d:%04.1f" % [minutes, seconds - minutes * 60.0] if minutes > 0 else "%.1f" % seconds

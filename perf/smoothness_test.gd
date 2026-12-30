@@ -2,10 +2,12 @@ extends Control
 ## Smoothness test: one minute of a real race, with the same 3D view and the same rules
 ## as the game, a frame rate counter, and a plain verdict at the end.
 ##
-## "Worst case" adds heavy rain on a soaked road, at the highest picture quality.
+## "Worst case" is heavy rain on a soaked road, at the highest picture quality, on the
+## track with the most detailed 3D model. Change WORST_TRACK when a heavier one is made.
 
 const TARGET_FPS := 60.0
-const TRACK := "res://data/tracks/cinder_quay.json"
+const TRACK := "cinder_quay"
+const WORST_TRACK := "aurel_crown"
 const SERIES := "foundry_cup"
 const CAMERAS: Array[String] = ["high", "chase", "trackside", "map"]
 const CAMERA_SECONDS := 10.0
@@ -70,7 +72,7 @@ func _start(worst: bool) -> void:
 	_choices.hide()
 
 
-## A full field of the game's own teams, on its first track.
+## A full field of the game's own teams.
 func _make_race() -> Dictionary:
 	var world := {}
 	for list: String in ["teams", "drivers", "staff", "sponsors"]:
@@ -82,7 +84,7 @@ func _make_race() -> Dictionary:
 	var in_series: Array = world["teams"].filter(
 		func(team: Dictionary) -> bool: return team["series_id"] == SERIES)
 	teams.set_player_team(in_series[0]["id"])
-	var track := _read(TRACK)
+	var track := _read("res://data/tracks/%s.json" % (WORST_TRACK if worst_case else TRACK))
 	return {
 		"race_id": "smoothness_test", "series_id": SERIES, "seed": 1, "laps": int(track["race_laps"]),
 		"rules": {}, "player_team_id": in_series[0]["id"], "track": track,

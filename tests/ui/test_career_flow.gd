@@ -183,7 +183,7 @@ func test_two_seasons_on_real_screens() -> void:
 				await _press("Next week")
 			Career.RACE:
 				check_equal(app.current, "home")
-				app.game.go_racing()
+				_decide_race()
 			Career.SEASON_OVER:
 				check_equal(app.current, "season_end")
 				ends += 1
@@ -232,12 +232,24 @@ func test_the_chart_agrees_with_the_standings() -> void:
 	var career: Career = app.game.session.career
 	while career.phase != Career.SEASON_OVER:
 		if career.phase == Career.RACE:
-			app.game.go_racing()
+			_decide_race()
 			var places: Array = preload("res://ui/connect/home.gd").places_by_round(career)
 			var now := Standings.ranked_ids(career.tables[career.player_series()], "teams").find("copper_finch") + 1
 			check_equal(places[-1], now)
 		else:
 			app.game.next_week()
+
+
+## Settles the race from the ratings, to get on with the season. tests/weekend plays real ones.
+func _decide_race() -> void:
+	var game := app.game
+	var setup: Dictionary = game.session.career.race_setup(game.session.team)
+	var result := QuickRace.run(game.session.career.due_race(), setup.entries, setup.laps, str(setup.seed))
+	game.news(game.session.career.finish_race(result, game.session.team))
+	game.save()
+	app.go("home")
+	if app.current == "home":
+		app.refresh()
 
 
 func _open_app() -> void:
