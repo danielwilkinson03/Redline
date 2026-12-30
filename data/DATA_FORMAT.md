@@ -33,7 +33,7 @@ Coordinates are Godot's: metres, right-handed, x = east, y = up, z = south. The 
 - `safety_car_chance`: 0..1 per race
 - `surface`: {`grip`, `evolution` (grip gained over a weekend), `wet_grip`, `drying_rate`} multipliers
 - `weather`: {`air_temp_c`: [low, high], `rain_chance` 0..1 per race, `changeability` 0..1, `rain_intensity`: [low, high] 0..1, `forecast_error` multiplier}
-- `race_laps`: races run in real time, so every lap is 1.7 to 2.95 km and every race 24 to 29.5 km, about 6 to 8 minutes
+- `race_laps`: races run in real time, so every lap is 1.7 to 2.95 km and every race 20 to 31 km over at least 8 laps. Set it so `tools/race/balance.gd` shows a race of 6 to 8 minutes
 - `series_ids`: which series can visit. Foundry has 8 tracks, Meridian 10, World Title 12; 16 tracks in all, some shared.
 - `scenery`: {`setting`, `palette`: [hex...], `landmarks`: [{`name`, `at_m`, `side`, `offset_m`}]} hints for the 3D view
 

@@ -92,7 +92,7 @@ TRACKS = [
         setting="windswept moor with stone walls", palette=["#141A1C", "#3F4A43", "#8C8F7A", "#C9B98A", "#7FA0B5"],
         marks=[("Hilltop cairn", 0.33, "right", 70), ("Ruined sheepfold", 0.75, "right", 80)]),
     track(
-        "lantern_row", "Lantern Row", "Sable Heights", ["meridian_series", "world_title"], 14,
+        "lantern_row", "Lantern Row", "Sable Heights", ["meridian_series", "world_title"], 11,
         "Tight city blocks strung with paper lanterns. The walls are close and nobody lets you by.",
         "Nowhere to pass",
         "Overtaking is close to impossible, so places are won in qualifying and in the pit lane. Stop when "
@@ -173,7 +173,7 @@ TRACKS = [
         setting="deep river gorge", palette=["#0F1816", "#2C4238", "#6E8B6A", "#B9C4A0", "#F0B45A"],
         marks=[("Rope bridge", 0.71, "left", 60), ("Waterfall", 0.6, "left", 70)]),
     track(
-        "thimble_ring", "Thimble Ring", "Bobbin Hill", ["foundry_cup"], 16,
+        "thimble_ring", "Thimble Ring", "Bobbin Hill", ["foundry_cup"], 14,
         "The shortest lap of the year, wrapped around an old mill village. Traffic is everywhere.",
         "Lapped cars everywhere",
         "Laps are short, stops are quick and slow cars are always in the way. Extra stops are cheap, but the "
@@ -189,7 +189,7 @@ TRACKS = [
         setting="mill village on a hill", palette=["#17141C", "#4A3B45", "#B5654A", "#E9C48A", "#8FB7A8"],
         marks=[("Mill chimney", 0.6, "left", 60), ("Water wheel", 0.42, "left", 60)]),
     track(
-        "narrowgate", "Narrowgate", "Castle Orrin", ["meridian_series", "world_title"], 14,
+        "narrowgate", "Narrowgate", "Castle Orrin", ["meridian_series", "world_title"], 11,
         "Cobbled lanes inside a walled hill town. Someone always finds a wall.",
         "Waiting for the safety car",
         "Crashes are likely and the safety car makes a stop nearly free. Stop early and you may miss it; wait "
@@ -256,7 +256,7 @@ TRACKS = [
         setting="ancient forest", palette=["#0B1510", "#1F3B2A", "#4F7A4A", "#A9C77A", "#FFD27A"],
         marks=[("Fallen giant oak", 0.45, "right", 60), ("Woodcutter's hut", 0.68, "right", 60)]),
     track(
-        "stannick_quarry", "Stannick Quarry", "Stannick", ["foundry_cup", "world_title"], 13,
+        "stannick_quarry", "Stannick Quarry", "Stannick", ["foundry_cup", "world_title"], 11,
         "Bumps, dust and a plunge to the bottom of an open pit. Only tough cars finish.",
         "Will the car last?",
         "The bumps shake cars apart. Back off and you lose places but reach the flag; push and you gamble on "
@@ -273,7 +273,7 @@ TRACKS = [
         setting="floodlit open quarry", palette=["#14130F", "#4B4336", "#A08A62", "#E6CFA0", "#FFB02E"],
         marks=[("Rock crusher", 0.47, "left", 60), ("Giant excavator", 0.33, "left", 80)]),
     track(
-        "kestrel_downs", "Kestrel Downs", "Albrey", ["meridian_series", "world_title"], 11,
+        "kestrel_downs", "Kestrel Downs", "Albrey", ["meridian_series", "world_title"], 12,
         "Sweeping bends over open chalk hills, taken at speeds that make drivers hold their breath.",
         "Bravery costs tires",
         "The long fast bends punish tires whenever a driver attacks. Choose your moments: a few hard laps "
@@ -306,7 +306,7 @@ TRACKS = [
         setting="neon seafront", palette=["#0A1030", "#1F3C88", "#21D4FD", "#FF4F9A", "#FFE66D"],
         marks=[("Big wheel", 0.25, "left", 90), ("Pier", 0.98, "left", 90)]),
     track(
-        "aurel_crown", "Aurel Crown", "Aurel", ["world_title"], 10,
+        "aurel_crown", "Aurel Crown", "Aurel", ["world_title"], 8,
         "The final. A long lap over five hills around the capital, starting at dusk and ending in the dark.",
         "Few laps, big consequences",
         "The lap is so long that a stop one lap late costs a fortune, and rain can hit before you get back "
