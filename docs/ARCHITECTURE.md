@@ -21,6 +21,7 @@ data/  ->  core/  ->  view/ and ui/
 | Folder | Holds |
 |---|---|
 | `core/race` | Race and qualifying simulation |
+| `core/insight` | Forecasts before and during a race, and the debrief after it |
 | `core/team` | Drivers, car development, staff, sponsors, money, home base |
 | `core/career` | Calendar, points, promotion, rule changes, saved games |
 | `core/shared` | The shapes below, as checks (`shapes.gd`) |
@@ -65,7 +66,7 @@ Every place on a lap is given in meters past the start line. Anything else the s
 - `laps`: chosen so a race at normal speed lasts 6 to 8 minutes
 
 ### entry
-One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, driver, car, crew, habits, style?, reads?, grid?, start_tire?, setup?, plan?`
+One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, driver, car, crew, habits, style?, reads?, grid?, start_tire?, setup?, plan?, practice?`
 - `color`: the team's ribbon of light. `paint` and `trim`: the car's two body colors, made from `color` when missing.
 - `driver`: `id, name, code` (3 letters), `speed, tire_care, racecraft, wet, nerve, trust`, and `honesty?` (how well they judge their tires; never shown) and `radio?` (`{right, wrong}`, the record the player sees)
 - `car`: `power, grip, cooling, reliability`
@@ -74,6 +75,7 @@ One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, drive
 - `style`: a team's signature, such as `late_charge`. `core/race/race_rivals.gd` lists them.
 - `reads`: what a rival has learned about the player, `{sure, stop, rain}`: how sure it is (0 to 1), the share of a tire set the player usually uses, and how the player's rain stops turned out (-1 to 1)
 - `setup`: -1 to 1. `plan`: `[{lap, tire}]`
+- `practice`: practice runs spent on each topic, `{tires, rain, pit}`, up to 3 runs in all. Each run narrows that forecast and changes nothing else in the race.
 
 ### command
 `type, car_id, value?, tire?, crew?`
@@ -145,7 +147,9 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 
 ## Entry points
 - **Race:** `RaceSim.create(setup)`, `advance(seconds)`, `command(command)`, `state()` (a race_state, smooth between steps), `take_events()` (events since the last call), `is_finished()` and `result()`. `QualifyingSim` is alike; its `result()` has `grid` (car ids, pole first) and `classification`, and `apply_grid(setup, result)` fills in the grid places. Pause by not calling `advance()`, and speed up by passing it more seconds. `suggest_plans(car_id)` lists sensible tire plans, quickest first.
-- **Race advice:** `RaceForecast` (`core/race/race_forecast.gd`) answers what the engineer can tell the player: rain, tire life, plans and where a stop would rejoin, always as a range. `RaceCalls` (`core/race/race_calls.gd`) spots the moments worth a decision and gives each as a question with commands for its answers. Neither changes the race.
+- **Race advice:** `RaceForecast` (`core/race/race_forecast.gd`) works out plans, stops and orders for the screens. `RaceCalls` (`core/race/race_calls.gd`) spots the moments worth a decision and gives each as a question with commands for its answers. Neither changes the race.
+- **Forecasts:** `EngineerForecast.create(sim, car_id)`, kept for the whole race. `rain()`, `tire_life(tire)`, `tires_left()` and `pit_stop(quick)` each give a low and a high. Before the race, make it from `RaceSim.create(setup)`. Screens show these and never `sim.weather`. `tools/insight/check_forecasts.gd` compares them with what happens over many races; run it after changing weather, tires or pit stops.
+- **Debrief:** `RaceDebrief.create(setup, result)`, with the exact setup the race started with, then `report()`. Each moment's `places` add up to the grid place minus the finish. "What if" answers re-run the race and take several seconds, so call `what_if.prepare()` and then `what_if.work_out(i)` for each question off the main thread, hand each result to `what_if.put()` on the main thread, and ask for `report()` again. This relies on every pit wall call going through `RaceSim.command()`.
 - **Team:** a `TeamWorld` object from `core/team/team_world.gd`, made with `TeamWorld.create(seed, series, world)`. It holds every team, and every change goes through it. Screens may read the other rule files directly to preview a choice; `WhatIf` works out what one would do to the money and the team. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
 - **What teams learn:** `core/team/rival_rules.gd` reads each watched race for habits on both sides. `TeamWorld.rival_notes(team_id)` is the player's notebook on a rival, and `race_entries()` gives rivals their `reads`.
 - **Drivers on the radio:** `core/race/driver_radio.gd` decides what the player's drivers say. `RaceCalls` turns it into a question.

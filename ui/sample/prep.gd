@@ -13,6 +13,12 @@ static func get_data() -> Dictionary:
 		"forecast": {"low": [0, 0, 0.05, 0.1, 0.2, 0.25, 0.2, 0.1], "high": [0.05, 0.1, 0.2, 0.4, 0.65, 0.7, 0.6, 0.45],
 			"marks": [{"x": 0, "text": "Start"}, {"x": 4, "text": "Lap 9"}, {"x": 7, "text": "Finish"}],
 			"words": "Petra thinks rain is possible from lap 7, but is not sure. More practice laps here would narrow this."},
+		"practice": {"done": false, "focus": "", "options": [
+			{"id": "all", "title": "A bit of everything", "note": "Every forecast gets a little narrower"},
+			{"id": "tires", "title": "Tires", "note": "Know much better how long each set lasts"},
+			{"id": "rain", "title": "The sky", "note": "See rain coming more clearly"},
+			{"id": "pit", "title": "Pit stops", "note": "Know better where a stop would leave you"},
+		]},
 		"cars": [
 			{"car_id": "kestrel_1", "driver": "Okafor", "color": SampleWorld.COLOR, "note": "Hard on tires", "setup": "balanced", "start_tire": "sprint", "plan": "two"},
 			{"car_id": "kestrel_2", "driver": "Vrel", "color": SampleWorld.COLOR, "note": "Easy on tires", "setup": "corners", "start_tire": "steady", "plan": "one"},

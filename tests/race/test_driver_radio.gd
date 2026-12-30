@@ -216,3 +216,16 @@ func test_a_called_stop_put_off_still_replaces_the_planned_one() -> void:
 		sim.command(_answer(car, "agree"))
 		check_equal(car.plan.map(func(stop: Dictionary) -> int: return stop["lap"]), [4])
 	check(tried > 0, "nobody asked to stay out")
+
+
+func test_what_if_leaves_out_stops_a_driver_talked_the_player_into() -> void:
+	var sim := _dry(3, 95.0)
+	var car := sim.cars[8]
+	_until_asked(sim, car, "tires")
+	sim.command(_answer(car, "agree"))
+	sim.run_to_end()
+	var asked: Array[Dictionary] = [{"car_id": car.car_id, "stop": 0}]
+	var what_if := RaceWhatIf.create(sim.setup, sim.result(), asked)
+	check(what_if.prepare(), "the replay matches the race")
+	var answer: Dictionary = sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "call")[0]["data"]
+	check(RaceWhatIf._moves_a_stop(answer, car), "the answer booked a stop")

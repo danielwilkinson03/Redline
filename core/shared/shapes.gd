@@ -20,7 +20,7 @@ const SHAPES := {
 		"car_id": "text", "team_id": "text", "team_name": "text", "color": "color",
 		"paint?": "color", "trim?": "color", "is_player": "flag", "driver": "driver", "car": "car", "crew": "crew",
 		"habits": "habits", "style?": "text", "reads?": "dict", "grid?": "whole", "start_tire?": "sprint|steady|wet",
-		"setup?": "signed", "plan?": "[planned_stop]",
+		"setup?": "signed", "plan?": "[planned_stop]", "practice?": "dict",
 	},
 	"pit_lane": {"entry_m": "number", "exit_m": "number", "points": "list"},
 	"track": {
