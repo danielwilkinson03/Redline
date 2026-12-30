@@ -7,7 +7,7 @@ extends RefCounted
 
 const Rolls := preload("res://core/race/race_rolls.gd")
 const Rules := preload("res://core/race/race_rules.gd")
-const TrackModel := preload("res://core/race/track_model.gd")
+const RoadModel := preload("res://core/race/track_model.gd")
 const WeatherModel := preload("res://core/race/weather_model.gd")
 const Car := preload("res://core/race/race_car.gd")
 const Rivals := preload("res://core/race/race_rivals.gd")
@@ -21,7 +21,7 @@ const STATUS_NAMES: Array[String] = ["racing", "pit_lane", "pit_box", "out"]
 const MAX_RACE_S := 7200.0
 
 var setup: Dictionary
-var track: TrackModel
+var track: RoadModel
 var weather: WeatherModel
 var cars: Array[Car] = []
 var laps: int
@@ -64,7 +64,7 @@ static func create(race_setup: Dictionary) -> RaceSim:
 func _prepare(race_setup: Dictionary) -> void:
 	setup = race_setup
 	race_seed = int(setup["seed"])
-	track = TrackModel.new(setup["track"])
+	track = RoadModel.new(setup["track"])
 	laps = int(setup.get("laps", track.laps))
 	_tank = Rules.fuel_load(laps, track.fuel_use)
 	var lane := track.pit_lane_loss()
@@ -163,15 +163,16 @@ func _line_up() -> void:
 			car.tire = Rivals.start_tire(self, car)
 		_refresh_losses(car)
 	_log("race_start", -1, -1, "", {"rain": rain, "wetness": wetness})
+	for car in cars:
+		_queue_planned_stop(car)
 
 
 # --- Playing ----------------------------------------------------------------------------------
 
+## Plays on. After the finish the cars keep driving their slow-down lap, but nothing counts any more.
 func advance(seconds: float) -> void:
-	if is_finished():
-		return
 	_pending += maxf(0.0, seconds)
-	while _pending >= DT and not is_finished():
+	while _pending >= DT:
 		_pending -= DT
 		_step()
 
@@ -239,6 +240,13 @@ func _next_pit_entry(car: Car) -> float:
 	return car.dist + ahead
 
 
+## Metres to the pit entry for a car about to stop, or INF for one that is not.
+func _to_pit_entry(car: Car) -> float:
+	if car.pit_tire < 0 or car.done or car.dist < 0.0 or not _can_still_pit(car):
+		return INF
+	return _next_pit_entry(car) - car.dist
+
+
 func _give_order(car: Car, value: String) -> bool:
 	var mate := cars[car.mate]
 	match value:
@@ -248,6 +256,9 @@ func _give_order(car: Car, value: String) -> bool:
 			mate.yield_to = -1
 		"hold":
 			_holds[car.team_id] = true
+			for pair: Array in [[car, mate], [mate, car]]:
+				if pair[0].passing == pair[1].index:
+					pair[0].passing = -1
 			car.order_counted = false
 			mate.order_counted = false
 			car.yield_to = -1
@@ -280,6 +291,7 @@ func _step() -> void:
 		for car in cars:
 			if car.status == Car.Status.RACING and not car.done:
 				_refresh_losses(car)
+				_count_second(car)
 	for car in cars:
 		if not car.is_player and not car.done and car.status == Car.Status.RACING \
 				and (tick + car.index * 3) % THINK_TICKS == 0:
@@ -342,9 +354,13 @@ func _refresh_losses(car: Car) -> void:
 	var total := car.rating_loss + noise
 	for cause: int in [Rules.Loss.TIRES, Rules.Loss.SURFACE, Rules.Loss.PACE, Rules.Loss.FUEL, Rules.Loss.TROUBLE, Rules.Loss.SETUP]:
 		total += l[cause]
-		if t > 0.0:
-			car.lap_lost[cause] += l[cause] * 0.01 * DT * LOSS_TICKS
 	car.base_loss = total
+
+
+## Adds the last second's losses to the lap's tally, and warms or cools the engine.
+func _count_second(car: Car) -> void:
+	for cause: int in [Rules.Loss.TIRES, Rules.Loss.SURFACE, Rules.Loss.PACE, Rules.Loss.FUEL, Rules.Loss.TROUBLE, Rules.Loss.SETUP]:
+		car.lap_lost[cause] += car.losses[cause] * 0.01 * DT * LOSS_TICKS
 	# Engine heat drifts toward a level set by how hard and how close the car is running.
 	var close := 0.18 * track.dirty_air if car.gap_m < car.speed * 1.0 else 0.0
 	var aim := 0.45 + 0.35 * (track.cooling - 1.0) + 0.012 * (track.air_temp - 22.0) - (car.cooling - 50.0) * 0.004 \
@@ -400,6 +416,12 @@ func _choose_speed(car: Car, place: int) -> void:
 	if safety_car:
 		car.lap_lost[Rules.Loss.SAFETY_CAR] += (0.45 if car.index == _leader() else 0.12) * DT
 	var pull := 27.0 * car.launch * (1.0 - pow(car.speed / 104.0, 2.0))
+	var to_entry := _to_pit_entry(car)
+	if to_entry < 200.0:
+		# Brake for the pit lane, on its side of the road.
+		wanted = minf(wanted, sqrt(track.pit_limit * track.pit_limit + 2.0 * 36.0 * maxf(0.0, to_entry - car.speed * DT)))
+		if to_entry < 100.0:
+			side = 0.7 * track.pit_side
 	car.speed = clampf(wanted, maxf(0.0, car.from_speed - 65.0 * DT), car.from_speed + pull * DT)
 	if t < 0.5 * (2.0 - car.launch):
 		car.speed = 0.0
@@ -419,7 +441,7 @@ func _car_ahead(car: Car, place: int) -> Car:
 		if not safety_car:
 			if other.done and not car.done:
 				continue
-			if other.delay > 0.6:
+			if other.delay > 0.6 or _to_pit_entry(other) < 100.0:
 				continue
 			# Cars being lapped move aside.
 			if car.dist - other.dist > track.length * 0.5:
@@ -435,7 +457,7 @@ func _drive(car: Car) -> void:
 	if car.pit_tire >= 0 and not car.done and before >= 0.0:
 		var entry := _next_pit_entry(car)
 		if entry <= after and entry < (laps - 1) * track.length + track.pit_entry - 1.0:
-			_enter_pits(car, entry)
+			_enter_pits(car, entry, DT * (1.0 - (entry - before) / maxf(0.001, moved)))
 			return
 	car.dist = after
 	if car.done:
@@ -482,7 +504,9 @@ func _cross_line(car: Car, before: float, after: float) -> void:
 	var line := floorf(after / track.length) * track.length
 	var when := t - DT * (after - line) / maxf(0.001, after - before)
 	car.laps_done += 1
-	car.tire_age += 1
+	var on_old := car.old_tire >= 0
+	if not on_old:
+		car.tire_age += 1
 	car.last_lap = when - car.lap_started
 	car.lap_started = when
 	if car.best_lap <= 0.0 or car.last_lap < car.best_lap:
@@ -494,23 +518,50 @@ func _cross_line(car: Car, before: float, after: float) -> void:
 		car.lap_lost[cause] = 0.0
 	lap_log.append({
 		"car_id": car.car_id, "lap": car.laps_done, "t": when, "time": car.last_lap, "position": car.position,
-		"tire": Rules.TIRES[car.tire], "tire_age": car.tire_age, "wear": snappedf(car.wear, 0.001),
+		"tire": Rules.TIRES[car.old_tire if on_old else car.tire], "tire_age": car.old_age if on_old else car.tire_age,
+		"wear": snappedf(car.old_wear if on_old else car.wear, 0.001),
 		"pace": Rules.PACES[car.pace], "fuel": snappedf(car.fuel, 0.01),
 		"wetness": snappedf(wetness, 0.01), "lost": lost,
 	})
+	car.old_tire = -1
 	if safety_car and car.index == _leader() and t - safety_car_since > 50.0:
 		safety_car = false
 		_log("safety_car_in")
 	if car.laps_done >= laps or flag_time >= 0.0:
 		_finish(car, when)
 		return
-	if car.follow_plan and car.status == Car.Status.RACING:
-		for stop in car.plan:
-			if stop["lap"] == car.laps_done + 1 and car.pit_tire < 0 and _can_still_pit(car):
-				car.pit_tire = Rules.tire_index(stop["tire"], Rules.Tire.STEADY)
-				car.pit_quick = false
-				car.pit_planned = true
-				_log("pit_planned", car.index, -1, "plan", {"tire": stop["tire"]})
+	if car.status == Car.Status.RACING:
+		_queue_planned_stop(car)
+
+
+## Lines up the stop planned for the lap that is starting, if there is one.
+func _queue_planned_stop(car: Car) -> void:
+	if not car.follow_plan or car.pit_tire >= 0 or not _can_still_pit(car):
+		return
+	for stop in car.plan:
+		if stop["lap"] == car.laps_done + 1 and not (car.stops > 0 and _last_pit_lap(car) == stop["lap"]):
+			car.pit_tire = Rules.tire_index(stop["tire"], Rules.Tire.STEADY)
+			car.pit_quick = false
+			car.pit_planned = true
+			_log("pit_planned", car.index, -1, "plan", {"tire": stop["tire"]})
+
+
+func _last_pit_lap(car: Car) -> int:
+	return floori(car.pit_from / track.length) + 1
+
+
+## A stop the player called takes the place of one planned for the next lap or two.
+func _drop_replaced_stops(car: Car) -> void:
+	if car.pit_planned:
+		return
+	var made := _last_pit_lap(car)
+	var kept: Array[Dictionary] = []
+	for stop in car.plan:
+		if stop["lap"] > made and stop["lap"] <= made + 2:
+			_log("plan_dropped", car.index, -1, "call", stop.duplicate())
+		else:
+			kept.append(stop)
+	car.plan = kept
 
 
 func _finish(car: Car, when: float) -> void:
@@ -518,7 +569,7 @@ func _finish(car: Car, when: float) -> void:
 		flag_time = when
 	car.done = true
 	car.finish_time = when
-	car.passing = -1
+	_end_pass(car)
 	_log("finish", car.index)
 
 
@@ -565,7 +616,7 @@ func _test_luck(car: Car) -> void:
 
 func _slip(car: Car, seconds: float, why: String, other: int = -1) -> void:
 	car.delay += seconds
-	car.passing = -1
+	_end_pass(car)
 	if seconds > 1.9:
 		car.wear += 0.05
 	_log("mistake", car.index, other, why, {"seconds": snappedf(seconds, 0.1)})
@@ -574,6 +625,7 @@ func _slip(car: Car, seconds: float, why: String, other: int = -1) -> void:
 func _retire(car: Car, cause: String, why: String) -> void:
 	car.status = Car.Status.OUT
 	car.dnf_cause = cause
+	car.finish_time = t
 	car.speed = 0.0
 	car.passing = -1
 	car.pit_tire = -1
@@ -590,7 +642,7 @@ func _call_safety_car(why: String, index: int) -> void:
 	safety_car = true
 	safety_car_since = t
 	for car in cars:
-		car.passing = -1
+		_end_pass(car)
 	_log("safety_car_out", index, -1, why)
 
 
@@ -598,10 +650,13 @@ func _call_safety_car(why: String, index: int) -> void:
 
 func _try_passing(car: Car, before: float, after: float) -> void:
 	if safety_car or car.delay > 0.0:
-		car.passing = -1
 		return
 	if car.passing >= 0:
 		_continue_pass(car)
+		return
+	var slipped := _slipped_ahead(car)
+	if slipped != null:
+		_begin_pass(car, slipped, "mistake")
 		return
 	if car.gap_m > car.speed * 0.8 + 6.0 or after <= 0.0:
 		return
@@ -637,29 +692,45 @@ func _try_passing(car: Car, before: float, after: float) -> void:
 		_slip(target, 1.2, "contact", car.index)
 
 
-func _begin_pass(car: Car, target: Car) -> void:
+func _begin_pass(car: Car, target: Car, why: String = "") -> void:
 	car.passing = target.index
 	car.pass_time = 0.0
+	car.pass_why = why
+
+
+## Stops passing. If the car did get ahead, that counts as an overtake.
+func _end_pass(car: Car) -> void:
+	if car.passing < 0:
+		return
+	var target := cars[car.passing]
+	car.passing = -1
+	if target.status != Car.Status.RACING or car.dist <= target.dist or car.dist - target.dist > track.length * 0.5:
+		return
+	var why := car.pass_why
+	if target.yield_to == car.index:
+		target.yield_to = -1
+		target.orders_against += 1
+		why = "order"
+	_log("overtake", car.index, target.index, why if why != "" else _why_faster(car, target))
+
+
+## A car recovering from a mistake can be driven straight past, by a teammate under a hold order too.
+func _slipped_ahead(car: Car) -> Car:
+	for other in cars:
+		if other.delay > 0.6 and other != car and other.status == Car.Status.RACING and not other.done:
+			var gap := other.dist - car.dist
+			if gap > 0.0 and gap < car.speed + 6.0:
+				return other
+	return null
 
 
 func _continue_pass(car: Car) -> void:
 	var target := cars[car.passing]
 	car.pass_time += DT
 	target.yield_time = DT * 1.5
-	if target.status != Car.Status.RACING:
-		car.passing = -1
-		return
 	var lead := fposmod(car.dist - target.dist + track.length * 0.5, track.length) - track.length * 0.5
-	if lead > 9.0:
-		car.passing = -1
-		if car.dist > target.dist:
-			var order := target.yield_to == car.index
-			if order:
-				target.yield_to = -1
-				target.orders_against += 1
-			_log("overtake", car.index, target.index, "order" if order else _why_faster(car, target))
-	elif car.pass_time > 9.0:
-		car.passing = -1
+	if target.status != Car.Status.RACING or lead > 9.0 or car.pass_time > 9.0:
+		_end_pass(car)
 
 
 ## The biggest reason one car is quicker than another right now.
@@ -678,16 +749,16 @@ func _why_faster(car: Car, other: Car) -> String:
 
 # --- Pit lane ---------------------------------------------------------------------------------
 
-func _enter_pits(car: Car, entry: float) -> void:
+func _enter_pits(car: Car, entry: float, time_left: float) -> void:
 	_use_up(car, entry - car.dist)
 	car.status = Car.Status.PIT_LANE
-	car.dist = entry
 	car.pit_from = entry
-	car.pit_m = 0.0
+	car.pit_m = track.pit_limit * time_left
+	car.dist = entry + car.pit_m / track.pit_length * track.pit_track_m
 	car.pit_wait = -1.0
 	car.pit_time_in = t
 	car.speed = track.pit_limit
-	car.passing = -1
+	_end_pass(car)
 	car.held_time = 0.0
 	_log("pit_in", car.index, -1, "plan" if car.pit_planned else "call",
 		{"tire": Rules.TIRES[car.tire], "wear": snappedf(car.wear, 0.01), "position": car.position})
@@ -700,6 +771,11 @@ func _drive_pit_lane(car: Car) -> void:
 		if car.pit_wait <= 0.0:
 			car.status = Car.Status.PIT_LANE
 			car.pit_wait = 0.0
+			if floori(car.dist / track.length) == floori(car.pit_from / track.length):
+				# The lap is not over yet, and it was driven on the old set.
+				car.old_tire = car.tire
+				car.old_wear = car.wear
+				car.old_age = car.tire_age + 1
 			car.tire = car.pit_tire
 			car.pit_tire = -1
 			car.wear = 0.0
@@ -727,7 +803,7 @@ func _drive_pit_lane(car: Car) -> void:
 	var before := car.dist
 	car.pit_m += moved
 	if car.pit_m >= track.pit_length:
-		car.dist = car.pit_from + track.pit_track_m
+		car.dist = car.pit_from + track.pit_track_m + car.pit_m - track.pit_length
 		car.status = Car.Status.RACING
 		car.checkpoint = floori(car.dist / track.length * CHECKPOINTS)
 		car.lap_lost[Rules.Loss.PIT] += t - car.pit_time_in - _pit_road_time
@@ -739,6 +815,9 @@ func _drive_pit_lane(car: Car) -> void:
 		_sort_race()
 		_log("pit_out", car.index, -1, "",
 			{"tire": Rules.TIRES[car.tire], "position": car.position, "lane_time": snappedf(t - car.pit_time_in, 0.1)})
+		if not car.done:
+			_drop_replaced_stops(car)
+			_queue_planned_stop(car)
 
 
 ## True if `first` is ahead of `second` in the queue for their shared box.
@@ -816,6 +895,8 @@ static func _sort_down(order: Array[int], keys: PackedFloat64Array) -> void:
 
 
 func _log(type: String, index: int = -1, other: int = -1, reason: String = "", data: Dictionary = {}) -> void:
+	if is_finished() and type != "finish":
+		return  # the race is over; its record is closed
 	var event := {"t": t, "lap": 1, "type": type, "car_id": ""}
 	if index >= 0:
 		event["car_id"] = cars[index].car_id
@@ -835,19 +916,26 @@ func _log(type: String, index: int = -1, other: int = -1, reason: String = "", d
 
 ## Everything the live view draws, smooth at any moment between steps.
 func state() -> Dictionary:
-	var part := clampf(_pending / DT, 0.0, 1.0) if not is_finished() else 1.0
+	var part := clampf(_pending / DT, 0.0, 1.0)
 	var list: Array[Dictionary] = []
 	var lead := cars[_leader()]
+	var now := maxf(0.0, t - DT + part * DT) if tick > 0 else 0.0
+	# Once the winner is home, gaps run from the moment it crossed the line, not from its slow-down lap.
 	var lead_clock := track.clock_at(_smooth_dist(lead, part))
-	var clock_ahead := lead_clock
+	if lead.done:
+		lead_clock = laps * track.lap_time + maxf(0.0, now - lead.finish_time)
+	var gap_before := 0.0
 	for index in _race_order:
 		var car := cars[index]
 		var at := _smooth_dist(car, part)
-		var clock := track.clock_at(at)
 		var status := STATUS_NAMES[car.status]
 		if car.done and car.status == Car.Status.RACING:
 			status = "finished"
-		var running := car.status != Car.Status.OUT
+		var gap := 0.0
+		if car.done:
+			gap = car.finish_time - lead.finish_time + (laps - car.laps_done) * track.lap_time
+		elif car.status != Car.Status.OUT:
+			gap = maxf(0.0, lead_clock - track.clock_at(at))
 		var per_lap := _wear_per_lap(car)
 		var left := maxf(0.0, (0.95 - car.wear) / per_lap)
 		var spread := (0.34 - car.engineer * 0.0028) * (0.6 if car.engineer_trait == "tire_reader" else 1.0)
@@ -860,8 +948,7 @@ func state() -> Dictionary:
 			"speed": lerpf(car.from_speed, car.speed, part), "status": status,
 			"tire": Rules.TIRES[car.tire], "tire_wear": clampf(car.wear, 0.0, 1.0), "tire_age": car.tire_age,
 			"fuel_laps": car.fuel, "pace": Rules.PACES[car.pace], "stops": car.stops,
-			"gap_leader_s": maxf(0.0, lead_clock - clock) if running and not car.done else 0.0,
-			"gap_ahead_s": maxf(0.0, clock_ahead - clock) if running and not car.done else 0.0,
+			"gap_leader_s": gap, "gap_ahead_s": maxf(0.0, gap - gap_before),
 			"last_lap_s": car.last_lap, "best_lap_s": car.best_lap,
 			"tire_laps_low": maxf(0.0, guess / (1.0 + spread)), "tire_laps_high": guess * (1.0 + spread),
 			"pit_m": car.pit_m if car.status in [Car.Status.PIT_LANE, Car.Status.PIT_BOX] else -1.0,
@@ -870,9 +957,9 @@ func state() -> Dictionary:
 			"trouble": car.trouble, "heat": car.heat, "mistake": car.delay > 0.0,
 			"passing_id": cars[car.passing].car_id if car.passing >= 0 else "",
 		})
-		clock_ahead = clock
+		gap_before = gap
 	return {
-		"t": maxf(0.0, t - DT + part * DT) if tick > 0 else 0.0,
+		"t": now,
 		"lap": clampi(lead.laps_done + 1, 1, laps), "laps": laps,
 		"phase": "finished" if is_finished() else ("racing" if tick > 2 else "grid"),
 		"rain": rain, "wetness": wetness, "safety_car": safety_car, "pit_loss_s": pit_loss, "cars": list,
@@ -917,19 +1004,20 @@ func result() -> Dictionary:
 		var out := car.status == Car.Status.OUT
 		if car.grid == 1:
 			pole = car.driver_id
-		if car.best_lap > 0.0 and car.best_lap < fastest_time:
+		if not out and car.best_lap > 0.0 and car.best_lap < fastest_time:
 			fastest_time = car.best_lap
 			fastest = car.driver_id
 		rows.append({
 			"position": car.position, "car_id": car.car_id, "team_id": car.team_id, "driver_id": car.driver_id,
 			"status": "retired" if out else "finished", "laps": car.laps_done,
-			"time": car.finish_time if car.done else t, "best_lap": car.best_lap, "grid": car.grid,
+			"time": car.finish_time, "best_lap": car.best_lap, "grid": car.grid,
 			"dnf": out, "dnf_cause": car.dnf_cause, "orders_against": car.orders_against, "stops": car.stops,
 		})
 	return {
 		"race_id": str(setup.get("race_id", "")), "track_id": track.id, "classification": rows,
 		"pole_driver_id": pole, "fastest_lap_driver_id": fastest,
 		"events": events.duplicate(true), "lap_log": lap_log.duplicate(true), "weather": weather.to_dict(),
+		"wet": lap_log.any(func(row: Dictionary) -> bool: return row["wetness"] > 0.25),
 	}
 
 

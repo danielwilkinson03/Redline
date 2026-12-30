@@ -115,6 +115,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 | `call` | The player's command, in data |
 | `pit_call` | A rival decided to stop. Reason: `tires`, `weather` or `safety_car` |
 | `pit_planned` | A stop from the car's `plan` is due this lap. `cancel_pit` calls it off |
+| `plan_dropped` | A stop the player called replaced one planned for the next lap or two |
 | `pit_in`, `pit_stop`, `pit_out` | Data: position, tires, seconds stopped, time in the lane. A `pit_stop` with reason `crew_error` went wrong |
 | `order_refused`, `order_held` | A driver ignored `let_by`, or a faster one was held behind a teammate |
 | `sent_out`, `flying_lap`, `lap_set` | Qualifying |
@@ -124,6 +125,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - `classification`, winner first: `{position, car_id, team_id, driver_id, status, laps, time, best_lap, grid, dnf, dnf_cause, orders_against, points?}`
 - `lap_log`: one row per car per lap: `{car_id, lap, t, time, position, tire, tire_age, wear, pace, fuel, wetness, lost}`. `lost` is seconds lost to each cause that lap (`tires, surface, pace, fuel, traffic, mistake, trouble, pit, safety_car, setup`); below 0 is time gained.
 - `weather`: the real weather, `{showers: [{start, end, intensity}], start_wetness, drying_rate}`. Forecasts are made from it by adding honest uncertainty. Never show it before the race is over.
+- `wet`: true if the track was wet enough to matter
 - `core/race` leaves out `points`. `core/career` adds it before passing the result to `core/team`.
 
 ### save

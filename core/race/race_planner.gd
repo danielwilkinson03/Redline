@@ -5,11 +5,11 @@ extends RefCounted
 ## it never looks at coming rain, failures or safety cars.
 
 const Rules := preload("res://core/race/race_rules.gd")
-const TrackModel := preload("res://core/race/track_model.gd")
+const RoadModel := preload("res://core/race/track_model.gd")
 
 
 ## cost[n] = seconds lost to tires over n laps, starting from the given wear.
-static func stint_costs(track: TrackModel, tire: int, wear: float, wear_factor: float, wetness: float, laps: int) -> PackedFloat32Array:
+static func stint_costs(track: RoadModel, tire: int, wear: float, wear_factor: float, wetness: float, laps: int) -> PackedFloat32Array:
 	var costs := PackedFloat32Array([0.0])
 	var per_lap: float = Rules.wear_per_m(tire, track.tire_wear, track.race_m) * track.length \
 		* wear_factor * Rules.surface_wear(tire, wetness)
@@ -23,7 +23,7 @@ static func stint_costs(track: TrackModel, tire: int, wear: float, wear_factor: 
 
 ## Best way to run `laps` laps from the end of a pit stop.
 ## Returns {cost: [...], tire: [...], stint: [...]}, each indexed by laps left.
-static func fresh_plans(track: TrackModel, wear_factor: float, wetness: float, laps: int, stop_cost: float) -> Dictionary:
+static func fresh_plans(track: RoadModel, wear_factor: float, wetness: float, laps: int, stop_cost: float) -> Dictionary:
 	var tables: Array[PackedFloat32Array] = []
 	for tire in 3:
 		tables.append(stint_costs(track, tire, 0.0, wear_factor, wetness, laps))
@@ -50,7 +50,7 @@ static func fresh_plans(track: TrackModel, wear_factor: float, wetness: float, l
 
 ## From a car's present state: {stint, tire, cost, stay_cost}. stint = laps until the next stop,
 ## or 0 for no more stops. `late_bias` adds seconds for each lap a stop is put off.
-static func best_from_here(track: TrackModel, tire: int, wear: float, wear_factor: float, wetness: float,
+static func best_from_here(track: RoadModel, tire: int, wear: float, wear_factor: float, wetness: float,
 		laps_left: int, stop_cost_now: float, stop_cost: float, late_bias: float = 0.0) -> Dictionary:
 	var here := stint_costs(track, tire, wear, wear_factor, wetness, laps_left)
 	var fresh := fresh_plans(track, wear_factor, wetness, laps_left, stop_cost)
@@ -66,7 +66,7 @@ static func best_from_here(track: TrackModel, tire: int, wear: float, wear_facto
 
 ## One suggested plan for each starting tire, quickest first:
 ## [{start_tire, stops: [{lap, tire}], cost}]. cost is seconds against fresh steady tires all race.
-static func suggest(track: TrackModel, laps: int, wear_factor: float, wetness: float, stop_cost: float) -> Array[Dictionary]:
+static func suggest(track: RoadModel, laps: int, wear_factor: float, wetness: float, stop_cost: float) -> Array[Dictionary]:
 	var fresh := fresh_plans(track, wear_factor, wetness, laps, stop_cost)
 	var plans: Array[Dictionary] = []
 	for tire in 3:

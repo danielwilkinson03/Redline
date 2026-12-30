@@ -75,3 +75,16 @@ func test_leaving_and_resuming_changes_nothing() -> void:
 		sim = QualifyingSim.from_dict(bytes_to_var(var_to_bytes(sim.to_dict())))
 	check_equal(Field.fingerprint(sim.result()), Field.fingerprint(whole.result()))
 	check(QualifyingSim.from_dict({}) == null, "a damaged save is refused")
+
+
+func test_cars_never_jump_sideways() -> void:
+	var sim := QualifyingSim.create(_setup())
+	var before := {}
+	var worst := 0.0
+	for i in 60 * 120:
+		sim.advance(1.0 / 60.0)
+		for car: Dictionary in sim.state()["cars"]:
+			if car["on_track"]:
+				worst = maxf(worst, absf(car["lateral"] - before.get(car["car_id"], car["lateral"])))
+			before[car["car_id"]] = car["lateral"]
+	check_between(worst, 0.001, 0.05)

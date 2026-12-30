@@ -132,27 +132,35 @@ func test_damaged_saves_are_refused() -> void:
 	check(RaceSim.from_dict(bare_car) == null, "a car with a part missing")
 
 
-func test_cars_move_smoothly() -> void:
+func test_cars_move_smoothly_all_race() -> void:
+	# Sampled 60 times a second, as the live view does. The middle of the race is fast-forwarded.
 	var sim := RaceSim.create(_dry())
 	var length := sim.track.length
 	var before := {}
-	var worst := 0.0
-	var frame := 1.0 / 60.0
-	for i in 60 * 200:
-		sim.advance(frame)
-		if i > 60 * 20 and i < 60 * 100:
+	var sideways := 0.0
+	while sim.flag_time < 0.0 or sim.t < sim.flag_time + 45.0:
+		if sim.t > 25.0 and sim.t < 90.0 or sim.t > 200.0 and sim.flag_time < 0.0 and sim.cars[sim._leader()].laps_done < sim.laps - 1:
+			sim.advance(1.0)
 			before = {}
 			continue
+		sim.advance(1.0 / 60.0)
 		for car: Dictionary in sim.state()["cars"]:
 			var id: String = car["car_id"]
-			if before.has(id):
+			if before.has(id) and car["status"] != "out":
 				var moved := fposmod(car["lap_m"] - before[id][0] + 50.0, length) - 50.0
-				if moved < -0.01 or moved > 2.6:
-					check(false, "%s jumped %.2f m at %.1f s (%s)" % [id, moved, sim.t, car["status"]])
+				if absf(moved - car["speed"] / 60.0) > 0.4 or moved < -0.001:
+					check(false, "%s moved %.2f m at %.1f m/s, %.2f s (%s)" % [id, moved, car["speed"], sim.t, car["status"]])
 					return
-				worst = maxf(worst, absf(car["lateral"] - before[id][1]))
+				sideways = maxf(sideways, absf(car["lateral"] - before[id][1]))
 			before[id] = [car["lap_m"], car["lateral"]]
-	check_between(worst, 0.0, 0.05, "sideways step in one frame")
+	check_between(sideways, 0.0, 0.05, "sideways step in one frame")
+
+
+func test_nothing_counts_after_the_finish() -> void:
+	var sim := _run(Field.setup(4, "mirewater"))
+	var result := Field.fingerprint(sim.result())
+	sim.advance(200.0)
+	check_equal(Field.fingerprint(sim.result()), result)
 
 
 func test_calls_are_checked() -> void:
@@ -237,7 +245,7 @@ func test_hold_order_stops_teammates_racing() -> void:
 		check(sim.command({"type": "order", "car_id": "t2_1", "value": "hold"}), "order taken")
 		sim.run_to_end()
 		var broken := sim.events.filter(func(e: Dictionary) -> bool:
-			return e["type"] == "overtake" and e["car_id"].begins_with("t2_") and e["other_id"].begins_with("t2_"))
+			return e["type"] == "overtake" and e["car_id"].begins_with("t2_") and e["other_id"].begins_with("t2_") and e["reason"] != "mistake")
 		check(broken.is_empty(), "teammates passed each other in seed %d" % race_seed)
 
 
@@ -352,3 +360,108 @@ func test_events_are_handed_over_once() -> void:
 	check(sim.take_events().is_empty(), "nothing new")
 	sim.run_to_end()
 	check_equal(first.size() + sim.take_events().size(), sim.events.size())
+
+
+func test_repeating_a_call_while_paused_changes_nothing() -> void:
+	var setup := _dry()
+	Field.give_player(setup, 0)
+	var sim := RaceSim.create(setup)
+	sim.advance(100.0)
+	sim.command({"type": "pace", "car_id": "t1_1", "value": "save"})
+	var heat := sim.cars[0].heat
+	var lost := sim.cars[0].lap_lost.duplicate()
+	for i in 50:
+		sim.command({"type": "pace", "car_id": "t1_1", "value": "save"})
+	check_equal(sim.cars[0].heat, heat, "engine heat")
+	check_equal(sim.cars[0].lap_lost, lost, "time lost")
+
+
+func test_a_stop_can_be_planned_for_any_lap() -> void:
+	var setup := _dry()
+	Field.give_player(setup, 0, "steady", [{"lap": 1, "tire": "sprint"}, {"lap": 2, "tire": "steady"}])
+	var sim := _run(setup)
+	var laps: Array = sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "pit_in" and e["car_id"] == "t1_1") \
+		.map(func(e: Dictionary) -> int: return e["lap"])
+	check_equal(laps, [1, 2])
+
+
+func test_a_called_stop_replaces_the_next_planned_one() -> void:
+	var setup := _dry()
+	Field.give_player(setup, 0, "steady", [{"lap": 4, "tire": "sprint"}, {"lap": 9, "tire": "sprint"}])
+	var sim := RaceSim.create(setup)
+	while sim.cars[0].laps_done < 2:
+		sim.advance(1.0)
+	sim.command({"type": "pit", "car_id": "t1_1", "tire": "steady"})
+	sim.run_to_end()
+	check_equal(_row(sim, "t1_1")["stops"], 2, "laps 3 and 9 only")
+	check(sim.events.any(func(e: Dictionary) -> bool: return e["type"] == "plan_dropped"), "the player is told")
+
+
+func test_gaps_hold_still_after_the_finish() -> void:
+	var sim := RaceSim.create(_dry())
+	while sim.flag_time < 0.0:
+		sim.advance(0.25)
+	sim.advance(12.0)
+	var early := {}
+	for car: Dictionary in sim.state()["cars"]:
+		if car["status"] == "finished":
+			early[car["car_id"]] = car["gap_leader_s"]
+	check(early.size() > 2, "several home")
+	sim.run_to_end()
+	for car: Dictionary in sim.state()["cars"]:
+		if early.has(car["car_id"]):
+			check_near(car["gap_leader_s"], early[car["car_id"]], 0.0001, "gap stays put")
+	check(sim.state()["cars"][2]["gap_leader_s"] > 0.0, "third is behind the winner")
+
+
+func test_lap_log_credits_the_tires_the_lap_was_driven_on() -> void:
+	var setup := _dry()
+	Field.give_player(setup, 0, "steady", [{"lap": 5, "tire": "sprint"}])
+	var rows := _run(setup).lap_log.filter(func(row: Dictionary) -> bool: return row["car_id"] == "t1_1")
+	check_equal(rows[4]["tire"], "steady")
+	check_equal(rows[4]["tire_age"], 5)
+	check(rows[4]["wear"] > rows[3]["wear"], "worn tires on the lap into the pits")
+	check_equal(rows[5]["tire"], "sprint")
+	check_equal(rows[5]["tire_age"], 1)
+
+
+func test_places_lost_on_the_road_are_all_logged() -> void:
+	# Replays the overtakes and checks that they explain each change of order between two running cars.
+	for race_seed in [3, 8]:
+		var sim := RaceSim.create(_dry(race_seed))
+		sim.advance(10.0)
+		var place := {}
+		var missed := 0
+		var changes := 0
+		while sim.flag_time < 0.0:
+			for car in sim.cars:
+				place[car.index] = car.dist
+			var seen := sim.events.size()
+			sim.advance(10.0)
+			var fresh := sim.events.slice(maxi(0, seen - 12))
+			for a in sim.cars:
+				for b in sim.cars:
+					if a == b or a.status != 0 or b.status != 0 or a.tire_m < 1500.0 or b.tire_m < 1500.0:
+						continue
+					if place[a.index] < place[b.index] and a.dist > b.dist + 10.0:
+						changes += 1
+						if not fresh.any(func(e: Dictionary) -> bool:
+								return e["type"] == "overtake" and e["car_id"] == a.car_id and e["other_id"] == b.car_id):
+							missed += 1
+		check(changes > 20, "some passes to check")
+		check(missed <= changes / 20, "%d of %d passes not logged" % [missed, changes])
+
+
+func test_hold_stops_a_pass_already_under_way() -> void:
+	var sim := RaceSim.create(_dry())
+	sim.advance(60.0)
+	sim.cars[2].passing = 3
+	sim.command({"type": "order", "car_id": "t2_2", "value": "hold"})
+	check_equal(sim.cars[2].passing, -1)
+
+
+func test_fastest_lap_goes_to_a_finisher() -> void:
+	var sim := _run(_dry())
+	sim.cars[7].status = 3
+	sim.cars[7].best_lap = 1.0
+	check(sim.result()["fastest_lap_driver_id"] != sim.cars[7].driver_id, "a retired car cannot hold it")

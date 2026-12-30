@@ -28,6 +28,7 @@ var pit_exit: float
 var pit_track_m: float  # road distance the pit lane replaces
 var pit_length: float
 var pit_limit: float
+var pit_side: float  # 1 when the lane is on the right, -1 on the left
 var box_first: float
 var box_gap: float
 
@@ -68,6 +69,7 @@ func _init(track: Dictionary) -> void:
 	pit_track_m = fposmod(pit_exit - pit_entry, length)
 	pit_length = maxf(50.0, float(pit.get("length_m", pit_track_m)))
 	pit_limit = maxf(10.0, float(pit.get("speed_limit_kph", 80.0)) / 3.6)
+	pit_side = -1.0 if pit.get("side", "right") == "left" else 1.0
 	box_first = float(pit.get("box_first_m", pit_length * 0.3))
 	box_gap = float(pit.get("box_gap_m", pit_length * 0.04))
 

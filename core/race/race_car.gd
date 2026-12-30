@@ -8,8 +8,8 @@ enum Status { RACING, PIT_LANE, PIT_BOX, OUT }
 ## Everything that changes during a race. Only these are saved; the rest comes from the setup.
 const SAVED: Array[String] = [
 	"dist", "speed", "from_dist", "from_speed", "lateral", "from_lateral", "status", "done", "finish_time",
-	"tire", "wear", "tire_age", "tire_m", "fuel", "fuel_short", "pace", "base_loss",
-	"delay", "delay_total", "trouble", "heat", "yield_time", "passing", "pass_time", "held_time", "gap_m",
+	"tire", "wear", "tire_age", "tire_m", "old_tire", "old_wear", "old_age", "fuel", "fuel_short", "pace", "base_loss",
+	"delay", "delay_total", "trouble", "heat", "yield_time", "passing", "pass_time", "pass_why", "held_time", "gap_m",
 	"pit_tire", "pit_quick", "pit_planned", "pit_from", "pit_m", "pit_wait", "pit_time_in", "stops", "worn_told",
 	"laps_done", "lap_started", "last_lap", "best_lap", "yield_to", "yield_until", "orders_against",
 	"order_counted", "dnf_cause", "position", "checkpoint", "follow_plan", "grid",
@@ -58,6 +58,10 @@ var tire: int
 var wear: float
 var tire_age: int
 var tire_m: float
+# The set just taken off, until the lap it was used on is logged. -1 when there is none.
+var old_tire: int = -1
+var old_wear: float
+var old_age: int
 var fuel: float
 var fuel_short: bool
 var pace: int = Rules.Pace.STEADY
@@ -69,6 +73,7 @@ var heat: float = 0.45
 var yield_time: float
 var passing: int = -1
 var pass_time: float
+var pass_why: String = ""
 var held_time: float
 var gap_m: float = 1.0e6
 var pit_tire: int = -1

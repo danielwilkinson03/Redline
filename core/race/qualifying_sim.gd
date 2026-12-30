@@ -6,7 +6,7 @@ extends RefCounted
 
 const Rolls := preload("res://core/race/race_rolls.gd")
 const Rules := preload("res://core/race/race_rules.gd")
-const TrackModel := preload("res://core/race/track_model.gd")
+const RoadModel := preload("res://core/race/track_model.gd")
 const WeatherModel := preload("res://core/race/weather_model.gd")
 
 const SAVE_VERSION := 1
@@ -19,7 +19,7 @@ const PHASES: Array[String] = ["garage", "out_lap", "flying", "in_lap", "done"]
 enum Phase { GARAGE, OUT_LAP, FLYING, IN_LAP, DONE }
 
 var setup: Dictionary
-var track: TrackModel
+var track: RoadModel
 var weather: WeatherModel
 var session_seed: int
 var duration: float
@@ -48,7 +48,7 @@ static func create(race_setup: Dictionary) -> QualifyingSim:
 		sim._cars.append({
 			"phase": Phase.GARAGE, "dist": 0.0, "from": 0.0, "speed": 0.0, "tire": -1, "pace": Rules.Pace.STEADY,
 			"time": 0.0, "lap_from": 0.0, "traffic": 0.0, "mistake": 0.0, "delay": 0.0, "sent_at": -1.0,
-			"wetness": 0.0, "slip_at": -1.0,
+			"wetness": 0.0, "slip_at": -1.0, "lateral": 0.6, "from_lateral": 0.6,
 			"go_at": sim._planned_time(i),
 		})
 	return sim
@@ -57,7 +57,7 @@ static func create(race_setup: Dictionary) -> QualifyingSim:
 func _prepare(race_setup: Dictionary) -> void:
 	setup = race_setup
 	session_seed = (int(setup["seed"]) ^ SALT) & 0xffffffff
-	track = TrackModel.new(setup["track"])
+	track = RoadModel.new(setup["track"])
 	duration = track.lap_time * SESSION_LAPS
 	last_call = duration - _out_lap_m() / track.length * track.lap_time / SLOW_LAP - 2.0
 	weather = WeatherModel.create(session_seed, track.weather, duration, track.drying_rate)
@@ -90,10 +90,8 @@ func _planned_time(i: int) -> float:
 
 
 func advance(seconds: float) -> void:
-	if is_finished():
-		return
 	_pending += maxf(0.0, seconds)
-	while _pending >= DT and not is_finished():
+	while _pending >= DT:
 		_pending -= DT
 		_step()
 
@@ -158,6 +156,8 @@ func _step() -> void:
 	for i in _cars.size():
 		var car := _cars[i]
 		car["from"] = car["dist"]
+		car["from_lateral"] = car["lateral"]
+		car["lateral"] = move_toward(car["lateral"], 0.0 if car["phase"] == Phase.FLYING else 0.6, 0.1)
 		if car["phase"] == Phase.GARAGE:
 			var rival: bool = not _fixed[i]["is_player"]
 			# Rivals hurry out when the first drops fall, and everyone goes at the last call.
@@ -262,6 +262,8 @@ func _order() -> Array[int]:
 
 
 func _log(type: String, i: int = -1, reason: String = "", data: Dictionary = {}) -> void:
+	if is_finished() and type != "lap_set":
+		return  # the session is over; its record is closed
 	var event := {"t": t, "lap": 1, "type": type, "car_id": _fixed[i]["car_id"] if i >= 0 else ""}
 	if reason != "":
 		event["reason"] = reason
@@ -272,7 +274,7 @@ func _log(type: String, i: int = -1, reason: String = "", data: Dictionary = {})
 
 ## See "qualifying_state" in docs/ARCHITECTURE.md.
 func state() -> Dictionary:
-	var part := clampf(_pending / DT, 0.0, 1.0) if not is_finished() else 1.0
+	var part := clampf(_pending / DT, 0.0, 1.0)
 	var list: Array[Dictionary] = []
 	var order := _order()
 	var best: float = _cars[order[0]]["time"]
@@ -284,7 +286,7 @@ func state() -> Dictionary:
 		list.append({
 			"car_id": _fixed[i]["car_id"], "driver_id": _fixed[i]["driver_id"], "team_id": _fixed[i]["team_id"],
 			"position": place + 1, "phase": PHASES[car["phase"]], "on_track": on_track,
-			"lap_m": fposmod(at, track.length) if on_track else 0.0, "lateral": 0.0 if car["phase"] == Phase.FLYING else 0.6,
+			"lap_m": fposmod(at, track.length) if on_track else 0.0, "lateral": lerpf(car["from_lateral"], car["lateral"], part),
 			"speed": car["speed"], "tire": Rules.TIRES[car["tire"]] if car["tire"] >= 0 else "",
 			"pace": Rules.PACES[car["pace"]], "time_s": car["time"],
 			"gap_best_s": car["time"] - best if car["time"] > 0.0 else 0.0,
@@ -360,7 +362,7 @@ static func from_dict(saved: Dictionary) -> QualifyingSim:
 	sim._prepare((d["setup"] as Dictionary).duplicate(true))
 	for saved_car: Variant in d["cars"]:
 		if not saved_car is Dictionary or not saved_car.has_all(["phase", "dist", "from", "speed", "tire", "pace", "time",
-				"lap_from", "traffic", "mistake", "delay", "sent_at", "wetness", "slip_at", "go_at"]):
+				"lap_from", "traffic", "mistake", "delay", "sent_at", "wetness", "slip_at", "go_at", "lateral", "from_lateral"]):
 			return null
 		var car: Dictionary = saved_car.duplicate()
 		for whole: String in ["phase", "tire", "pace"]:
