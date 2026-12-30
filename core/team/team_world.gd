@@ -39,12 +39,12 @@ static func create(world_seed: int, series: Array, world: Dictionary = {}) -> Te
 	var w := TeamWorld.new(world_seed)
 	w.state = {
 		"version": SAVE_VERSION, "next_id": 1, "season": 1, "week": 0,
-		"season_weeks": TeamBalance.DEFAULT_SEASON_WEEKS, "season_races": TeamBalance.DEFAULT_SEASON_RACES,
+		"season_weeks": TeamBalance.DEFAULT_SEASON_WEEKS,
 		"player_team_id": "", "series": {}, "teams": {}, "drivers": {}, "staff": {},
 		"sponsor_book": [], "names": {},
 	}
 	for entry: Dictionary in series:
-		w.state.series[entry.id] = {"tier": int(entry.tier)}
+		w.state.series[entry.id] = {"tier": int(entry.tier), "races": int(entry.get("races", TeamBalance.DEFAULT_SEASON_RACES))}
 	WorldSetup.fill(w, series, world)
 	for team: Dictionary in w.state.teams.values():
 		SponsorRules.new_offers(w, team)
@@ -66,8 +66,8 @@ func player_team_id() -> String:
 func season_weeks() -> int:
 	return state.season_weeks
 
-func season_races() -> int:
-	return state.season_races
+func season_races(series_id: String) -> int:
+	return state.series[series_id].races
 
 func week() -> int:
 	return state.week
@@ -157,7 +157,7 @@ func race_entries(for_team_ids: Array) -> Array:
 				who.nerve = minf(100.0, who.nerve + 6.0)
 			entries.append({
 				"car_id": t.cars[i].car_id, "team_id": t.id, "team_name": t.name, "color": t.colors.ribbon,
-				"is_player": t.id == state.player_team_id, "driver_id": d.id, "rating": car_rating(t, i),
+				"paint": t.colors.primary, "trim": t.colors.secondary, "is_player": t.id == state.player_team_id, "driver_id": d.id, "rating": car_rating(t, i),
 				"driver": who, "car": CarRules.car_ratings(t, i),
 				"crew": {
 					"engineer": minf(100.0, staff_skill(t.id, "race_engineer") + 1.5 * BaseRules.level(t, "simulator")),
@@ -188,7 +188,7 @@ func on_race_result(result: Dictionary, ctx: Dictionary = {}) -> Array:
 	for row: Dictionary in rows:
 		var t := team(row.team_id)
 		var car := _car_index(row)
-		var purse := MoneyRules.race_purse(self, t.tier) / 2.0
+		var purse := MoneyRules.race_purse(self, t) / 2.0
 		MoneyRules.book(t, int(purse * TeamBalance.position_share(int(row.position), rows.size(), 1.6)), "race_prizes")
 		var dnf: bool = row.get("dnf", false)
 		if dnf:
@@ -220,7 +220,8 @@ func _car_index(row: Dictionary) -> int:
 
 # --- Time passing ---
 
-## ctx: {season, week, season_weeks, season_races, series_of?, player_team_id?}. Weeks count from 1.
+## ctx: {season, week, season_weeks, races_by_series: {series_id: count}, series_of?, player_team_id?}.
+## Weeks count from 1.
 func advance_week(ctx: Dictionary) -> Array:
 	_read_context(ctx)
 	if not ctx.has("week"):
@@ -241,9 +242,11 @@ func advance_week(ctx: Dictionary) -> Array:
 
 
 func _read_context(ctx: Dictionary) -> void:
-	for key: String in ["season", "week", "season_weeks", "season_races"]:
+	for key: String in ["season", "week", "season_weeks"]:
 		if ctx.has(key):
 			state[key] = int(ctx[key])
+	for series_id: String in ctx.get("races_by_series", {}):
+		state.series[series_id].races = int(ctx.races_by_series[series_id])
 	if ctx.has("player_team_id"):
 		state.player_team_id = ctx.player_team_id
 	for team_id: String in ctx.get("series_of", {}):

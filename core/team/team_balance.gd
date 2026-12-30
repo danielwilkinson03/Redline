@@ -25,7 +25,7 @@ const CAR_CEILING: Array[float] = [0.0, 56.0, 76.0, 98.0]
 const START_FACILITY: Array[int] = [0, 0, 2, 3]
 
 const UNIT := 1_000_000.0
-const DEFAULT_SEASON_WEEKS := 24
+const DEFAULT_SEASON_WEEKS := 26
 const DEFAULT_SEASON_RACES := 10
 
 # Average per team per season, multiplied by TIER_MONEY.

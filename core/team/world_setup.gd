@@ -19,13 +19,16 @@ static func fill(w: TeamWorld, series: Array, world: Dictionary) -> void:
 		var count := int(entry.get("team_count", mine.size()))
 		for n in range(mine.size(), count):
 			_made_up_team(w, entry.id, (float(n) / count + i * 0.03))
-	DriverRules.refill_market(w)
-	# A few experienced drivers looking for work, so the first market isn't only teenagers.
-	for tier: int in [1, 2, 3]:
-		for i in 3:
-			var skill := w.rng.randfn(TeamBalance.DRIVER_MEAN[tier] - 3.0, 4.0)
-			DriverRules.create(w, w.rng.randi_range(22, 33), skill, skill + w.rng.randf_range(0.0, 8.0))
+	if world.get("drivers", []).is_empty():
+		DriverRules.refill_market(w)
+		# A few experienced drivers looking for work, so the first market isn't only teenagers.
+		for tier: int in [1, 2, 3]:
+			for i in 3:
+				var skill := w.rng.randfn(TeamBalance.DRIVER_MEAN[tier] - 3.0, 4.0)
+				DriverRules.create(w, w.rng.randi_range(22, 33), skill, skill + w.rng.randf_range(0.0, 8.0))
 	StaffRules.refill_market(w)
+	for person: Dictionary in w.state.drivers.values() + w.state.staff.values():
+		person.erase("start_seasons")
 
 
 static func _blank_team(w: TeamWorld, id: String, name: String, series_id: String) -> Dictionary:
@@ -61,7 +64,8 @@ static func _build_cars(w: TeamWorld, team: Dictionary, ratings: Dictionary, dri
 static func _employ(w: TeamWorld, team: Dictionary, s: Dictionary) -> void:
 	s.team_id = team.id
 	s.salary = StaffRules.market_pay(s.skill)
-	s.seasons_left = w.rng.randi_range(1, 3)
+	s.seasons_left = s.get("start_seasons", w.rng.randi_range(1, 3))
+	s.erase("start_seasons")
 
 
 static func _made_up_team(w: TeamWorld, series_id: String, hue: float) -> void:
@@ -114,6 +118,7 @@ static func _given_staff(w: TeamWorld, given: Dictionary) -> void:
 	w.state.staff[given.id] = {
 		"id": given.id, "name": name, "role": given.role, "skill": float(given.skill),
 		"team_id": "", "salary": 0, "seasons_left": 0, "trait": given.get("trait", ""),
+		"start_seasons": clampi(int(given.get("contract_seasons", 1)), 1, 3),
 	}
 
 

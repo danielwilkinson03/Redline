@@ -13,7 +13,7 @@ static func new_offers(w: TeamWorld, team: Dictionary) -> void:
 		team.sponsors[slot] = {}
 		var pot: float = TeamBalance.money(TeamBalance.SPONSOR_POT, team.tier) * SLOT_SHARE[slot]
 		pot *= 0.75 + team.reputation / 200.0
-		var per_race := pot / w.season_races()
+		var per_race := pot / w.season_races(team.series_id)
 		team.sponsor_offers.append(_offer(w, team.tier, slot, "safe", per_race * w.rng.randf_range(0.92, 1.05), 0.0, {}))
 		var kinds := ["best_finish", "both_finish", "beat_rival", "season_position"]
 		for i in 2:

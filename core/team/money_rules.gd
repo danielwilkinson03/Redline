@@ -82,10 +82,10 @@ static func forecast(w: TeamWorld, team: Dictionary) -> Dictionary:
 	for amount: int in weekly_bills(w, team).values():
 		weekly += amount
 	var weeks_left := maxi(0, w.season_weeks() - w.week())
-	var races_left := maxi(0, w.season_races() - int(team.season_races))
+	var races_left := maxi(0, w.season_races(team.series_id) - int(team.season_races))
 	var rank := w.strength_rank(team.id)
 	var count := w.teams_in(team.series_id).size()
-	var purse := race_purse(w, team.tier) * TeamBalance.position_share(rank, count, 1.6)
+	var purse := race_purse(w, team) * TeamBalance.position_share(rank, count, 1.6)
 	var flat := 0
 	var bonus := 0
 	for slot: String in TeamBalance.SPONSOR_SLOTS:
@@ -111,5 +111,5 @@ static func spare(w: TeamWorld, team: Dictionary) -> int:
 
 
 ## Average purse for one team in one race.
-static func race_purse(w: TeamWorld, tier: int) -> float:
-	return TeamBalance.money(TeamBalance.RACE_PURSE, tier) / float(w.season_races())
+static func race_purse(w: TeamWorld, team: Dictionary) -> float:
+	return TeamBalance.money(TeamBalance.RACE_PURSE, team.tier) / float(w.season_races(team.series_id))

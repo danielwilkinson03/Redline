@@ -14,7 +14,7 @@ func before_each() -> void:
 
 
 func _week(week: int) -> Array:
-	return w.advance_week({"season": 1, "week": week, "season_weeks": 24, "season_races": 10})
+	return w.advance_week({"season": 1, "week": week, "season_weeks": 24, "races_by_series": {"low": 10}})
 
 
 func _free_driver(max_overall := 45.0, min_age := 22) -> Dictionary:
@@ -245,10 +245,11 @@ func test_debt_warns_then_finishes_the_team() -> void:
 
 func test_a_loan_is_repaid_with_interest() -> void:
 	var t := w.team(me)
+	_week(1)
 	var loan := w.take_loan(me)
 	check(loan.ok and not w.take_loan(me).ok, "one loan at a time")
 	for i in 24:
-		_week(i + 1)
+		_week(i + 2)
 	check_equal(t.loan, 0)
 	check_equal(t.ledger.loan, loan.amount - loan.owed)
 
@@ -275,3 +276,11 @@ func test_world_files_fill_the_world() -> void:
 	check_equal(entry.driver.nerve, 46.0, "a calm engineer steadies the driver")
 	check_equal(made.driver("cc").status, "free")
 	check_equal(made.team("paper").sponsor_offers[0].name, "Test Tea")
+
+
+func test_race_money_follows_each_series_calendar() -> void:
+	w.advance_week({"season": 1, "week": 1, "season_weeks": 26, "races_by_series": {"low": 8, "mid": 10, "top": 12}})
+	var low := MoneyRules.race_purse(w, w.team(me))
+	check_near(low * 8.0, TeamBalance.money(TeamBalance.RACE_PURSE, 1), 1.0)
+	var top: Dictionary = w.teams_in("top")[0]
+	check_near(MoneyRules.race_purse(w, top) * 12.0, TeamBalance.money(TeamBalance.RACE_PURSE, 3), 1.0)
