@@ -47,7 +47,8 @@ static func has_lead(w: TeamWorld, team_id: String, start: String, ignoring: Arr
 
 
 ## What a driver wants, and whether they would come at all: {ok, reason} or {ok, salary, fee}.
-static func ask(w: TeamWorld, team: Dictionary, driver_id: String, offer: Dictionary) -> Dictionary:
+## `seat_known` skips the check for a free seat, for callers that have just made it.
+static func ask(w: TeamWorld, team: Dictionary, driver_id: String, offer: Dictionary, seat_known := false) -> Dictionary:
 	if not w.state.drivers.has(driver_id):
 		return w.refuse("That driver is no longer racing.")
 	var d: Dictionary = w.state.drivers[driver_id]
@@ -72,9 +73,10 @@ static func ask(w: TeamWorld, team: Dictionary, driver_id: String, offer: Dictio
 	if start == "next":
 		if not mine and not market_open(w):
 			return w.refuse("Deals for next season open halfway through this one.")
-		var lineup := next_lineup(w, team.id)
-		if driver_id not in lineup and lineup.size() >= 2:
-			return w.refuse("Both seats for next season are taken.")
+		if not seat_known:
+			var lineup := next_lineup(w, team.id)
+			if driver_id not in lineup and lineup.size() >= 2:
+				return w.refuse("Both seats for next season are taken.")
 	if lead and has_lead(w, team.id, start, [driver_id, offer.get("replaces", "")]):
 		return w.refuse("Another driver has been promised number one status.")
 
@@ -134,6 +136,10 @@ static func make_offer(w: TeamWorld, team: Dictionary, driver_id: String, offer:
 			return w.refuse("Choose whose seat the new driver takes.")
 		if team.cars[car_index].driver_id != "":
 			leaving = w.state.drivers[team.cars[car_index].driver_id]
+		var staying := next_lineup(w, team.id).filter(func(id): return id != leaving.get("id", "") and id != driver_id)
+		if int(offer.get("seasons", 1)) > 1 and staying.size() >= 2:
+			return w.refuse("Both seats for next season are taken, so offer one season only.")
+		if not leaving.is_empty():
 			cost += severance(w, leaving)
 	if team.money < cost:
 		return w.refuse("There isn't enough money for the fees.")

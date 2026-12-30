@@ -38,7 +38,7 @@ static func _target(w: TeamWorld, team: Dictionary, kind: String) -> Dictionary:
 	var cars := ranked.size() * 2
 	match kind:
 		"best_finish":
-			var place := clampi(int(round(rank * 1.5)), 1, cars - 4)
+			var place := clampi(int(round(rank * 1.15)), 1, cars - 4)
 			return {"kind": kind, "place": place, "text": "Finish a car in the top %d" % place}
 		"both_finish":
 			var place := clampi(int(round(rank * 1.7 + 3.0)), 4, cars - 3)

@@ -92,7 +92,9 @@ static func forecast(w: TeamWorld, team: Dictionary) -> Dictionary:
 		var deal: Dictionary = team.sponsors[slot]
 		if not deal.is_empty():
 			flat += deal.per_race
-			bonus += deal.bonus
+			# Season targets pay at the end, so they can't be counted on before then.
+			if deal.target.get("kind", "") != "season_position":
+				bonus += deal.bonus
 	var base: int = team.money - weekly * weeks_left + int((purse + flat) * races_left)
 	return {
 		"weekly_costs": weekly,

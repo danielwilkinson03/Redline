@@ -37,6 +37,9 @@ const START_MONEY := 0.9
 const RESERVE := 0.15
 const PARACHUTE := 0.35
 const RELEGATION_PAY_CUT := 0.45
+## A promoted team gets a grant and standard parts at least this far up the new series' range.
+const PROMOTION_GRANT := 0.4
+const PROMOTION_PARTS := 0.38
 
 const CRASH_REPAIR := 0.02
 const BREAKDOWN_REPAIR := 0.012

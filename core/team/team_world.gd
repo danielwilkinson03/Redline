@@ -22,8 +22,13 @@ const WHOLE_NUMBERS := {
 const PUBLIC_NEWS: Array[String] = ["driver_signed", "driver_retired"]
 
 var state := {}
-var rng := RandomNumberGenerator.new()
+var rng: RandomNumberGenerator
 var _events: Array = []
+
+
+func _init(world_seed := 0) -> void:
+	rng = RandomNumberGenerator.new()
+	rng.seed = world_seed
 
 
 # --- Making a world ---
@@ -31,8 +36,7 @@ var _events: Array = []
 ## series: [{id, tier, team_count}]. world: {teams, drivers, staff, sponsors}, the lists from data/.
 ## Anything `world` leaves out is made up, so tests need no files.
 static func create(world_seed: int, series: Array, world: Dictionary = {}) -> TeamWorld:
-	var w := TeamWorld.new()
-	w.rng.seed = world_seed
+	var w := TeamWorld.new(world_seed)
 	w.state = {
 		"version": SAVE_VERSION, "next_id": 1, "season": 1, "week": 0,
 		"season_weeks": TeamBalance.DEFAULT_SEASON_WEEKS, "season_races": TeamBalance.DEFAULT_SEASON_RACES,
@@ -270,9 +274,6 @@ func on_season_end(summary: Dictionary) -> Array:
 	DriverMarket.settle(self)
 	StaffRules.new_season(self)
 
-	var next_series: Dictionary = summary.get("next_series_of", {})
-	for team_id: String in next_series:
-		_change_tier(team(team_id), next_series[team_id])
 	var effects: Dictionary = summary.get("next_rules", {}).get("car_effects", {})
 	state.week = 0
 	state.season = int(summary.get("season", state.season)) + 1
@@ -281,6 +282,9 @@ func on_season_end(summary: Dictionary) -> Array:
 		t.last_ledger = t.ledger
 		t.ledger = {}
 		t.season_races = 0
+	var next_series: Dictionary = summary.get("next_series_of", {})
+	for team_id: String in next_series:
+		_change_tier(team(team_id), next_series[team_id])
 	DriverRules.refill_market(self)
 	StaffRules.refill_market(self)
 	DriverMarket.fill_empty_seats(self)
@@ -298,6 +302,9 @@ func _change_tier(t: Dictionary, series_id: String) -> void:
 	# Known in the old series, a newcomer in the new one.
 	t.reputation = 35.0 if t.tier > before else 65.0
 	if t.tier > before:
+		MoneyRules.book(t, TeamBalance.money(TeamBalance.PROMOTION_GRANT, t.tier), "promotion_grant")
+		CarRules.catch_up(t, TeamBalance.PROMOTION_PARTS)
+		note("promotion_terms", t.id, "The series gives promoted teams a grant and standard parts to start from.")
 		return
 	MoneyRules.book(t, TeamBalance.money(TeamBalance.PARACHUTE, before), "relegation_support")
 	var cut := 1.0 - TeamBalance.RELEGATION_PAY_CUT
@@ -307,7 +314,8 @@ func _change_tier(t: Dictionary, series_id: String) -> void:
 		var s := staff_in(t.id, role)
 		if not s.is_empty():
 			s.salary = maxi(TeamBalance.MIN_SALARY, TeamBalance.round_money(s.salary * cut))
-	note("relegation_terms", t.id, "Relegation cut wages by %d%%, as the contracts allow." % int(TeamBalance.RELEGATION_PAY_CUT * 100))
+			s.seasons_left = mini(s.seasons_left, 1)
+	note("relegation_terms", t.id, "Relegation cut wages by %d%%, and staff contracts now end after this season." % int(TeamBalance.RELEGATION_PAY_CUT * 100))
 
 
 # --- Going broke and starting again ---
@@ -419,10 +427,11 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(saved: Dictionary) -> TeamWorld:
+	var luck: Dictionary = saved.get("rng", {"seed": "0", "state": "0"})
 	var w := TeamWorld.new()
+	w.rng.seed = str(luck.seed).to_int()
+	w.rng.state = str(luck.state).to_int()
 	w.state = _whole(saved.duplicate(true))
-	w.rng.seed = str(w.state.rng.seed).to_int()
-	w.rng.state = str(w.state.rng.state).to_int()
 	w.state.erase("rng")
 	return w
 

@@ -156,6 +156,13 @@ static func after_race(team: Dictionary, car_index: int, dnf: bool) -> void:
 		design.proven = minf(100.0, design.proven + TeamBalance.RACE_PROVING * (0.5 if dnf else 1.0))
 
 
+## Raise every design to at least `share` of the way up the series' range.
+static func catch_up(team: Dictionary, share: float) -> void:
+	var least := lerpf(TeamBalance.CAR_FLOOR[team.tier], TeamBalance.CAR_CEILING[team.tier], share)
+	for design: Dictionary in team.designs.values():
+		design.rating = maxf(design.rating, least)
+
+
 ## A new season: rivals catch up with old ideas, and rule changes hit some areas harder.
 static func new_season(team: Dictionary, effects: Dictionary) -> void:
 	var floor_rating := TeamBalance.CAR_FLOOR[team.tier]

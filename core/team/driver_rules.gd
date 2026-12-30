@@ -160,9 +160,18 @@ static func rookie(w: TeamWorld, academy_level := 0) -> Dictionary:
 
 
 static func refill_market(w: TeamWorld) -> void:
-	var free := w.free_agents().size()
 	var seats: int = w.state.teams.size() * 2
 	var wanted := maxi(8, int(seats * 0.45))
 	# A few newcomers every year whatever happens, so talent never dries up.
-	for i in maxi(maxi(2, int(seats * 0.07)), wanted - free):
+	for i in maxi(maxi(2, int(seats * 0.07)), wanted - w.free_agents().size()):
 		rookie(w)
+	# Those with the least left to offer find other work once the list gets long.
+	var free := w.free_agents().filter(func(d): return d.next.is_empty())
+	free.sort_custom(func(a, b): return _prospects(a) > _prospects(b))
+	for d: Dictionary in free.slice(wanted):
+		w.forget_person(d)
+		w.state.drivers.erase(d.id)
+
+
+static func _prospects(d: Dictionary) -> float:
+	return lerpf(overall(d.skills), overall(d.potential), 0.6 if d.age < 26 else 0.2)

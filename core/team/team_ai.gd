@@ -26,13 +26,14 @@ static func _sponsors(w: TeamWorld, team: Dictionary) -> void:
 
 static func _staff(w: TeamWorld, team: Dictionary) -> void:
 	var good_enough := TeamBalance.STAFF_MEAN[team.tier] - 8.0
+	var budget := int(TeamBalance.money(TeamBalance.STAFF_PAY, team.tier) * 1.5)
 	for role: String in TeamBalance.STAFF_ROLES:
 		var current := w.staff_in(team.id, role)
 		if not current.is_empty():
-			if current.seasons_left == 1 and w.progress() > 0.6 and current.skill >= good_enough:
+			if current.seasons_left == 1 and w.progress() > 0.6 and current.skill >= good_enough \
+					and StaffRules.ask(w, team, current).salary <= budget:
 				StaffRules.renew(w, team, current.id, 2)
 			continue
-		var budget := TeamBalance.money(TeamBalance.STAFF_PAY, team.tier) * 1.5
 		var best := {}
 		for s: Dictionary in w.state.staff.values():
 			if s.team_id != "" or s.role != role:
@@ -93,7 +94,9 @@ static func _academy(w: TeamWorld, team: Dictionary) -> void:
 
 
 static func seat_budget(team: Dictionary) -> int:
-	return int(TeamBalance.money(TeamBalance.DRIVER_PAY * 1.35, team.tier) * (0.8 + team.reputation / 250.0))
+	var usual: float = TeamBalance.money(TeamBalance.DRIVER_PAY * 1.35, team.tier) * (0.8 + team.reputation / 250.0)
+	# A team sitting on savings can stretch further.
+	return int(usual + 0.04 * maxi(0, team.money - TeamBalance.money(TeamBalance.START_MONEY, team.tier)))
 
 
 ## How much a team wants a driver at this price. Roughly in overall-rating points.
@@ -122,7 +125,7 @@ static func _drivers(w: TeamWorld, team: Dictionary) -> void:
 	for d: Dictionary in w.state.drivers.values():
 		if not d.next.is_empty() or not _may_approach(w, team, d):
 			continue
-		var wants := DriverMarket.ask(w, team, d.id, offer)
+		var wants := DriverMarket.ask(w, team, d.id, offer, true)
 		if not wants.ok or wants.salary > seat_budget(team) * 1.5 or wants.fee > MoneyRules.spare(w, team) / 2:
 			continue
 		var value := driver_value(team, d, wants.salary)
