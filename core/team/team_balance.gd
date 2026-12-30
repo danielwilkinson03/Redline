@@ -44,8 +44,8 @@ const CRASH_REPAIR := 0.02
 const BREAKDOWN_REPAIR := 0.012
 
 # Special events, by id (core/career/special_events.gd). Two come up each season.
-# Aim, over a season: about +0.04 for an average computer-driven team that enters both, about
-# +0.20 for a strong one, and no worse than about -0.10 for one that does badly. tools/race/events.gd measures it.
+# Aim, over a season: about +0.03 for an average computer-driven team that enters both, about
+# +0.15 for a strong one, and no worse than about -0.10 for one that does badly. tools/race/events.gd measures it.
 const EVENT_FEES := {"long_haul": 0.035, "back_to_front": 0.035, "storm_run": 0.035, "level_field": 0.045, "all_or_nothing": 0.04}
 ## What each car earns for 1st, 2nd and so on.
 const EVENT_PRIZES := {

@@ -5,7 +5,7 @@ extends UiScreen
 func build() -> void:
 	header(data.title, true, balance(data.money))
 	var p := page()
-	var map := TrackMap.make(data.track.points, 360)
+	var map := TrackMap.make(data.track.points, 260)
 	map.road = Look.CREAM
 	map.road_width = 9
 	p.add_child(Ui.col([
@@ -20,13 +20,16 @@ func build() -> void:
 	facts.add_child(Ui.fact("This track", data.track.problem))
 	p.add_child(facts)
 
-	var prizes := Ui.col([Ui.text("Prizes for each car", "head")], 12)
-	for i: int in data.prizes.size():
-		prizes.add_child(Ui.fact(Look.ordinal(i + 1), Look.money(data.prizes[i])))
-	prizes.add_child(Ui.fact("%s and below" % Look.ordinal(data.prizes.size() + 1), "Nothing"))
-	p.add_child(prizes)
 	p.add_child(Ui.col([Ui.text("What you keep", "head"), Ui.text(data.keep, "body", Look.MUTED)], 12))
 	p.add_child(Ui.col([Ui.text("What could go wrong", "head"), Ui.text(data.risk, "body", Look.MUTED)], 12))
+	var prizes := Ui.col([Ui.text("Prizes for each car", "head")], 12)
+	var count: int = data.prizes.size()
+	for i in mini(3, count):
+		prizes.add_child(Ui.fact(Look.ordinal(i + 1), Look.money(data.prizes[i])))
+	if count > 3:
+		prizes.add_child(Ui.fact("4th to %s" % Look.ordinal(count), "%s down to %s" % [Look.money(data.prizes[3]), Look.money(data.prizes[-1])]))
+	prizes.add_child(Ui.fact("%s and below" % Look.ordinal(count + 1), "Nothing"))
+	p.add_child(prizes)
 	p.add_child(Ui.panel(Ui.col([
 		Ui.text("Passing on it costs nothing", "strong"),
 		Ui.text("Events score no championship points, and no rival gains if you stay home. Once you enter, the fee is spent and the race has to be run.", "body", Look.MUTED),

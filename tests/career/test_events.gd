@@ -100,14 +100,13 @@ func test_a_team_that_cannot_pay_stays_home() -> void:
 func test_an_entered_event_survives_saving() -> void:
 	_to_event()
 	career.enter_event(team)
-	var text := JSON.stringify(career.to_dict(), "", true, true)
+	var text := JSON.stringify(career.to_dict(), "", false, true)
 	var again := Career.from_dict(JSON.parse_string(text), CareerWorld.tracks())
 	check(again != null, "the save was refused")
 	check_equal(again.validate(), [])
 	# Whole numbers come back from JSON as decimals, so send both the same way before comparing.
 	var trip := func(setup: Dictionary) -> String: return JSON.stringify(JSON.parse_string(JSON.stringify(setup, "", true, true)), "", true, true)
-	for key: String in career.race_setup(team):
-		check_equal(trip.call({"it": again.race_setup(team)[key]}), trip.call({"it": career.race_setup(team)[key]}), key)
+	check_equal(trip.call(again.race_setup(team)), trip.call(career.race_setup(team)), "a different race")
 	var fewer := CareerWorld.tracks().filter(func(t: Dictionary) -> bool: return t["id"] != career.event["track_id"])
 	check(not Career.from_dict(career.to_dict(), fewer).race_setup(team).is_empty(), "a removed track ended the career")
 

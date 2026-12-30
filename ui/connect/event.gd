@@ -15,7 +15,7 @@ func get_data() -> Dictionary:
 	var normal: Dictionary = app.game.track(offer.track_id)
 	var mine := RaceWeekend.mine(setup)
 	var facts := [
-		{"title": "Length", "value": "%d laps, about %d minutes" % [setup.laps, roundi(RoadModel.new(normal).lap_time * setup.laps * 1.04 / 60.0)]},
+		{"title": "Length", "value": "%d laps, about %d minutes" % [setup.laps, roundi(RoadModel.new(normal).lap_time * setup.laps * 1.13 / 60.0)]},
 		{"title": "Rivals", "value": "The %s" % app.game.series_name().trim_prefix("Redline ")},
 	]
 	if event.get("grid", "") == "weakest_first":
