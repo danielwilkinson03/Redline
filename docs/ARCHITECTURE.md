@@ -29,7 +29,7 @@ data/  ->  core/  ->  view/ and ui/
 | `assets/models`, `tools/blender` | 3D models and the scripts that make them |
 | `assets/audio` | Sound |
 | `ui` | Visual style and screens. `ui/app.tscn` is the main scene and switches between screens |
-| `view` | The live 3D race |
+| `view` | The live race, from above by day or close up at night |
 | `perf` | The smoothness test |
 | `android`, `export_presets.cfg` | Phone builds |
 | `tests/<area>` | Tests for that area. `tests/screens` holds the scenes to photograph |
@@ -158,7 +158,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - **Quick results:** races the player doesn't watch are decided by `QuickRace` from the `rating` that `TeamWorld.race_entries()` adds to each entry.
 - **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.
 - **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly. `ui/connect/<screen>.gd` joins one screen to the rules; see `docs/UI.md`.
-- **Live race:** `RaceView` in `view/race_view.tscn` is a Control that fills its parent. Call `setup(race_setup)`, then each frame `show_events(events)` and `show_state(race_state)`, including while paused. `RaceClock` turns pause and speed into the seconds to pass to `RaceSim.advance()`. Also `follow(car_id)`, `set_camera(mode)`, `set_quality(level)`, `covered_top` and the `car_tapped` signal. A car's stop is at `box_first_m + n * box_gap_m` along the pit lane, where `n` is its team's order of first appearance in `entries`. It plays the race's own sounds and music.
+- **Live race:** `RaceView` in `view/race_view.tscn` is a Control that fills its parent. Call `setup(race_setup)`, then each frame `show_events(events)` and `show_state(race_state)`, including while paused. `RaceClock` turns pause and speed into the seconds to pass to `RaceSim.advance()`. Also `follow(car_id)`, `set_quality(level)`, the `car_tapped` signal, and `covered_top` and `covered_bottom` for how much the screen hides. `set_camera(mode)` starts as `overhead`: the whole circuit by day with cars as discs, which the player drags, pinches and double taps. `whole_track_shown(whole)` says when they zoom in or back out, and `show_whole_track()` zooms out. The other modes, `auto`, `high`, `chase`, `trackside` and `map`, are the close 3D cameras. `view/daylight.gd` dresses a track's night model for the day, with each track's ground colors in `LOOKS`. A car's stop is at `box_first_m + n * box_gap_m` along the pit lane, where `n` is its team's order of first appearance in `entries`. It plays the race's own sounds and music.
 - **Sound:** the `Sound` autoload in `assets/audio/sound.gd`. Only `ui` and `view` call it.
 
 ## Tests

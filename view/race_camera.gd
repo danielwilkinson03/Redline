@@ -3,7 +3,7 @@ extends Camera3D
 ## Picks and moves the view. Every shot is worked out from how far along the road the
 ## followed car is, so it stays steady at any race speed and when the race is paused.
 
-const MODES := ["auto", "high", "chase", "trackside", "map"]
+const MODES := ["overhead", "auto", "high", "chase", "trackside", "map"]
 const BLEND_SECONDS := 0.8
 ## Farther than this, a camera change is a cut instead of a glide.
 const GLIDE_M := 260.0
@@ -25,9 +25,16 @@ var zoom := 1.0
 
 ## Share of the picture's height hidden behind something at its top, 0 to 0.5.
 var covered := 0.0
+## The same at its bottom. Only the overhead view makes room for it.
+var covered_below := 0.0
+
+## The view of the whole circuit by day.
+var overhead := OverheadCamera.new()
+## Whether the overhead view, once zoomed in, keeps the followed car in the middle.
+var chasing := false
 
 var _places: CarPlaces
-var _mode := "auto"
+var _mode := "overhead"
 var _shot := ""
 var _shot_car := ""
 var _spot := -1
@@ -48,6 +55,8 @@ var _extent := Vector2.ONE
 
 func build(places: CarPlaces) -> void:
 	_places = places
+	overhead.build(places)
+	chasing = false
 	near = 0.5
 	far = 8000.0
 	fov = 50.0
@@ -67,6 +76,10 @@ func set_mode(mode: String) -> void:
 	_auto_seconds = 0.0
 
 
+func mode() -> String:
+	return _mode
+
+
 func shot() -> String:
 	return _shot
 
@@ -80,6 +93,10 @@ func look_closer() -> void:
 func follow(car: Dictionary, place: Transform3D, rate: float, delta: float) -> void:
 	var size := get_viewport().get_visible_rect().size
 	keep_aspect = Camera3D.KEEP_WIDTH if size.y > size.x else Camera3D.KEEP_HEIGHT
+	if _mode == "overhead":
+		_look_down(car, place, size, delta)
+		return
+	near = 0.5
 	var wanted := _auto(car, rate, delta) if _mode == "auto" else _mode
 	var changed: bool = wanted != _shot or car["car_id"] != _shot_car
 	var spot_before := _spot
@@ -124,6 +141,19 @@ func follow(car: Dictionary, place: Transform3D, rate: float, delta: float) -> v
 	fov = lerpf(_blend_fov, next_fov, share)
 
 
+func _look_down(car: Dictionary, place: Transform3D, size: Vector2, delta: float) -> void:
+	overhead.fit(size, Vector2(covered, covered_below))
+	overhead.step(delta, place.origin if chasing and overhead.zoom > 0.0 else Vector3.INF)
+	_shot = "overhead"
+	_shot_car = car["car_id"]
+	_blend = 1.0
+	_was_in_pits = _places.in_pits(car)
+	fov = OverheadCamera.FOV
+	# Nothing is ever near the camera up here, and distant shapes then sort more exactly.
+	near = overhead.depth() * 0.2
+	global_transform = overhead.pose()
+
+
 ## The picture's height as an angle. fov is measured along the shorter side.
 func _tall_angle(size: Vector2, across: float) -> float:
 	return 2.0 * atan(tan(deg_to_rad(across) / 2.0) * maxf(size.y / size.x, 1.0))
@@ -134,7 +164,7 @@ func _glide(place: Transform3D, pose: Transform3D, share: float) -> Transform3D:
 
 
 func _can_glide(wanted: String, pose: Transform3D) -> bool:
-	if wanted in ["trackside", "pit"] or _shot in ["trackside", "pit"]:
+	if wanted in ["trackside", "pit"] or _shot in ["trackside", "pit", "overhead"]:
 		return false
 	return wanted == "map" or _shot == "map" or global_position.distance_to(pose.origin) < GLIDE_M
 

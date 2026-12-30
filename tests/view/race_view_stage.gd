@@ -9,9 +9,12 @@ extends Control
 @export var wetness := 0.0
 @export var gap_m := 26.0
 @export var zoom := 1.0
+## How far the view from above is zoomed in on the followed car, 0 to 1.
+@export var closer := 0.0
 ## Laps on which the followed car stops, or 0.
 @export var stop_lap := 0
 @export var follow := 0
+@export var covered_bottom := 0.0
 
 var _view: RaceView
 var _race: SampleRace
@@ -32,6 +35,7 @@ func _ready() -> void:
 	_view.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_view.offset_bottom = 1600.0
 	_view.covered_top = 330.0
+	_view.covered_bottom = covered_bottom
 	var strip := ColorRect.new()
 	strip.color = Color(0.04, 0.05, 0.08, 0.78)
 	strip.size = Vector2(1280, 330)
@@ -41,6 +45,9 @@ func _ready() -> void:
 	_view.set_camera(camera)
 	_view.follow(_race.setup["entries"][follow]["car_id"])
 	_view.get("_camera").zoom = zoom
+	if closer > 0.0:
+		_view.get("_camera").overhead.zoom = closer
+		_view.get("_camera").chasing = true
 	_time = start_time
 
 
