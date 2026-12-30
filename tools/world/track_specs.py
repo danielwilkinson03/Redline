@@ -239,7 +239,7 @@ TRACKS = [
         setting="snowy mountain pass", palette=["#0B1524", "#2C4A6B", "#9CC3DC", "#EEF6FA", "#FF9A56"],
         marks=[("Mountain lodge", 0.86, "left", 80), ("Frozen lake", 0.74, "left", 100)]),
     track(
-        "fernhollow", "Fernhollow", "Oldwick Forest", ["foundry_cup", "meridian_series"], 12,
+        "fernhollow", "Fernhollow", "Oldwick Forest", ["foundry_cup", "meridian_series", "world_title"], 12,
         "Flowing curves under giant trees. When it rains here, the road stays wet for a long time.",
         "Choosing the moment to go dry",
         "Rain is slow to clear under the trees. The race turns on the exact lap you swap wet tires for dry "

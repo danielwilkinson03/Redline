@@ -10,7 +10,8 @@
   },
   "series_ids": [
     "foundry_cup",
-    "meridian_series"
+    "meridian_series",
+    "world_title"
   ],
   "race_laps": 12,
   "length_m": 2156.52,

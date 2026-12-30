@@ -4,7 +4,7 @@ JSON files under `data/`, read-only at run time. SI units unless the key says ot
 Ids are lower snake_case strings and never change once merged, because saved games point at them.
 Track files are generated: edit `tools/world/track_specs.py`, then run `python3 tools/world/build_tracks.py`.
 Every file starts `{"format": 1, ...}`. Ratings are integers 0 to 100 (50 = average for the whole game world).
-Season state (points, money, morale, current contracts) is NOT here: it belongs to the save.
+Season state (points, money, trust, current contracts) is not here: it belongs to the save.
 
     data/series.json          {"format":1,"series":[...]}
     data/teams.json           {"format":1,"teams":[...]}
@@ -41,13 +41,15 @@ Coordinates are Godot's: metres, right-handed, x = east, y = up, z = south. The 
 `id` (foundry_cup, meridian_series, world_title), `name`, `tier` (1 = lowest), `blurb`, `car`: {`power_kw`, `mass_kg`, `downforce` multiplier}. Points tables, season length, promotion and rule changes belong to core/career, not here.
 
 ## Team
-`id`, `name`, `short_name`, `code` (3 letters), `series_id`, `home`, `blurb`, `colors`: {`primary`, `secondary`, `ribbon`} hex, `car`: {`power`, `grip`, `cooling`, `reliability`} ratings, `pit_crew` rating, `budget` (credits), `driver_ids`: [2], `staff_ids`: {`race_engineer`, `designer`, `crew_chief`}, `sponsor_ids`, `starter_pick` bool, `habits`: {`early_pit` 0..1 (0.5 = neutral, 1 = always first in), `rain_gamble` 0..1, `aggression` 0..1, `team_orders` 0..1, `adapts` 0..1}, `habit_note` plain English
+`id`, `name`, `short_name`, `code` (3 letters), `series_id`, `home`, `blurb`, `colors`: {`primary`, `secondary`, `ribbon`} hex, `car`: {`power`, `grip`, `cooling`, `reliability`} ratings, `pit_crew` rating, `driver_ids`: [2], `staff_ids`: {`race_engineer`, `designer`, `crew_chief`}, `sponsor_ids`: [safe, bold], `starter_pick` (a good first team for a new player), `habits`: {`early_pit` (0.5 = neutral, 1 = always first in), `rain_gamble`, `aggression`, `team_orders`, `adapts` (how fast it learns the player's habits)} all 0 to 1, `habit_note` (the habits in plain English)
+
+Money is not here. `core/team` sets budgets, wages, and sponsor payments and targets.
 
 ## Driver
-`id`, `first_name`, `last_name`, `code`, `number`, `age`, `home`, `ratings`: {`speed`, `tire_care`, `racecraft`, `wet`, `nerve`}, `potential` (best `speed` they could reach), `honesty` (how reliable their radio reports are), `salary`, `contract_seasons`, `blurb`. Free agents are drivers no team lists.
+`id`, `first_name`, `last_name`, `code` (3 letters, unique), `number` (unique), `age`, `home`, `ratings`: {`speed`, `tire_care`, `racecraft`, `wet`, `nerve`}, `potential` (best `speed` they could reach), `honesty` (how reliable their radio reports are), `contract_seasons` (0 for a free agent), `blurb`. Free agents are the drivers no team lists. Typical ratings are about 38 in Foundry Cup, 54 in Meridian Series and 74 in World Title.
 
 ## Staff
-`id`, `first_name`, `last_name`, `role`: "race_engineer"|"designer"|"crew_chief", `skill`, `salary`, `trait`, `blurb`. Free agents likewise.
+`staff.json` also has `traits`: what each trait means, by role. Each person has `id`, `first_name`, `last_name`, `role`: "race_engineer"|"designer"|"crew_chief", `skill`, `contract_seasons` (0 for a free agent), `trait`.
 
 ## Sponsor
-`id`, `name`, `business`, `kind`: "safe"|"bold", `min_tier`, `signing_fee`, `per_race`, `target`: null or {`type`: "finish_at_least"|"beat_team"|"both_cars_points"|"podiums_in_season"|"no_retirements", `value`, `bonus`}, `blurb`
+`id`, `name`, `business`, `kind`: "safe"|"bold", `min_tier`, `blurb`

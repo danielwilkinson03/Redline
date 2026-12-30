@@ -1,0 +1,293 @@
+{
+  "format": 1,
+  "sponsors": [
+    {
+      "id": "pellow_s_pies",
+      "name": "Pellow's Pies",
+      "business": "bakery chain",
+      "kind": "safe",
+      "min_tier": 1,
+      "blurb": "Free lunch on race days, and a cheque that always arrives."
+    },
+    {
+      "id": "grout_sons_paving",
+      "name": "Grout & Sons Paving",
+      "business": "road builders",
+      "kind": "safe",
+      "min_tier": 1,
+      "blurb": "They like straight roads, straight talk and steady results."
+    },
+    {
+      "id": "lamplight_mutual",
+      "name": "Lamplight Mutual",
+      "business": "insurance",
+      "kind": "safe",
+      "min_tier": 1,
+      "blurb": "Cautious people who enjoy watching other people take risks."
+    },
+    {
+      "id": "tuppence_coaches",
+      "name": "Tuppence Coaches",
+      "business": "bus company",
+      "kind": "safe",
+      "min_tier": 1,
+      "blurb": "Brings a coach full of fans to every home race."
+    },
+    {
+      "id": "wickerby_tea",
+      "name": "Wickerby Tea",
+      "business": "tea merchants",
+      "kind": "safe",
+      "min_tier": 1,
+      "blurb": "Asks only that the drivers hold the cup the right way round."
+    },
+    {
+      "id": "hobnail_boots",
+      "name": "Hobnail Boots",
+      "business": "work boots",
+      "kind": "safe",
+      "min_tier": 1,
+      "blurb": "Made for people who stand in pit lanes all day."
+    },
+    {
+      "id": "zipwick_fireworks",
+      "name": "Zipwick Fireworks",
+      "business": "fireworks",
+      "kind": "bold",
+      "min_tier": 1,
+      "blurb": "Wants a reason to light the fireworks."
+    },
+    {
+      "id": "fizzlejack_soda",
+      "name": "Fizzlejack Soda",
+      "business": "soft drinks",
+      "kind": "bold",
+      "min_tier": 1,
+      "blurb": "Shaken, noisy and always hoping for a celebration."
+    },
+    {
+      "id": "rattlecan_paints",
+      "name": "Rattlecan Paints",
+      "business": "spray paint",
+      "kind": "bold",
+      "min_tier": 1,
+      "blurb": "Bright, loud and bored by the middle of the pack."
+    },
+    {
+      "id": "last_bus_records",
+      "name": "Last Bus Records",
+      "business": "music label",
+      "kind": "bold",
+      "min_tier": 1,
+      "blurb": "Backs underdogs, provided they bite."
+    },
+    {
+      "id": "grindle_tools",
+      "name": "Grindle Tools",
+      "business": "hand tools",
+      "kind": "bold",
+      "min_tier": 1,
+      "blurb": "Their slogan is about things not breaking. No pressure."
+    },
+    {
+      "id": "moonhare_cafes",
+      "name": "Moonhare Cafes",
+      "business": "all-night cafes",
+      "kind": "bold",
+      "min_tier": 1,
+      "blurb": "Open late, optimistic, and easy to please."
+    },
+    {
+      "id": "corbel_pine_bank",
+      "name": "Corbel & Pine Bank",
+      "business": "banking",
+      "kind": "safe",
+      "min_tier": 2,
+      "blurb": "Reads the accounts before the race results."
+    },
+    {
+      "id": "fathomline_shipping",
+      "name": "Fathomline Shipping",
+      "business": "cargo shipping",
+      "kind": "safe",
+      "min_tier": 2,
+      "blurb": "Slow, vast and utterly reliable."
+    },
+    {
+      "id": "asterwell_clinics",
+      "name": "Asterwell Clinics",
+      "business": "health clinics",
+      "kind": "safe",
+      "min_tier": 2,
+      "blurb": "Would like everyone to come home in one piece."
+    },
+    {
+      "id": "hearthstead_homes",
+      "name": "Hearthstead Homes",
+      "business": "house builders",
+      "kind": "safe",
+      "min_tier": 2,
+      "blurb": "Building steadily, and expects the same of you."
+    },
+    {
+      "id": "plumbline_survey",
+      "name": "Plumbline Survey",
+      "business": "land surveying",
+      "kind": "safe",
+      "min_tier": 2,
+      "blurb": "Measures twice, pays once a race."
+    },
+    {
+      "id": "verdigris_power",
+      "name": "Verdigris Power",
+      "business": "green energy",
+      "kind": "safe",
+      "min_tier": 2,
+      "blurb": "Long contracts, modest payments, no drama."
+    },
+    {
+      "id": "kitestring_mobile",
+      "name": "Kitestring Mobile",
+      "business": "phone network",
+      "kind": "bold",
+      "min_tier": 2,
+      "blurb": "Good results go straight into the adverts."
+    },
+    {
+      "id": "glasswyng_optics",
+      "name": "Glasswyng Optics",
+      "business": "cameras",
+      "kind": "bold",
+      "min_tier": 2,
+      "blurb": "Wants your car in focus, and in front of the others."
+    },
+    {
+      "id": "tockwell_watches",
+      "name": "Tockwell Watches",
+      "business": "watchmakers",
+      "kind": "bold",
+      "min_tier": 2,
+      "blurb": "Settles every argument with a stopwatch."
+    },
+    {
+      "id": "brightspur",
+      "name": "Brightspur",
+      "business": "sports clothing",
+      "kind": "bold",
+      "min_tier": 2,
+      "blurb": "Dresses winners, and expects you to look the part."
+    },
+    {
+      "id": "crackerbarrow_crisps",
+      "name": "Crackerbarrow Crisps",
+      "business": "snacks",
+      "kind": "bold",
+      "min_tier": 2,
+      "blurb": "Crunches the numbers after every race."
+    },
+    {
+      "id": "everlong_freight",
+      "name": "Everlong Freight",
+      "business": "road haulage",
+      "kind": "bold",
+      "min_tier": 2,
+      "blurb": "Big trucks, big promises, big expectations."
+    },
+    {
+      "id": "orrery_vale",
+      "name": "Orrery & Vale",
+      "business": "computing",
+      "kind": "safe",
+      "min_tier": 3,
+      "blurb": "Pays on time, to the second."
+    },
+    {
+      "id": "halberton_steel",
+      "name": "Halberton Steel",
+      "business": "steelmaking",
+      "kind": "safe",
+      "min_tier": 3,
+      "blurb": "Heavy industry with a heavy wallet."
+    },
+    {
+      "id": "pellucid_glass",
+      "name": "Pellucid Glass",
+      "business": "glassmaking",
+      "kind": "safe",
+      "min_tier": 3,
+      "blurb": "Clear terms and no surprises."
+    },
+    {
+      "id": "skylarking_airways",
+      "name": "Skylarking Airways",
+      "business": "airline",
+      "kind": "safe",
+      "min_tier": 3,
+      "blurb": "Flies the whole team everywhere, in the middle seats."
+    },
+    {
+      "id": "crownwell_hotels",
+      "name": "Crownwell Hotels",
+      "business": "hotels",
+      "kind": "safe",
+      "min_tier": 3,
+      "blurb": "Comfortable rooms and comfortable expectations."
+    },
+    {
+      "id": "terrace_thyme",
+      "name": "Terrace & Thyme",
+      "business": "groceries",
+      "kind": "safe",
+      "min_tier": 3,
+      "blurb": "Family business, enormous family."
+    },
+    {
+      "id": "lumenova_lighting",
+      "name": "Lumenova Lighting",
+      "business": "stadium lighting",
+      "kind": "bold",
+      "min_tier": 3,
+      "blurb": "Lights the night races, and wants its cars seen in them."
+    },
+    {
+      "id": "quickpenny",
+      "name": "Quickpenny",
+      "business": "payments",
+      "kind": "bold",
+      "min_tier": 3,
+      "blurb": "Fast money, but only for fast cars."
+    },
+    {
+      "id": "tigerlily_scooters",
+      "name": "Tigerlily Scooters",
+      "business": "electric scooters",
+      "kind": "bold",
+      "min_tier": 3,
+      "blurb": "Small wheels, enormous rivalry."
+    },
+    {
+      "id": "nocturne_no_8",
+      "name": "Nocturne No. 8",
+      "business": "perfume",
+      "kind": "bold",
+      "min_tier": 3,
+      "blurb": "Claims to smell of victory, and expects some."
+    },
+    {
+      "id": "summitide_water",
+      "name": "Summitide Water",
+      "business": "bottled water",
+      "kind": "bold",
+      "min_tier": 3,
+      "blurb": "Wants a thirsty driver on every front page."
+    },
+    {
+      "id": "ironoath_locks",
+      "name": "Ironoath Locks",
+      "business": "security",
+      "kind": "bold",
+      "min_tier": 3,
+      "blurb": "Never been broken into, and never been patient."
+    }
+  ]
+}
