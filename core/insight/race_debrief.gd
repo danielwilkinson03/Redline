@@ -14,6 +14,7 @@ const Rules := preload("res://core/race/race_rules.gd")
 
 const MOMENTS_PER_CAR := 4
 const WHAT_IFS := 3
+const LONGEST_PASS_S := 9.5
 const PLACE_WORDS: Array[String] = ["no places", "a place", "two places", "three places", "four places", "five places",
 	"six places", "seven places", "eight places", "nine places"]
 const PASS_WORDS := {
@@ -121,12 +122,16 @@ func _explain(car_id: String) -> Array[Dictionary]:
 		var why := _turning_point(car_id, rival, ended_ahead)
 		var key: String = why["key"]
 		if not groups.has(key):
-			groups[key] = {"car_id": car_id, "kind": why["kind"], "reason": why.get("reason", ""), "lap": why["lap"],
+			groups[key] = {"car_id": car_id, "kind": why["kind"], "reason": why.get("reason", ""), "slip": why.get("slip", ""), "lap": why["lap"],
 				"stop": why.get("stop", -1), "places": 0, "won": [], "lost": []}
 		var group: Dictionary = groups[key]
 		group["lap"] = mini(group["lap"], why["lap"])
 		group["places"] += -1 if ended_ahead else 1
 		group["lost" if ended_ahead else "won"].append(rival)
+	if _rows[car_id]["dnf"] and not groups.has("retired"):
+		# Out while already last: no place changed hands, but it is still what decided the race.
+		groups["retired"] = {"car_id": car_id, "kind": "retired", "reason": "", "lap": _laps[car_id].size() + 1, "stop": -1,
+			"places": 0, "won": [], "lost": []}
 	# Every stop is worth a line, even one that changed nothing: it was a decision.
 	var stops := stops_of(_result, car_id)
 	for i in stops.size():
@@ -165,8 +170,9 @@ func _turning_point(car_id: String, rival: String, ended_ahead: bool) -> Diction
 	var passed := {}
 	var pit_after := false
 	for event: Dictionary in _events[car_id]:
-		if event["t"] > from and event["t"] <= until and event["type"] == "overtake" \
-				and event["car_id"] == winner and event.get("other_id", "") == loser:
+		# A pass is only recorded once it is complete, which can be after both cars cross the line.
+		if event["type"] == "overtake" and event["car_id"] == winner and event.get("other_id", "") == loser \
+				and event["t"] > from and (event["t"] <= until or (passed.is_empty() and event["t"] <= until + LONGEST_PASS_S)):
 			passed = event
 	var pitted := false
 	for id: String in [car_id, rival]:
@@ -179,9 +185,14 @@ func _turning_point(car_id: String, rival: String, ended_ahead: bool) -> Diction
 		return {"key": "stop%d" % stop, "kind": "stop" if stop >= 0 else "no_stop", "stop": stop, "lap": _stop_lap(car_id, stop, lap)}
 	if lap == 1:
 		return {"key": "start", "kind": "start", "lap": 1}
-	var reason := str(passed.get("reason", "racecraft"))
+	var reason := str(passed.get("reason", ""))
 	var kind := "lost_place" if ended_ahead else "pass"
-	return {"key": "%s %s %d" % [kind, reason, (lap - 1) / 4], "kind": kind, "reason": reason, "lap": lap}
+	var slip := ""
+	if reason == "mistake" and ended_ahead:
+		for event: Dictionary in _events[car_id]:
+			if event["type"] == "mistake" and event["car_id"] == car_id and event["t"] <= passed["t"]:
+				slip = str(event.get("reason", ""))
+	return {"key": "%s %s %s %d" % [kind, reason, slip, (lap - 1) / 4], "kind": kind, "reason": reason, "slip": slip, "lap": lap}
 
 
 static func _line_time(rows: Array, lap: int) -> float:
@@ -241,7 +252,8 @@ func _told() -> Array[Dictionary]:
 		var rest_lap := 0
 		for moment in moments_of(car_id):
 			var answer := what_if.answer(car_id, moment["stop"]) if moment["stop"] >= 0 else ""
-			if shown >= MOMENTS_PER_CAR or (moment["places"] == 0 and answer == "" and moment["kind"] != "steady" and shown > 0):
+			var needed: bool = moment["kind"] == "retired" or shown == 0
+			if not needed and (shown >= MOMENTS_PER_CAR or (moment["places"] == 0 and answer == "")):
 				rest += moment["places"]
 				rest_lap = maxi(rest_lap, moment["lap"])
 				continue
@@ -264,6 +276,8 @@ func _headline() -> String:
 	var top: Dictionary = _moments[0]
 	var driver := _name(top["car_id"])
 	if top["kind"] == "retired":
+		return "%s did not finish" % driver
+	if top["places"] == 0 and _rows[top["car_id"]]["dnf"]:
 		return "%s did not finish" % driver
 	if top["places"] == 0:
 		return "%s finished %s, just as they started" % [driver, _ordinal(_rows[top["car_id"]]["position"])] \
@@ -290,7 +304,7 @@ func _words(m: Dictionary) -> Dictionary:
 		"retired":
 			return {"title": "%s retired" % driver, "text": _retirement(m["car_id"])}
 		"pass":
-			return {"title": "%s passed %s" % [driver, _names(won)], "text": "What made the difference: %s." % PASS_WORDS.get(m["reason"], "a well-judged move")}
+			return {"title": "%s passed %s" % [driver, _names(won)], "text": "What made the difference: %s." % PASS_WORDS[m["reason"]] if PASS_WORDS.has(m["reason"]) else "It was done on track."}
 		"lost_place":
 			return {"title": "%s passed %s" % [_names(lost), driver], "text": _why_passed(m)}
 		"no_stop":
@@ -302,11 +316,8 @@ func _words(m: Dictionary) -> Dictionary:
 
 func _why_passed(m: Dictionary) -> String:
 	if m["reason"] != "mistake":
-		return "They got by because %s." % LOST_WORDS.get(m["reason"], "they judged their moves better")
-	var cause := ""
-	for event: Dictionary in _events[m["car_id"]]:
-		if event["type"] == "mistake" and event["car_id"] == m["car_id"] and event["lap"] <= m["lap"] + 1:
-			cause = str(event.get("reason", ""))
+		return "They got by because %s." % LOST_WORDS[m["reason"]] if LOST_WORDS.has(m["reason"]) else "They got by on track."
+	var cause: String = m["slip"]
 	var text := "%s slipped up. Cause: %s." % [_name(m["car_id"]), MISTAKE_WORDS.get(cause, "a small error")]
 	if cause == "pace":
 		text += " Attacking makes mistakes about twice as likely."

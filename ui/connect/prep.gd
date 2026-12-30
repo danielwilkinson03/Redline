@@ -138,7 +138,7 @@ func _plans(car_id: String, start_tire: String) -> Array:
 			"stops": plan["stops"], "stints": RaceWeekend.stints(start_tire, plan["stops"], laps)})
 	if start_tire != "wet" and _forecast()["high"].max() >= RAIN_PLAN_CHANCE and not options[0]["stops"].is_empty():
 		var life := RaceForecast.tire_life(_sim, car_id, start_tire)
-		var lap := mini(int(life["high"]), laps - 1)
+		var lap := mini(floori((life["low"] + life["high"]) / 2.0), laps - 1)
 		if lap > int(options[0]["stops"][0]["lap"]):
 			var stops := [{"lap": lap, "tire": "steady"}]
 			found.append({"id": "rain", "title": "Wait for rain",
@@ -150,7 +150,7 @@ func _plans(car_id: String, start_tire: String) -> Array:
 func _forecast() -> Dictionary:
 	if _rain.is_empty():
 		var laps: int = _setup["laps"]
-		var seen := EngineerForecast.create(_sim, RaceWeekend.mine(_setup)[0]["car_id"]).rain(true)
+		var seen := EngineerForecast.create(_sim, RaceWeekend.mine(_setup)[0]["car_id"]).rain()
 		_rain = {"low": seen["low"], "high": seen["high"], "words": "%s's view. %s" % [RaceWeekend.engineer_name(app.game.session), seen["words"]],
 			"marks": [{"x": 0, "text": "Lap 1"}, {"x": floori(laps / 2.0), "text": "Lap %d" % (floori(laps / 2.0) + 1)}, {"x": laps - 1, "text": "Lap %d" % laps}]}
 	return _rain
@@ -178,6 +178,9 @@ func _run_practice(focus: String) -> void:
 	# The engineer looks again with what was learned.
 	_ask_again()
 	_rain = {}
+	# New ranges can move or remove the plan that waits for rain, so book each car's plan again.
+	for entry: Dictionary in RaceWeekend.mine(_setup):
+		_use_tire(entry["car_id"], app.game.session.career.weekend["cars"][entry["car_id"]]["start_tire"])
 
 
 func _demands(track: Dictionary) -> Array:

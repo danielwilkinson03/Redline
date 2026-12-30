@@ -23,7 +23,7 @@ var _rain: Rain
 
 
 ## Null if the car isn't in the race. Make one for each of the player's cars and keep it.
-## Before the race, make it from RaceSim.create(setup) and call rain(true).
+## Before the race, make it from RaceSim.create(setup) which knows the sky at the start.
 static func create(sim: RaceSim, car_id: String) -> EngineerForecast:
 	for car in sim.cars:
 		if car.car_id != car_id:
@@ -42,12 +42,12 @@ static func create(sim: RaceSim, car_id: String) -> EngineerForecast:
 ## The chance of rain on each lap still to come:
 ## {first_lap, low: [], high: [], change: {to, low, high, from_lap, until_lap}, words}.
 ## `change` is the next switch between dry and rain, and is empty when none is at all likely.
-func rain(before_race: bool = false) -> Dictionary:
+func rain() -> Dictionary:
 	if _rain == null:
 		_rain = Rain.create(_sim.race_seed, _sim.track.weather, _sim.track.lap_time * _sim.laps * LAP_SPREAD, _sim.weather, _doubt["rain"])
-	var now := -1.0 if before_race else _sim.t
+	var now := _sim.t
 	var view := _rain.look(now, _sim.rain)
-	var done := 0.0 if before_race else clampf(_leader_laps(), 0.0, _sim.laps)
+	var done := clampf(_leader_laps(), 0.0, _sim.laps)
 	var lap_s := _sim.track.lap_time * LAP_SPREAD
 	var first := floori(done) + 1
 	var low: Array[float] = []
@@ -66,7 +66,7 @@ func rain(before_race: bool = false) -> Dictionary:
 			"from_lap": clampi(floori(done + (next["from_s"] - maxf(now, 0.0)) / lap_s) + 1, first, _sim.laps),
 			"until_lap": clampi(floori(done + (next["until_s"] - maxf(now, 0.0)) / lap_s) + 1, first, _sim.laps),
 		}
-	return {"first_lap": first, "low": low, "high": high, "change": change, "words": _rain_words(change, before_race)}
+	return {"first_lap": first, "low": low, "high": high, "change": change, "words": _rain_words(change)}
 
 
 ## The next change in a few words' worth of facts, for the live race:
@@ -83,15 +83,17 @@ func outlook() -> Dictionary:
 	return found
 
 
-func _rain_words(change: Dictionary, before_race: bool) -> String:
-	var raining := not before_race and _sim.rain > Rain.RAINING
+func _rain_words(change: Dictionary) -> String:
+	var raining := _sim.rain > Rain.RAINING
+	var wet_start := _sim.t == 0.0 and _sim.wetness > 0.15
+	var first := ("It is raining at the start. " if raining else "The track is wet at the start. ") if wet_start else ""
 	if change.is_empty():
-		return "The rain looks set to stay to the end." if raining else "No rain expected."
+		return first + ("The rain looks set to stay to the end." if raining else ("No more rain expected." if wet_start else "No rain expected."))
 	var chance: String = _odds(change["low"], change["high"])
 	var laps := _laps_words(change["from_lap"], change["until_lap"])
 	if raining:
-		return "Chance the rain stops before the end: %s. Most likely %s." % [chance, laps]
-	return "Chance of rain: %s. If it comes, most likely %s." % [chance, laps]
+		return first + "Chance the rain stops before the end: %s. Most likely %s." % [chance, laps]
+	return first + "Chance of %s: %s. If it comes, most likely %s." % ["more rain" if wet_start else "rain", chance, laps]
 
 
 # --- Tires ------------------------------------------------------------------------------------
@@ -165,7 +167,8 @@ func _mate_stops_first() -> bool:
 	if _car.mate < 0:
 		return false
 	var mate := _sim.cars[_car.mate]
-	return mate.pit_tire >= 0 and absf(_sim.track.clock_at(mate.dist) - _sim.track.clock_at(_car.dist)) < 5.0
+	var ahead := _sim.track.clock_at(mate.dist) - _sim.track.clock_at(_car.dist)
+	return mate.pit_tire >= 0 and ahead > 0.0 and ahead < 5.0
 
 
 # --- Helpers ----------------------------------------------------------------------------------

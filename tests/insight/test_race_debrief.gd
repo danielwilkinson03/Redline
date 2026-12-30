@@ -59,6 +59,27 @@ func test_the_report_fits_the_debrief_screen() -> void:
 	check_equal(report["marks"][-1]["text"], "Finish")
 
 
+func test_retiring_from_last_place_is_still_explained() -> void:
+	var setup := _setup(41)
+	setup["player_team_id"] = "t10"
+	Field.give_player(setup, 19, "steady")
+	var result := _race(setup)
+	# Rewrite the last car's race as a breakdown on lap 3, with nobody left behind it to lose a place to.
+	var row: Dictionary = result["classification"].filter(func(r: Dictionary) -> bool: return r["car_id"] == "t10_2")[0]
+	result["classification"].erase(row)
+	result["classification"].append(row)
+	for i in 20:
+		result["classification"][i]["position"] = i + 1
+		result["classification"][i]["grid"] = i + 1
+	row.merge({"dnf": true, "status": "retired", "dnf_cause": "mechanical", "laps": 2}, true)
+	result["lap_log"] = result["lap_log"].filter(func(r: Dictionary) -> bool: return r["car_id"] != "t10_2" or r["lap"] < 3)
+	result["events"].append({"t": 90.0, "lap": 3, "type": "retired", "car_id": "t10_2", "reason": "heat", "data": {"cause": "mechanical"}})
+	var report := RaceDebrief.create(setup, result).report()
+	var told: Array = report["moments"].filter(func(m: Dictionary) -> bool: return m["kind"] == "retired")
+	check_equal(told.size(), 1, "the breakdown is told")
+	check(told[0]["text"].contains("broke down on lap 3"), told[0]["text"])
+
+
 func test_nothing_to_explain_after_a_quick_result() -> void:
 	check_equal(RaceDebrief.create(_setup(41), {"classification": [{}], "lap_log": [], "events": []}), null)
 

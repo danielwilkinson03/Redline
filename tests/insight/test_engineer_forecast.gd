@@ -139,7 +139,7 @@ func test_rain_has_one_range_for_each_lap_left() -> void:
 	Field.set_weather(setup, 0.6)
 	var sim := RaceSim.create(setup)
 	var f := EngineerForecast.create(sim, "t3_2")
-	var view := f.rain(true)
+	var view := f.rain()
 	check_equal(view["first_lap"], 1)
 	check_equal(view["low"].size(), sim.laps)
 	sim.advance(150.0)
@@ -152,10 +152,37 @@ func test_rain_has_one_range_for_each_lap_left() -> void:
 	check(f.rain()["words"] != "", "still works at the finish")
 
 
+func test_a_wet_start_is_no_secret() -> void:
+	for race_seed in 200:
+		var setup := Field.setup(race_seed, "mirewater")
+		Field.set_weather(setup, 1.0)
+		var sim := RaceSim.create(setup)
+		if sim.rain > 0.1:
+			var view := EngineerForecast.create(sim, "t3_2").rain()
+			check(view["words"].begins_with("It is raining at the start."), view["words"])
+			check(view["high"][0] > 0.6, "lap 1 is likely wet, not %s" % view["high"][0])
+			return
+	check(false, "no race started in the rain")
+
+
+func test_only_a_teammate_ahead_makes_a_queue() -> void:
+	var sim := RaceSim.create(Field.setup(8))
+	sim.advance(60.0)
+	var pair := [sim.cars[4], sim.cars[5]]
+	pair.sort_custom(func(a: RefCounted, b: RefCounted) -> bool: return a.dist > b.dist)
+	pair[1].dist = pair[0].dist - 100.0
+	for i in 2:
+		var f := EngineerForecast.create(sim, pair[i].car_id)
+		pair[1 - i].pit_tire = -1
+		var alone: float = f.pit_stop(false)["loss_high"]
+		pair[1 - i].pit_tire = 1
+		check_near(f.pit_stop(false)["loss_high"] - alone, 3.0 * i, 0.001, "car %d of the pair" % i)
+
+
 func test_a_track_without_rain_says_so() -> void:
 	var setup := Field.setup(4)
 	Field.set_weather(setup, 0.0)
-	var view := EngineerForecast.create(RaceSim.create(setup), "t3_2").rain(true)
+	var view := EngineerForecast.create(RaceSim.create(setup), "t3_2").rain()
 	check_equal(view["words"], "No rain expected.")
 	check_equal(view["high"].max(), 0.0)
 	check_equal(EngineerForecast.create(RaceSim.create(setup), "nobody"), null)

@@ -30,6 +30,9 @@ var _setup: Dictionary
 var _result: Dictionary
 var _calls: Array[Dictionary] = []
 var _answers: Array[Dictionary] = []
+## Where each question re-runs from: [{race, calls_done}]. Only the background work touches it, since the
+## screen reads `questions` meanwhile.
+var _starts: Array[Dictionary] = []
 
 
 ## questions: [{car_id, stop}], where stop counts from 0.
@@ -58,15 +61,18 @@ func prepare() -> bool:
 		return false
 	var sim := RaceSim.create(_setup)
 	var next := 0
+	var starts: Array[Dictionary] = []
+	for question in questions:
+		starts.append({})
 	while not sim.is_finished() and not cancelled:
-		for question in questions:
-			if not question.has("from") and _car(sim, question["car_id"]).laps_done >= question["first_lap"] - 1:
-				question["from"] = _keep(sim)
-				question["calls_done"] = next
+		for i in questions.size():
+			if starts[i].is_empty() and _car(sim, questions[i]["car_id"]).laps_done >= questions[i]["first_lap"] - 1:
+				starts[i] = {"race": _keep(sim), "calls_done": next}
 		while next < _calls.size() and _calls[next]["t"] <= sim.t:
 			sim.command(_calls[next]["data"])
 			next += 1
 		sim.advance(RaceSim.DT)
+	_starts = starts
 	return not cancelled and _same_race(sim)
 
 
@@ -74,14 +80,14 @@ func prepare() -> bool:
 ## Another `luck` gives a second opinion from different rolls, for checking.
 func work_out(i: int, luck: int = 0) -> Dictionary:
 	var question := questions[i]
-	if not question.has("from"):
+	if _starts[i].is_empty():
 		return {}
 	var best := {}
 	var best_mean := INF
 	for option: Dictionary in question["options"]:
 		var sum := 0.0
 		for n in TRIES:
-			sum += _run(question, option["stops"], luck + 5000 + n)
+			sum += _run(i, option["stops"], luck + 5000 + n)
 		if sum / TRIES < best_mean:
 			best_mean = sum / TRIES
 			best = option
@@ -89,8 +95,8 @@ func work_out(i: int, luck: int = 0) -> Dictionary:
 	var other: Array[int] = []
 	var own: Array[int] = []
 	for n in RUNS:
-		other.append(_run(question, best["stops"], luck + n))
-		own.append(_run(question, question["stops"], luck + n))
+		other.append(_run(i, best["stops"], luck + n))
+		own.append(_run(i, question["stops"], luck + n))
 	return {} if cancelled else _compare(best["title"], other, own)
 
 
@@ -172,14 +178,14 @@ static func _keep(sim: RaceSim) -> Dictionary:
 
 
 ## Runs to the finish with the car making the given stops, and returns its position.
-func _run(question: Dictionary, stops: Array, luck: int) -> int:
-	var sim := RaceSim.from_dict(question["from"])
+func _run(i: int, stops: Array, luck: int) -> int:
+	var sim := RaceSim.from_dict(_starts[i]["race"])
 	sim.race_seed = (int(_setup["seed"]) + 104729 * (luck + 1)) & 0xffffffff
-	var car := _car(sim, question["car_id"])
+	var car := _car(sim, questions[i]["car_id"])
 	car.plan.clear()
 	car.follow_plan = false
 	car.pit_tire = -1
-	var next: int = question["calls_done"]
+	var next: int = _starts[i]["calls_done"]
 	var told := 0  # the last lap on which a stop was called
 	while not cancelled and not sim.is_finished() and not car.done and car.status != Car.Status.OUT:
 		while next < _calls.size() and _calls[next]["t"] <= sim.t:
