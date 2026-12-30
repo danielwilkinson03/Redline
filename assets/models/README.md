@@ -29,7 +29,7 @@ Units are meters, y is up and the front is -Z. A track model uses the same coord
 3. Copy `tracks/cinder_quay.glb.import` for each new file, change the names in it and delete its `uid`, `path` and `dest_files` lines. Then run `tools/import.sh`. The track tests cover every track that has a model.
 4. Copy `tests/screens/models_track.tscn` with your `track_id`, to photograph it.
 
-Pieces that several tracks share go in `build_scenery.py`. A piece stands on the ground at the origin with its front toward +Y in Blender.
+Pieces that several tracks share go in `build_scenery.py`. `rl_shapes.py` has building blocks for new ones (houses, trees, rocks, hills) and `line_road`, which stands pieces along the barriers. A piece stands on the ground at the origin with its front toward +Y in Blender.
 
 ## Keeping it fast
 - One material and one draw call per car. A shader tints it and turns the wheels.
