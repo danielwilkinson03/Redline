@@ -28,6 +28,10 @@ func team_info(id: String) -> Dictionary:
 	return {"id": id, "name": teams[id]["name"], "series_id": teams[id]["series_id"]}
 
 
+func driver(id: String) -> Dictionary:
+	return {"id": id, "name": "Name of " + id}
+
+
 func set_player_team(id: String) -> void:
 	player = id
 
@@ -54,8 +58,8 @@ func advance_week(ctx: Dictionary) -> Array:
 	return []
 
 
-func on_race_result(result: Dictionary, _ctx: Dictionary) -> Array:
-	calls.append({"name": "on_race_result", "with": result})
+func on_race_result(result: Dictionary, ctx: Dictionary) -> Array:
+	calls.append({"name": "on_race_result", "with": result, "ctx": ctx})
 	return []
 
 

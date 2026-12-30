@@ -3,7 +3,9 @@ extends RefCounted
 ## The career being played: the career, the teams and any race in progress, saved together so
 ## they can never disagree.
 ##
-## `parts` says which scripts rebuild each piece:
+## Start, finish and save races through here, not on the Career directly.
+##
+## `parts` says which scripts make and rebuild each piece:
 ##   {"team": TeamWorld, "race": RaceSim, "qualifying": QualifyingSim}
 
 ## Raise this when the layout of the whole save changes, and add the step to _upgrade().
@@ -18,11 +20,15 @@ const SLOT_IN_USE := "slot_in_use"
 var career: Career
 var team: Object
 ## The live race or qualifying session, or null.
-var live: Object
+var live: Object:
+	get:
+		return _live
 
 var _store: SaveStore
 var _slot: String
 var _parts: Dictionary
+var _live: Object
+var _live_race_id := ""
 var _week_saved := ""
 
 
@@ -39,6 +45,34 @@ static func start(store: SaveStore, slot: String, parts: Dictionary, new_career:
 	return {"session": session, "error": ""}
 
 
+## Starts this week's race, or its qualifying. kind is "race" or "qualifying".
+## Returns the simulation to run, or null if no race is due.
+func start_live(kind: String) -> Object:
+	var setup := career.race_setup(team)
+	if career.phase != Career.RACE or setup.is_empty():
+		return null
+	_live = _parts[kind].create(setup)
+	_live_race_id = setup["race_id"]
+	return _live
+
+
+## Applies the finished race or qualifying and clears it in the same step, so it can't count twice.
+## Returns {result, events}. The race result keeps its debrief data.
+func finish_live() -> Dictionary:
+	if _live == null or not _live.is_finished():
+		return {"result": {}, "events": []}
+	var result: Dictionary = _live.result()
+	_live = null
+	_live_race_id = ""
+	if result.has("grid"):
+		var places := {}
+		for car_id: String in result["grid"]:
+			places[car_id] = places.size() + 1
+		career.set_grid(places)
+		return {"result": result, "events": []}
+	return {"result": result, "events": career.finish_race(result, team)}
+
+
 ## Saves everything. Call it after each decision, each lap, and when the app is put away.
 ## saved_at is the current time in Unix seconds. Older copies are safe whatever is returned.
 func save(saved_at: int, app_version: String) -> Error:
@@ -51,19 +85,22 @@ func save(saved_at: int, app_version: String) -> Error:
 		"team": _pack(team, _parts["team"].SAVE_VERSION),
 		"race": null,
 	}
-	if live != null:
-		var data: Dictionary = live.to_dict()
+	if _live != null:
+		var data: Dictionary = _live.to_dict()
 		var script: Script = _parts[_live_kind(data)]
-		content["race"] = {"version": script.SAVE_VERSION, "data": data}
+		content["race"] = {"version": script.SAVE_VERSION, "race_id": _live_race_id, "data": data}
 	var error := _store.write(_slot, "live", content)
-	var this_week := "%d-%d" % [career.season, career.week]
-	if error == OK and live == null and this_week != _week_saved:
+	var this_week := _week_label(content["about"])
+	if error == OK and _live == null and this_week != _week_saved:
 		if _store.write(_slot, "week", content) == OK:
 			_week_saved = this_week
 	return error
 
 
-## Returns {session, error, notices}. Notices are "older_save_used" and "race_restarted".
+## Returns {session, error, notices}. Notices, for telling the player:
+##   older_save_used     the newest save couldn't be used, so an earlier one was
+##   damaged_save_found  a recent save was unreadable, so the last few moments may be missing
+##   race_restarted      the career is intact, but this week's race starts again
 static func resume(store: SaveStore, slot: String, parts: Dictionary, tracks: Array) -> Dictionary:
 	var copies := store.read_all(slot)
 	for copy: Dictionary in copies:
@@ -82,7 +119,7 @@ static func resume(store: SaveStore, slot: String, parts: Dictionary, tracks: Ar
 			best = built
 		# A copy from moments earlier with its race intact beats restarting the race.
 		elif best["race_lost"] and not built["race_lost"] and built["live"] != null \
-				and built["race_id"] == best["race_id"]:
+				and built["due_race_id"] == best["due_race_id"]:
 			store.keep_copy(slot, best["path"])
 			best = built
 			older_race = true
@@ -101,8 +138,15 @@ static func resume(store: SaveStore, slot: String, parts: Dictionary, tracks: Ar
 	session._parts = parts
 	session.career = best["career"]
 	session.team = best["team"]
-	session.live = best["live"]
+	session._live = best["live"]
+	session._live_race_id = best["due_race_id"] if best["live"] != null else ""
+	for copy: Dictionary in copies:
+		if store.is_week_copy(copy["path"]):
+			session._week_saved = _week_label(copy["content"].get("about", {}))
+			break
 	var notices := []
+	if store.has_damaged(slot):
+		notices.append("damaged_save_found")
 	if older_race or not unusable.is_empty():
 		notices.append("older_save_used")
 	if best["race_lost"]:
@@ -128,8 +172,12 @@ func _about() -> Dictionary:
 		"team_id": career.player_team_id,
 		"team_name": team.team_info(career.player_team_id).get("name", ""),
 		"series_id": career.player_series(),
-		"in_race": live != null,
+		"in_race": _live != null,
 	}
+
+
+static func _week_label(about: Dictionary) -> String:
+	return "%d-%d" % [int(about.get("season", 0)), int(about.get("week", 0))]
 
 
 static func _pack(part: Object, version: int) -> Dictionary:
@@ -180,7 +228,11 @@ static func _build(raw: Dictionary, parts: Dictionary, tracks: Array) -> Diction
 	if built_team.has_method("validate") and not built_team.validate().is_empty():
 		return {}
 	var built_live: Object = null
-	if content.get("race") is Dictionary:
+	var due_race_id := String(built_career.due_race().get("race_id", ""))
+	# A race that has already counted, or belongs to another week, is dropped without fuss.
+	var has_race: bool = content.get("race") is Dictionary and due_race_id != "" \
+			and content["race"].get("race_id", "") == due_race_id
+	if has_race:
 		var script: Script = parts[_live_kind(content["race"].get("data", {}))]
 		var data := _unpack(content["race"], script)
 		if not data.is_empty():
@@ -189,8 +241,8 @@ static func _build(raw: Dictionary, parts: Dictionary, tracks: Array) -> Diction
 		"career": built_career,
 		"team": built_team,
 		"live": built_live,
-		"race_lost": content.get("race") != null and built_live == null,
-		"race_id": built_career.next_race().get("race_id", ""),
+		"race_lost": has_race and built_live == null,
+		"due_race_id": due_race_id,
 	}
 
 

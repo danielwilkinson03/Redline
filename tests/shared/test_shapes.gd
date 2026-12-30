@@ -60,9 +60,10 @@ func test_race_without_a_player_is_valid() -> void:
 
 
 func test_whole_numbers_too_big_for_json_are_reported() -> void:
-	var save := {"format": 1, "app_version": "0.1", "saved_at": 0, "career": {"n": 9007199254740993}, "race": null}
+	var save := _save()
+	save.career.data["n"] = 9007199254740993
 	check_equal(Shapes.check("save", save).size(), 1)
-	save.career.n = "9007199254740993"
+	save.career.data["n"] = "9007199254740993"
 	check_shape("save", save)
 
 
@@ -76,10 +77,17 @@ func test_commands() -> void:
 
 
 func test_save_allows_no_race() -> void:
-	var save := {"format": 1, "app_version": "0.1", "saved_at": 0, "career": {}, "race": null}
+	var save := _save()
 	check_shape("save", save)
 	save.race = 5
 	check(not Shapes.check("save", save).is_empty(), "race must be a Dictionary or null")
+
+
+func _save() -> Dictionary:
+	return {
+		"format": 1, "app_version": "0.1", "saved_at": 0, "about": {},
+		"career": {"version": 1, "data": {}}, "team": {"version": 1, "data": {}}, "race": null,
+	}
 
 
 func test_unknown_shape_is_reported() -> void:

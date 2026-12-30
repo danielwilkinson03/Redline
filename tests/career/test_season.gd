@@ -20,6 +20,48 @@ func test_calendar_changes_each_season_but_not_on_reload() -> void:
 	check(SeasonCalendar.build(1, tracks, "a") != SeasonCalendar.build(1, tracks, "b"), "never changes")
 
 
+func test_the_finale_comes_last_each_year() -> void:
+	var tracks := CareerWorld.tracks(24)
+	tracks[4]["id"] = SeasonFormat.FINALE["world_title"]
+	tracks[4]["series_ids"] = ["world_title"]
+	var finales := 0
+	for season in range(1, 10):
+		var calendar := SeasonCalendar.build(season, tracks, "f%d" % season)
+		if calendar["world_title"].any(func(r: Dictionary) -> bool: return r["track_id"] == tracks[4]["id"]):
+			finales += 1
+			check_equal(calendar["world_title"][-1]["track_id"], tracks[4]["id"])
+		check_equal(calendar["world_title"].size(), 12)
+	check(finales > 0, "never visited")
+
+
+func test_the_real_world_fits_a_season() -> void:
+	var data := GameData.load_all()
+	check_equal(data["series"].map(func(s: Dictionary) -> String: return s["id"]), SeasonFormat.SERIES_ORDER)
+	for series: Dictionary in data["series"]:
+		check_equal(series["name"], SeasonFormat.SERIES_NAMES[series["id"]])
+		check_equal(data["teams"].filter(func(t: Dictionary) -> bool: return t["series_id"] == series["id"]).size(), 10)
+	var calendar := SeasonCalendar.build(1, data["tracks"], "real")
+	for series_id in SeasonFormat.SERIES_ORDER:
+		var used := {}
+		for race: Dictionary in calendar[series_id]:
+			used[race["track_id"]] = true
+		check_equal(used.size(), SeasonFormat.RACES[series_id], "every race on its own track")
+	check_equal(calendar["world_title"][-1]["track_id"], "aurel_crown")
+
+
+func test_quick_results_have_the_shared_shape_and_favor_the_strong() -> void:
+	var team := FakeTeam.make()
+	var ids := team.team_ids().slice(0, 10)
+	var strong_wins := 0
+	for i in 200:
+		var result := QuickRace.run({"race_id": "r", "track_id": "t"}, team.race_entries(ids), 12, "q%d" % i)
+		if i == 0:
+			check_shape("race_result", result)
+		if result["classification"][0]["team_id"] in ids.slice(5):
+			strong_wins += 1
+	check_between(strong_wins, 120, 199, "the stronger half should usually win, but not always")
+
+
 func test_points() -> void:
 	var rules := RuleChanges.STARTING_RULES.duplicate()
 	check_equal(SeasonFormat.points_for(1, true, false, false, rules), 30)

@@ -19,7 +19,7 @@ static func tracks(count := 16) -> Array:
 static func quick_result(career: Career, team: FakeTeam) -> Dictionary:
 	var setup := career.race_setup(team)
 	return QuickRace.run({"race_id": setup["race_id"], "track_id": setup["track"]["id"]},
-		setup["entries"], str(setup["seed"]))
+		setup["entries"], setup["laps"], str(setup["seed"]))
 
 
 static func play_to_phase(career: Career, team: FakeTeam, wanted: String) -> void:

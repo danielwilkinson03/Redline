@@ -8,6 +8,9 @@ const FIRST_RACE_WEEK := 3
 ## Next season's rule change is announced this week, so teams can prepare for it.
 const RULES_ANNOUNCED_WEEK := 14
 
+## A series listed here always ends its season on this track, if the track exists.
+const FINALE := {"world_title": "aurel_crown"}
+
 ## Lowest series first.
 const SERIES_ORDER: Array[String] = ["foundry_cup", "meridian_series", "world_title"]
 const SERIES_NAMES := {

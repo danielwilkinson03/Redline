@@ -10,7 +10,7 @@ var setup := {}
 var rng := RandomNumberGenerator.new()
 
 
-static func make(race_setup: Dictionary) -> FakeRace:
+static func create(race_setup: Dictionary) -> FakeRace:
 	var race := FakeRace.new()
 	race.setup = race_setup
 	race.rng.seed = race_setup["seed"]
@@ -26,8 +26,16 @@ func run_lap() -> void:
 
 
 func run_to_end() -> Dictionary:
-	while lap < setup["laps"]:
+	while not is_finished():
 		run_lap()
+	return result()
+
+
+func is_finished() -> bool:
+	return lap >= setup["laps"]
+
+
+func result() -> Dictionary:
 	var entries: Array = setup["entries"].duplicate()
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return progress[a["car_id"]] > progress[b["car_id"]])
@@ -41,7 +49,7 @@ func run_to_end() -> Dictionary:
 
 func to_dict() -> Dictionary:
 	return {"phase": "race", "lap": lap, "progress": progress.duplicate(), "setup": setup.duplicate(true),
-		"seed": rng.seed, "state": rng.state}
+		"state": str(rng.state)}
 
 
 static func from_dict(data: Dictionary) -> FakeRace:
@@ -51,8 +59,7 @@ static func from_dict(data: Dictionary) -> FakeRace:
 	race.lap = data["lap"]
 	race.progress = data["progress"].duplicate()
 	race.setup = data["setup"].duplicate(true)
-	race.rng.seed = data["seed"]
-	race.rng.state = data["state"]
+	race.rng.state = data["state"].to_int()
 	return race
 
 

@@ -5,7 +5,7 @@ const ROOT := "user://test_saves"
 const FIXTURES := "res://tests/career/saves"
 
 var store: SaveStore
-var parts := {"team": FakeTeam, "race": FakeRace, "qualifying": FakeRace}
+var parts := {"team": FakeTeam, "race": FakeRace, "qualifying": FakeQualifying}
 
 
 func before_each() -> void:
@@ -20,13 +20,61 @@ func after_each() -> void:
 func test_a_race_resumes_exactly_where_it_was() -> void:
 	var session := _in_race(5)
 	check_equal(session.save(100, "1.0"), OK)
-	var expected: Dictionary = session.live.run_to_end()
+	session.live.run_to_end()
+	var expected: Dictionary = session.live.result()
 	var again := _resume()
 	check_equal(again.live.lap, 5)
 	check_equal(again.live.run_to_end(), expected)
 	check_equal(again.career.to_dict(), session.career.to_dict())
-	again.career.finish_race(expected, again.team)
+	again.finish_live()
 	check(again.career.phase != Career.RACE, "the race did not count")
+
+
+func test_a_race_that_has_counted_never_comes_back() -> void:
+	var session := _in_race(2)
+	session.save(1, "1.0")
+	# As if the app stopped after scoring the race but with the race still in the save.
+	var content := _content(session)
+	session.live.run_to_end()
+	session.finish_live()
+	check_equal(session.live, null)
+	check_equal(session.finish_live()["events"], [])
+	content["career"]["data"] = session.career.to_dict()
+	store.write("one", "live", content)
+	var result := GameSession.resume(store, "one", parts, CareerWorld.tracks())
+	check_equal(result["session"].live, null)
+	check_equal(result["notices"], [])
+
+
+func test_qualifying_sets_the_grid_and_can_be_resumed() -> void:
+	var session := _new_session()
+	check_equal(session.start_live("qualifying"), null, "no race is due yet")
+	CareerWorld.play_to_phase(session.career, session.team, Career.RACE)
+	session.start_live("qualifying")
+	session.save(1, "1.0")
+	session = _resume()
+	check(session.live is FakeQualifying, "came back as something else")
+	check_equal(session.finish_live()["result"], {}, "not finished yet")
+	session.live.done = true
+	session.finish_live()
+	session.save(2, "1.0")
+	session = _resume()
+	var race: FakeRace = session.start_live("race")
+	check_equal(race.setup["entries"][-1]["grid"], 1)
+	check_equal(race.setup["entries"][0]["grid"], 20)
+
+
+func test_reopening_keeps_last_weeks_backup() -> void:
+	var session := _new_session()
+	for week in 2:
+		session.career.advance_week(session.team)
+		session.save(week, "1.0")
+	for i in 4:
+		session = _resume()
+		session.save(10 + i, "1.0")
+	var weeks: Array = store.read_all("one").filter(func(c: Dictionary) -> bool:
+		return store.is_week_copy(c["path"])).map(func(c: Dictionary) -> int: return c["content"]["about"]["week"])
+	check_equal(weeks, [2, 1])
 
 
 func test_reloading_every_week_changes_nothing() -> void:
@@ -67,6 +115,11 @@ func test_a_save_cut_off_at_any_point_leaves_the_last_one() -> void:
 		var result := GameSession.resume(store, "one", parts, CareerWorld.tracks())
 		check_equal(result["error"], "", "cut at %d" % size)
 		check_equal(result["session"].career.week, 1, "cut at %d" % size)
+	var live: Dictionary = store.read_all("one").filter(func(c: Dictionary) -> bool:
+		return not store.is_week_copy(c["path"]))[0]
+	_put(live["path"], PackedByteArray([1]))
+	var told := GameSession.resume(store, "one", parts, CareerWorld.tracks())
+	check_equal(told["notices"], ["damaged_save_found"])
 
 
 func test_a_flipped_bit_is_noticed() -> void:
@@ -110,7 +163,6 @@ func test_a_full_disk_never_costs_the_last_good_save() -> void:
 
 func test_a_race_that_will_not_load_restarts_and_keeps_the_career() -> void:
 	var session := _in_race(3)
-	session.live.setup["broken"] = true
 	var content := _content(session)
 	content["race"]["data"]["broken"] = true
 	store.write("one", "live", content)
@@ -227,7 +279,8 @@ func test_saves_from_every_version_still_load() -> void:
 			var saved: Dictionary = store.read_all("one")[0]["content"]["career"]["data"]
 			check_equal(_outline(session.career.to_dict()), _outline(saved),
 				"the career's saved shape changed without a new SAVE_VERSION")
-		session.career.finish_race(session.live.run_to_end(), session.team)
+		session.live.run_to_end()
+		session.finish_live()
 		CareerWorld.play_season(session.career, session.team)
 		check_equal(session.career.validate(), [])
 
@@ -245,7 +298,7 @@ func _in_race(laps: int, seasons := 0) -> GameSession:
 	for year in seasons:
 		CareerWorld.play_season(session.career, session.team)
 	CareerWorld.play_to_phase(session.career, session.team, Career.RACE)
-	session.live = FakeRace.make(session.career.race_setup(session.team))
+	session.start_live("race")
 	for i in laps:
 		session.live.run_lap()
 	return session
@@ -260,12 +313,12 @@ func _resume() -> GameSession:
 ## What the session would write, for tests that then spoil it.
 func _content(session: GameSession) -> Dictionary:
 	var spare := SaveStore.new(ROOT + "_spare")
-	spare.erase("x")
-	var copy: GameSession = GameSession.start(spare, "x", parts, session.career, session.team)["session"]
-	copy.live = session.live
-	copy.save(1, "1.0")
-	var content: Dictionary = spare.read_all("x")[-1]["content"]
-	spare.erase("x")
+	session._store = spare
+	session.save(1, "1.0")
+	session._store = store
+	var content: Dictionary = spare.read_all("one")[-1]["content"]
+	check_shape("save", content)
+	spare.erase("one")
 	return content
 
 

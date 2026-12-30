@@ -37,6 +37,19 @@ func test_race_setup_has_the_shared_shape() -> void:
 	check_equal(career.race_setup(team)["seed"], setup["seed"], "same race every time")
 
 
+func test_each_series_hears_its_own_race_count() -> void:
+	CareerWorld.play_to_phase(career, team, Career.SEASON_OVER)
+	for call: Dictionary in team.named("on_race_result"):
+		check_equal(call["ctx"]["season_races"], SeasonFormat.RACES[call["with"]["series_id"]])
+
+
+func test_champions_keep_their_names() -> void:
+	CareerWorld.play_to_phase(career, team, Career.SEASON_OVER)
+	var champion: Dictionary = career.history[0]["champions"]["world_title"]
+	check_equal(champion["driver_name"], "Name of " + champion["driver_id"])
+	check(champion["team_name"] != "", "no team name")
+
+
 func test_a_race_cannot_count_twice() -> void:
 	CareerWorld.play_to_phase(career, team, Career.RACE)
 	var result := CareerWorld.quick_result(career, team)

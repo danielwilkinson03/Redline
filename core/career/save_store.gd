@@ -49,6 +49,16 @@ func read_all(slot: String) -> Array:
 	return copies
 
 
+func is_week_copy(path: String) -> bool:
+	return path.get_file().begins_with("week_")
+
+
+## True if a recent save exists but can't be read, so newer progress may have been lost.
+func has_damaged(slot: String) -> bool:
+	return _paths(slot, "live").any(func(path: String) -> bool:
+		return FileAccess.file_exists(path) and _read(path).is_empty())
+
+
 ## Returns OK only after reading the file back and finding it complete.
 func write(slot: String, kind: String, content: Dictionary) -> Error:
 	var folder := _root.path_join(slot)

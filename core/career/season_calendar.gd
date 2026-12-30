@@ -10,6 +10,10 @@ static func build(season: int, tracks: Array, seed_text: String) -> Dictionary:
 	for series_id: String in SeasonFormat.SERIES_ORDER:
 		var rounds: int = SeasonFormat.RACES[series_id]
 		var order := _track_order(tracks_for(series_id, tracks), rounds, "%s|%s" % [seed_text, series_id])
+		var finale := order.find(SeasonFormat.FINALE.get(series_id, ""))
+		# With repeats in the calendar, moving a track could put it next to itself.
+		if finale >= 0 and order.count(order[finale]) == 1:
+			order.append(order.pop_at(finale))
 		var races := []
 		for i in order.size():
 			races.append({

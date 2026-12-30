@@ -1,19 +1,20 @@
 class_name QuickRace
 extends RefCounted
-## A fast result for races the player does not watch. Uses only each car's overall rating (0-100).
-## Returns the same shape as a full race result, so both are scored by the same code.
+## A fast result for races the player does not watch. Uses only each entry's `rating`, the 0-100
+## strength of car and driver together that TeamWorld.race_entries() supplies.
+## Returns the shared race_result shape. Times are 0 and the logs are empty: nothing was timed.
 
 const RACE_SPREAD := 6.0
 const GRID_SPREAD := 4.0
 const RETIRE_CHANCE := 0.06
 
 
-static func run(race: Dictionary, entries: Array, seed_text: String) -> Dictionary:
+static func run(race: Dictionary, entries: Array, laps: int, seed_text: String) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(seed_text)
 	var cars := []
 	for entry: Dictionary in entries:
-		var rating := float(entry.get("rating", 50.0))
+		var rating: float = entry["rating"]
 		var retired := rng.randf() < RETIRE_CHANCE
 		cars.append({
 			"car_id": entry["car_id"],
@@ -22,6 +23,9 @@ static func run(race: Dictionary, entries: Array, seed_text: String) -> Dictiona
 			"status": "retired" if retired else "finished",
 			"dnf": retired,
 			"orders_against": 0,
+			"laps": rng.randi_range(0, laps - 1) if retired else laps,
+			"time": 0.0,
+			"best_lap": 0.0,
 			"dnf_cause": ("mechanical" if rng.randf() < 0.6 else "crash") if retired else "",
 			"_grid": rating + rng.randfn(0.0, GRID_SPREAD),
 			"_race": rating + rng.randfn(0.0, RACE_SPREAD),
@@ -50,4 +54,7 @@ static func run(race: Dictionary, entries: Array, seed_text: String) -> Dictiona
 		"classification": cars,
 		"pole_driver_id": pole,
 		"fastest_lap_driver_id": fastest,
+		"events": [],
+		"lap_log": [],
+		"weather": {},
 	}

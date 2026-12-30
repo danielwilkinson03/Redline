@@ -76,6 +76,11 @@ func standings(series_id: String, kind: String) -> Array:
 	return Standings.ranked(tables[series_id], kind)
 
 
+## The player's race this week if it is still to be run, or {}.
+func due_race() -> Dictionary:
+	return _due_race(player_series())
+
+
 ## The player's next race this season, or {} when there is none left.
 func next_race() -> Dictionary:
 	for race: Dictionary in calendar[player_series()]:
@@ -84,8 +89,12 @@ func next_race() -> Dictionary:
 	return {}
 
 
-func context() -> Dictionary:
+## What TeamWorld is told on every call. `about_series` is the series the call concerns.
+func context(about_series := player_series()) -> Dictionary:
 	return {
+		"season_weeks": SeasonFormat.WEEKS,
+		"season_races": SeasonFormat.RACES[about_series],
+		"races_by_series": SeasonFormat.RACES.duplicate(),
 		"season": season,
 		"week": week,
 		"series_of": series_of.duplicate(),
@@ -338,7 +347,9 @@ func _run_quick_race(series_id: String, team: Object) -> Array:
 	if race.is_empty():
 		return []
 	var entries: Array = team.race_entries(teams_in(series_id))
-	return _score(series_id, race, QuickRace.run(race, entries, _seed_text("quick|" + String(race["race_id"]))), team)
+	var laps := int(_tracks[race["track_id"]]["race_laps"])
+	var result := QuickRace.run(race, entries, laps, _seed_text("quick|" + String(race["race_id"])))
+	return _score(series_id, race, result, team)
 
 
 func _score(series_id: String, race: Dictionary, result: Dictionary, team: Object) -> Array:
@@ -357,7 +368,7 @@ func _score(series_id: String, race: Dictionary, result: Dictionary, team: Objec
 	race["fastest_lap_driver_id"] = result.get("fastest_lap_driver_id", "")
 	scored["series_id"] = series_id
 	scored["entries"] = scored["classification"]
-	return team.on_race_result(scored, context())
+	return team.on_race_result(scored, context(series_id))
 
 
 func _end_season(team: Object) -> Array:
@@ -379,9 +390,13 @@ func _end_season(team: Object) -> Array:
 
 	var champions := {}
 	for series_id: String in SeasonFormat.SERIES_ORDER:
+		var driver_id: String = Standings.ranked_ids(tables[series_id], "drivers")[0]
+		# Names are kept because drivers leave the game's records when they retire.
 		champions[series_id] = {
 			"team_id": final_order[series_id][0],
-			"driver_id": Standings.ranked_ids(tables[series_id], "drivers")[0],
+			"team_name": _name(final_order[series_id][0], team),
+			"driver_id": driver_id,
+			"driver_name": String(team.driver(driver_id).get("name", "")),
 		}
 	var position: int = final_order[player_series()].find(player_team_id) + 1
 	last_summary = {
@@ -390,7 +405,8 @@ func _end_season(team: Object) -> Array:
 		"promoted": promoted,
 		"relegated": relegated,
 		"champions": champions,
-		"player": {"team_id": player_team_id, "series_id": player_series(), "position": position,
+		"player": {"team_id": player_team_id, "team_name": _name(player_team_id, team),
+			"series_id": player_series(), "position": position,
 			"points": tables[player_series()]["teams"][player_team_id]["points"],
 			"next_series_id": next_series_of[player_team_id]},
 	}
