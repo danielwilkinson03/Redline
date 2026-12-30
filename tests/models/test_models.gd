@@ -82,7 +82,10 @@ func _check_track_model_follows_its_data(id: String) -> void:
 		var p: Array = points[i]
 		var q: Array = points[(i + 1) % points.size()]
 		var here := Vector3(p[0], p[1], p[2])
-		var side := (Vector3(q[0], p[1], q[2]) - here).cross(Vector3.UP).normalized() * float(p[3]) / 2.0
+		# Direction from the points on either side, as the model does, so tight bends measure true
+		var before: Array = points[posmod(i - 1, points.size())]
+		var ahead := Vector3(float(q[0]) - float(before[0]), 0.0, float(q[2]) - float(before[2]))
+		var side := ahead.cross(Vector3.UP).normalized() * float(p[3]) / 2.0
 		for edge: Vector3 in [here + side, here - side]:
 			# Height is looser, because banking lifts one edge and lowers the other
 			var off := _nearest(corners, edge)
