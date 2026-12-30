@@ -58,7 +58,7 @@ func _open_notebook(team: Dictionary) -> void:
 func _goal() -> Control:
 	var goal: Dictionary = data.goal
 	return Ui.col([
-		Ui.text(data.season.headline, "head") if data.season.places.is_empty() else _season(data.season, data.rounds),
+		Ui.text(data.season.headline, "head") if data.season.places.is_empty() else _season(data.season, data.rounds), Ui.space(20),
 		Ui.fact(goal.title, goal.now), Gauge.make(goal.value), Ui.text(goal.note, "small", Look.MUTED),
 	], 12)
 

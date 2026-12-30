@@ -11,7 +11,7 @@ var _car := 0
 
 
 func build() -> void:
-	header("Car", false, balance(data.money))
+	header("Car development", false, balance(data.money))
 	var t := Tabs.make([{"id": "build", "title": "Build"}, {"id": "parts", "title": "Parts"}], _view)
 	t.picked.connect(func(id: String) -> void:
 		_view = id
