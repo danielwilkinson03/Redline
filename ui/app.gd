@@ -23,7 +23,7 @@ const SCREENS := {
 ## The music for each screen; see assets/audio/sound.gd.
 const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "debrief": ""}
 
-## Sounds for decisions that spend money or start work, on top of the button's own.
+## Sounds for decisions that spend money or start work, in place of the button's own.
 const ACTION_SOUNDS := {"sign_sponsor": "ui_money", "hire_staff": "ui_money", "build_part": "ui_upgrade", "expand_building": "ui_upgrade"}
 
 var game: UiGame

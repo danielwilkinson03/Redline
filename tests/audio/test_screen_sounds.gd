@@ -56,7 +56,7 @@ func test_switch_and_buttons() -> void:
 
 func test_decisions_have_their_own_sounds() -> void:
 	app.go("sponsors")
-	app.screen.act("sign_sponsor", {"id": "made_up"})
+	_press_when_asked("sign_sponsor")
 	check_equal(_heard(), ["ui_money"])
 	_hush()
 	app.screen.act("build_part", {"id": "made_up"})
@@ -66,8 +66,22 @@ func test_decisions_have_their_own_sounds() -> void:
 func test_refusal_replaces_the_money_sound() -> void:
 	app.go("sponsors")
 	app.connector = Refusing.new()
-	app.screen.act("sign_sponsor", {"id": "made_up"})
+	_press_when_asked("sign_sponsor")
 	check_equal(_heard(), ["ui_error"])
+
+
+func test_main_button_confirms() -> void:
+	var tap := Tap.words("Made up", "main")
+	app.add_child(tap)
+	tap.button.pressed.emit()
+	check_equal(_heard(), ["ui_confirm"])
+
+
+## Presses a main button that asks the app for this decision, as the real ones do.
+func _press_when_asked(decision: String) -> void:
+	var tap := Tap.words("Made up", "main").then(func() -> void: app.screen.act(decision, {"id": "made_up"}))
+	app.screen.add_child(tap)
+	tap.button.pressed.emit()
 
 
 func _heard() -> Array:
