@@ -35,7 +35,8 @@ static func start_upgrade(w: TeamWorld, team: Dictionary, facility: String) -> D
 	if team.money < cost:
 		return w.refuse("There isn't enough money.")
 	MoneyRules.book(team, -cost, "building")
-	team.building = {"facility": facility, "weeks_left": upgrade_weeks(team, facility)}
+	var weeks := upgrade_weeks(team, facility)
+	team.building = {"facility": facility, "weeks_left": weeks, "weeks": weeks}
 	return {"ok": true, "cost": cost}
 
 

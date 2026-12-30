@@ -44,6 +44,9 @@ const STYLES := {
 static var text_scale := 1.0
 static var reduce_motion := false
 
+## Paint for drivers' helmets.
+const HELMETS := ["#f6edd8", "#e0483a", "#2f6f9f", "#ffc53d", "#8be3a8", "#7f8cff", "#ff8fb3", "#40304f", "#ff8a3d", "#2aa198"]
+
 static var _fonts := {}
 static var _base: FontFile
 
