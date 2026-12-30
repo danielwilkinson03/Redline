@@ -5,9 +5,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Builds Godot's cache, so new class names and assets are found.
-tools/godot.sh --headless --import --quiet >/tmp/redline-import.log 2>&1 || {
-  cat /tmp/redline-import.log
+tools/import.sh
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+timeout 600 tools/godot.sh --headless --script res://tests/support/run_tests.gd -- "$@" 2>&1 | tee "$log"
+# Godot can also exit early without an error, so only a finished run counts.
+if ! grep -qE "^[0-9]+ passed, 0 failed$" "$log"; then
+  echo "The tests did not finish cleanly."
   exit 1
-}
-exec timeout 600 tools/godot.sh --headless --script res://tests/support/run_tests.gd -- "$@"
+fi

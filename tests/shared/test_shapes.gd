@@ -24,6 +24,16 @@ func test_bad_values_are_reported() -> void:
 	_check_rejected(func(setup: Dictionary) -> void: setup.entries[0].car.power = 101)
 	_check_rejected(func(setup: Dictionary) -> void: setup.entries[0].car.power = NAN)
 	_check_rejected(func(setup: Dictionary) -> void: setup.entries[0].color = "red")
+	_check_rejected(func(setup: Dictionary) -> void: setup.entries[0].color = "#-12345")
+	_check_rejected(func(setup: Dictionary) -> void: setup.entries[0].setup = 1.5)
+	_check_rejected(func(setup: Dictionary) -> void: setup.entries[0].plan[0].lap = 0)
+	_check_rejected(func(setup: Dictionary) -> void: setup.entries[0].plan[0].lap = 13)
+	_check_rejected(func(setup: Dictionary) -> void: setup.entries[1].driver.id = setup.entries[0].driver.id)
+	_check_rejected(func(setup: Dictionary) -> void: setup.entries[0].is_player = false)
+	_check_rejected(func(setup: Dictionary) -> void: setup.player_team_id = "nobody")
+	_check_rejected(func(setup: Dictionary) -> void: setup.track.points[5][3] = 0.0)
+	_check_rejected(func(setup: Dictionary) -> void: setup.track.race_laps = 0)
+	_check_rejected(func(setup: Dictionary) -> void: setup.track.pit_lane.points = [])
 	_check_rejected(func(setup: Dictionary) -> void: setup.entries[0].start_tire = "soft")
 	_check_rejected(func(setup: Dictionary) -> void: setup.entries[1].car_id = setup.entries[0].car_id)
 	_check_rejected(func(setup: Dictionary) -> void: setup.entries[1].grid = 1)
@@ -39,6 +49,21 @@ func test_values_json_cannot_hold_are_reported() -> void:
 	_check_rejected(func(setup: Dictionary) -> void: setup.extra = Vector3.ZERO)
 	_check_rejected(func(setup: Dictionary) -> void: setup.extra = {1: "a"})
 	_check_rejected(func(setup: Dictionary) -> void: setup.extra = [INF])
+
+
+func test_race_without_a_player_is_valid() -> void:
+	var setup := SampleData.race_setup()
+	setup.player_team_id = ""
+	for entry: Dictionary in setup.entries:
+		entry.is_player = false
+	check_shape("race_setup", setup)
+
+
+func test_whole_numbers_too_big_for_json_are_reported() -> void:
+	var save := {"format": 1, "app_version": "0.1", "saved_at": 0, "career": {"n": 9007199254740993}, "race": null}
+	check_equal(Shapes.check("save", save).size(), 1)
+	save.career.n = "9007199254740993"
+	check_shape("save", save)
 
 
 func test_commands() -> void:

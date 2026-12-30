@@ -13,6 +13,7 @@ data/  ->  core/  ->  view/ and ui/
 
 `tests/shared/test_core_rules.gd` fails if code in `core/`:
 - uses nodes, scenes, input, the display or anything in `ui/` or `view/`
+- makes a `RandomNumberGenerator` without setting its `seed` or `state` within three lines
 - uses global randomness (`randf()`, `randi()`, `shuffle()`, `pick_random()`) or the clock
 
 ## Who owns what
@@ -60,6 +61,7 @@ Every place on a lap is given in meters past the start line. Anything else the s
 `race_id, series_id, seed, laps, rules, player_team_id, track, entries`
 - `seed`: 0 to 2^32 - 1. `rules`: this season's rule changes, as a Dictionary.
 - `track`: the whole track, not its id
+- `player_team_id`: empty when no team is the player's, such as in a simulated race
 - `laps`: chosen so a race at normal speed lasts 6 to 8 minutes
 
 ### entry

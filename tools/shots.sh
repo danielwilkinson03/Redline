@@ -18,9 +18,6 @@ fi
 rm -rf shots
 mkdir -p shots
 touch shots/.gdignore
-tools/godot.sh --headless --import --quiet >/tmp/redline-import.log 2>&1 || {
-  cat /tmp/redline-import.log
-  exit 1
-}
+tools/import.sh
 exec timeout 600 xvfb-run -a -s "-screen 0 1280x2856x24" \
   tools/godot.sh --audio-driver Dummy --resolution 1280x2856 --script res://tests/support/take_shots.gd -- "$@"
