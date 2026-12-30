@@ -10,6 +10,13 @@ var screen: UiScreen
 var refused := false
 
 
+## False for screens that also work before a career is open, such as the menu.
+## The others show sample data until there is a career, so app.game.session is
+## never null in them.
+func needs_career() -> bool:
+	return true
+
+
 ## Everything the screen shows. The keys are those in ui/sample/<screen id>.gd.
 func get_data() -> Dictionary:
 	return {}

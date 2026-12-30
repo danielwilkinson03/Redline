@@ -33,6 +33,7 @@ GROUND = ("#332c3a", "#8a7058")      # night sand
 FILLER_COUNT = 0                    # extras() lays out the town in streets instead
 LIT = ("big_wheel", "pleasure_pier", "deco_hotel", "deco_hotel_pink", "arcade_hall", "coaster", "lido", "bandstand",
        "cone_kiosk", "beach_huts")
+FOOT = 3.0      # bases reach this far down, so nothing hovers where the sand slopes
 LANDMARKS = {"Big wheel": "big_wheel", "Pier": "pleasure_pier"}
 
 
@@ -40,7 +41,7 @@ def big_wheel():
     """64 m tall, turned to face the track, on a lit round plaza."""
     mb = MeshBuilder()
     hub, radius, count = 35.0, 28.0, 20
-    mb.cylinder_z((0, 0, 0), 17, 1.0, 28, CONCRETE)
+    mb.cylinder_z((0, 0, -FOOT), 17, 1.0 + FOOT, 28, CONCRETE)
     ring_flat(mb, (0, 0, 1.0), 15.4, 16.4, 28, PINK)
     for k, (x, y, a) in enumerate(around(10, 11.5)):
         mb.box((x, y, 1.1), (7.0, 0.5, 0.2), CYAN if k % 2 else YELLOW, turn=a)
@@ -140,7 +141,7 @@ def _hotel(wall, neon, second, seed):
     """Stepped art-deco front with lit fins, 30 x 18 m and 27 m tall."""
     rng = random.Random(seed)
     mb = MeshBuilder()
-    mb.box((0, 0, 7.5), (30, 18, 15), wall, top=ROOF)
+    mb.box((0, 0, 7.5 - FOOT / 2), (30, 18, 15 + FOOT), wall, top=ROOF)
     mb.box((0, -1, 18), (18, 14, 6), wall, top=ROOF)
     mb.box((0, -1, 23), (7, 9, 5), wall, top=ROOF)
     for face, y in ((1, 9), (-1, -9)):
@@ -171,7 +172,7 @@ def deco_hotel_pink():
 def arcade_hall():
     """Low amusement hall with a sunburst on its roof, so it reads from above."""
     mb = MeshBuilder()
-    mb.box((0, 0, 3.2), (32, 20, 6.4), Paint("#4a3f6b"), top=Paint("#352d52"))
+    mb.box((0, 0, 3.2 - FOOT / 2), (32, 20, 6.4 + FOOT), Paint("#4a3f6b"), top=Paint("#352d52"))
     mb.box((0, 10.8, 5.4), (32, 1.8, 2.2), STEEL_DARK, skip_bottom=False)
     for k in range(12):
         x = -14.3 + k * 2.6
@@ -209,7 +210,7 @@ def coaster():
                 (q[0] + 1.2 * math.cos(out[1]), q[1] + 1.2 * math.sin(out[1]), q[2] + 0.5), 0.3, lit)
         if k % 2 == 0:
             for r in (-1.1, 1.1):
-                mb.beam((p[0] + 2.2 * r * math.cos(out[0]), p[1] + 2.2 * r * math.sin(out[0]), 0),
+                mb.beam((p[0] + 2.2 * r * math.cos(out[0]), p[1] + 2.2 * r * math.sin(out[0]), -FOOT),
                         (p[0] + r * math.cos(out[0]), p[1] + r * math.sin(out[0]), p[2]), 0.4, TIMBER)
             n = path[(k + 2) % count]
             if p[2] > 5:
@@ -218,7 +219,7 @@ def coaster():
         p, q = path[c + 9], path[c + 10]
         mb.beam([a + (b - a) * 0.08 + (0, 0, 1.2)[i] for i, (a, b) in enumerate(zip(p, q))],
                 [a + (b - a) * 0.88 + (0, 0, 1.2)[i] for i, (a, b) in enumerate(zip(p, q))], 1.9, RED, height=1.5)
-    mb.box((-4, 0, 2.2), (22, 9, 4.4), Paint("#4a3f6b"), top=Paint("#352d52"))
+    mb.box((-4, 0, 2.2 - FOOT / 2), (22, 9, 4.4 + FOOT), Paint("#4a3f6b"), top=Paint("#352d52"))
     mb.box((-4, 0, 4.5), (18, 0.6, 0.3), YELLOW)
     mb.box((-4, 0, 4.5), (0.6, 7, 0.3), YELLOW)
     return mb
@@ -227,7 +228,7 @@ def coaster():
 def lido():
     """Lit open-air pool, 46 x 24 m, with changing rooms and a diving tower."""
     mb = MeshBuilder()
-    mb.box((0, 0, 0.5), (46, 26, 1.0), Paint("#77718c"))
+    mb.box((0, 0, 0.5 - FOOT / 2), (46, 26, 1.0 + FOOT), Paint("#77718c"))
     outline = [(18 * math.copysign(abs(math.cos(a)) ** 0.5, math.cos(a)),
                 8 * math.copysign(abs(math.sin(a)) ** 0.5, math.sin(a)) + 1)
                for a in (2 * math.pi * k / 24 for k in range(24))]
@@ -250,7 +251,7 @@ def lido():
 def cone_kiosk():
     """An ice cream parlour shaped like its product, 15 m tall."""
     mb = MeshBuilder()
-    mb.cylinder_z((0, 0, 0), 5.2, 0.5, 14, CONCRETE)
+    mb.cylinder_z((0, 0, -FOOT), 5.2, 0.5 + FOOT, 14, CONCRETE)
     mb.cylinder_z((0, 0, 0.5), 2.0, 7.2, 14, Paint("#c98b4a"), top_radius=4.0)
     for z, r in ((2.6, 2.75), (4.8, 3.3), (6.8, 3.9)):
         ring_flat(mb, (0, 0, z), r - 0.3, r + 0.15, 14, WARM, 0.18)
@@ -264,7 +265,7 @@ def cone_kiosk():
 
 def bandstand():
     mb = MeshBuilder()
-    mb.cylinder_z((0, 0, 0), 6.0, 1.2, 12, CONCRETE, top=DECK)
+    mb.cylinder_z((0, 0, -FOOT), 6.0, 1.2 + FOOT, 12, CONCRETE, top=DECK)
     ring_flat(mb, (0, 0, 1.2), 5.4, 5.8, 12, CYAN)
     for x, y, _ in around(6, 4.8):
         mb.beam((x, y, 1.2), (x, y, 5.4), 0.3, CREAM)
@@ -289,7 +290,7 @@ def beach_huts():
         g = [mb.vert(x + 1.2, 1.5, 2.6), mb.vert(x - 1.2, 1.5, 2.6), mb.vert(x, 1.5, 3.8)]
         mb.face(g, CREAM)
         mb.box((x, 1.55, 1.4), (1.0, 0.1, 1.7), WARM_DIM)
-    mb.box((0, 1.9, 0.3), (31, 4.6, 0.3), DECK)
+    mb.box((0, 1.2, 0.45 - FOOT / 2), (31, 6.0, FOOT), DECK)
     mb.box((0, 4.1, 0.5), (31, 0.16, 0.16), CYAN)
     return mb
 
@@ -297,7 +298,7 @@ def beach_huts():
 def palm():
     """9 m palm, trunk wound with lights."""
     mb = MeshBuilder()
-    levels = [0, 1.6, 2.0, 3.8, 4.2, 6.0, 6.4, 8.4]     # bare trunk, then a band of lights, and so on
+    levels = [-1, 1.6, 2.0, 3.8, 4.2, 6.0, 6.4, 8.4]     # bare trunk, then a band of lights, and so on
     rings = [[mb.vert(x, y, z) for x, y, _ in around(4, 0.38 - z * 0.02)] for z in levels]
     for k in range(len(levels) - 1):
         mb.bridge(rings[k], rings[k + 1], (YELLOW if k == 3 else PINK) if k % 2 else TRUNK)

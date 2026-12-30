@@ -13,6 +13,7 @@ static func get_data() -> Dictionary:
 				"options": [{"id": "talk", "title": "Open talks"}, {"id": "wait", "title": "Ask to wait"}]},
 			{"id": "part", "title": "New front wing is ready", "text": "", "options": []},
 		],
+		"next_step": {"title": "Go to Cinder Quay", "note": "Race week"},
 		"season": {"headline": "Up to 4th of 6 teams", "places": [6, 5, 4], "teams": 6},
-		"goal": {"title": "Owner's goal", "now": "18 of 40 points", "value": 0.45, "note": "Reach 40 points by round 10 to keep the full budget."},
+		"goal": {"title": "Promotion", "now": "11 points short", "value": 0.62, "note": "The top two teams move up to the Meridian Series."},
 	}

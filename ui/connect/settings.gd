@@ -1,5 +1,8 @@
 extends UiConnector
-## Settings are real already. The career parts are added when careers are.
+
+
+func needs_career() -> bool:
+	return false
 
 
 func get_data() -> Dictionary:
@@ -8,5 +11,14 @@ func get_data() -> Dictionary:
 	d.music = UiSound.get_volume("music")
 	var version := str(ProjectSettings.get_setting("application/config/version", ""))
 	d.version = version if version != "" else "preview"
-	d.has_career = false
+	d.has_career = app.game.has_career()
+	d.career_note = app.game.about() + "."
 	return d
+
+
+func on_action(name: String, payload: Dictionary) -> bool:
+	if name == "erase_career" and payload.get("confirmed", false):
+		app.game.erase_career()
+		app.go("menu")
+		return true
+	return false

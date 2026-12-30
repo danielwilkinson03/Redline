@@ -12,6 +12,7 @@ func build() -> void:
 	var p := page()
 
 	var race: Dictionary = data.next_race
+	var step: Dictionary = data.next_step
 	var map := TrackMap.make(race.points, 400)
 	map.road = Look.CREAM
 	map.road_width = 9
@@ -23,7 +24,7 @@ func build() -> void:
 	], 12))
 
 	if data.get("inbox", []).is_empty():
-		p.add_child(Ui.text("Nothing needs you before the race.", "body", Look.MUTED))
+		p.add_child(Ui.text("Nothing needs you right now.", "body", Look.MUTED))
 	else:
 		var item: Dictionary = data.inbox[0]
 		var more: int = data.inbox.size() - 1
@@ -53,7 +54,7 @@ func build() -> void:
 		Ui.text(goal.note, "small", Look.MUTED),
 	], 12))
 
-	footer([Tap.words("Go to %s" % race.name, "main", "season").then(func() -> void: go("prep"))])
+	footer([Tap.words(step.title, "main", "season", step.get("note", "")).then(func() -> void: act("next_step"))])
 
 
 func _season(s: Dictionary, rounds: int) -> Control:

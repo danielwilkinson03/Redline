@@ -29,11 +29,11 @@ WATER_LIT = Paint("#59b7d8", glow=0.55)
 VERGE = "#3c3350"
 WATER = False
 GROUND = ("#2a2234", "#66506a")
-FILLER = (("back_row", 6), ("back_row_plum", 6), ("cypresses", 4), ("basilica", 1))
-FILLER_COUNT = 45
+FILLER_COUNT = 0        # extras() places every building, so each can be levelled on its slope
 LIT = ("palace", "triumphal_arch", "jewel_ruby", "jewel_diamond", "jewel_amethyst", "crown_plaza", "town_row",
        "town_row_plum", "back_row", "back_row_plum", "basilica")
 LANDMARKS = {"Palace dome": "palace", "Triumphal arch": "triumphal_arch"}
+HOUSES = (27, 12.5)     # footprint of every row of houses
 FOOT = 5.0      # buildings reach this far down, so they can stand on a slope
 
 
@@ -302,12 +302,21 @@ def avenue_tree():
     return mb
 
 
+def far_land():
+    """Flat dark country reaching to the horizon from one edge of the modelled ground."""
+    mb = MeshBuilder()
+    mb.face([mb.vert(x, y, 0) for x, y in ((-3000, -2400), (3000, -2400), (3000, 0), (-3000, 0))],
+            Paint((0.073, 0.091, 0.084)))
+    return mb
+
+
 PIECES = {
     "palace": (palace, 36), "triumphal_arch": (triumphal_arch, 20), "jewel_ruby": (jewel_ruby, 9.5),
     "jewel_diamond": (jewel_diamond, 9.5), "jewel_amethyst": (jewel_amethyst, 9.5),
     "crown_plaza": (crown_plaza, 25), "town_row": (town_row, 15), "town_row_plum": (town_row_plum, 15),
     "back_row": (back_row, 15), "back_row_plum": (back_row_plum, 15),
     "basilica": (basilica, 20), "cypresses": (cypresses, 9), "avenue_tree": (avenue_tree, 1.6),
+    "far_land": (far_land, 0),
 }
 
 
@@ -328,7 +337,7 @@ def ground_height(builder, x, z, clear, h):
     clear = min(clear, 24 + max(0.0, near - 8) * 1.5)
     if clear < 24 or _inside(builder, x, z):
         return h
-    t = min(1.0, (clear - 24) / 150)
+    t = min(1.0, (clear - 24) / 150) * min(1.0, max(0.0, (245 - clear) / 60))     # level again at the far edge
     north = min(1.0, max(0.0, (60 - z) / 240))
     swell = 0.7 + 0.3 * math.sin(x / 61 + 0.8) * math.cos(z / 77)
     return h + 34 * north * swell * t * t * (3 - 2 * t)
@@ -351,6 +360,56 @@ def _beside(b, metres, sign, past):
     """A point `past` metres beyond the barrier, and the way back to the road."""
     i = b.t.at(metres)
     return b.t.point(i, sign * (b.t.wall[(sign + 1) // 2][i] + past)), b.t.right[i] * -sign
+
+
+def _stand(b, kind, x, z, facing, size):
+    """Put a building down with its floor near the highest ground under it, unless the slope is too steep."""
+    f = np.array([facing[0], facing[2]]) / math.hypot(facing[0], facing[2])
+    side = np.array([-f[1], f[0]])
+    ground = [b.ground_at(*(np.array([x, z]) + side * size[0] * u + f * size[1] * v))
+              for u in (-0.5, -0.25, 0, 0.25, 0.5) for v in (-0.5, 0, 0.5)]
+    y = max(ground) - 0.3
+    if y - min(ground) > FOOT - 0.3:
+        return False
+    b.place(kind, (x, y, z), facing)
+    return True
+
+
+def _raise_landmarks(b):
+    """The builder stands these on the ground at their centre; lift them clear of the slope behind."""
+    for kind, size in (("palace", (66, 38)), ("triumphal_arch", (38, 38))):
+        for spot in b.places.pop(kind, []):
+            x, _, z, yaw, _ = spot
+            if not _stand(b, kind, x, z, (-math.sin(yaw), 0, -math.cos(yaw)), size):
+                raise SystemExit(f"{kind} stands on too steep a slope")
+
+
+def _outskirts(b):
+    """Scattered houses, churches and gardens around the city."""
+    rng = random.Random(2)
+    lo, hi = b.t.xz.min(0) - 130, b.t.xz.max(0) + 130
+    kinds = ["back_row"] * 6 + ["back_row_plum"] * 6 + ["cypresses"] * 4 + ["basilica"]
+    size = {"cypresses": (6, 6), "basilica": (18, 38)}
+    placed = 0
+    for _ in range(2500):
+        if placed == 45:
+            break
+        x, z, kind = rng.uniform(lo[0], hi[0]), rng.uniform(lo[1], hi[1]), rng.choice(kinds)
+        if not b.clear(x, z, PIECES[kind][1], 8):
+            continue
+        i, _ = b.t.nearest(x, z)
+        turn = rng.choice((1, -1))
+        way = b.t.right[i] if rng.random() < 0.7 else b.t.fwd[i]
+        placed += _stand(b, kind, x, z, way * turn, size.get(kind, HOUSES))
+
+
+def _horizon(b):
+    """Carry the land on past the modelled ground, on all four sides."""
+    y = float(b.t.pos[:, 1].min()) - 0.7
+    cx, cz = (b.gx[0] + b.gx[-1]) / 2, (b.gz[0] + b.gz[-1]) / 2
+    for x, z, facing in ((b.gx[0] + 10, cz, (1, 0, 0)), (b.gx[-1] - 10, cz, (-1, 0, 0)),
+                         (cx, b.gz[0] + 10, (0, 0, 1)), (cx, b.gz[-1] - 10, (0, 0, -1))):
+        b.place("far_land", (x, y, z), facing)
 
 
 def _jewels(b):
@@ -387,13 +446,14 @@ def _centre(b):
         for x, z, a in around(count, radius, ring * 0.21):
             kind = ("town_row" if ring < 2 else "back_row") + ("" if (ring + int(a * 3)) % 2 else "_plum")
             if b.clear(cx + x, cz + z, 15, 1):
-                b.put(kind, cx + x, cz + z, (-x, 0, -z))
+                _stand(b, kind, cx + x, cz + z, (-x, 0, -z), HOUSES)
         for x, z, _ in around(count * 2, radius - 17, 0.1):
             if b.clear(cx + x, cz + z, 1.6, 2):
                 b.put("avenue_tree", cx + x, cz + z, (-x, 0, -z))
 
 
 def extras(b):
+    _raise_landmarks(b)
     _jewels(b)
     _centre(b)
     # Streets that follow the road: two rows outside the lap, and rows inside until they meet the rings
@@ -404,8 +464,7 @@ def extras(b):
                 p, facing = _beside(b, k * 16, sign, past)
                 if b.clear(p[0], p[2], 15, 2):
                     kind = ("town_row" if past == rows[0] else "back_row") + ("" if built // 3 % 2 else "_plum")
-                    b.put(kind, p[0], p[2], facing)
-                    built += 1
+                    built += _stand(b, kind, p[0], p[2], facing, HOUSES)
     # Trees and lamps along the outside of the lap
     for k in range(int(b.t.length / 24)):
         i = b.t.at(k * 24)
@@ -415,3 +474,5 @@ def extras(b):
             p = b.t.point(i, sign * (b.t.wall[(sign + 1) // 2][i] + 6))
             if b.clear(p[0], p[2], 1.6, 2.5):
                 b.put("avenue_tree", p[0], p[2], b.t.right[i] * -sign)
+    _outskirts(b)
+    _horizon(b)
