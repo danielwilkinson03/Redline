@@ -70,7 +70,7 @@ func test_what_if_finds_a_wasted_stop() -> void:
 	setup["entries"][6]["plan"] = [{"lap": 5, "tire": "steady"}, {"lap": 7, "tire": "steady"}]
 	var asking := RaceWhatIf.create(setup, _race(setup), [{"car_id": "t4_1", "stop": 0}])
 	check(asking.prepare(), "the race should replay exactly")
-	asking.work_out(0)
+	asking.put(0, asking.work_out(0))
 	check_equal(asking.details("t4_1", 0)["verdict"], "better", asking.answer("t4_1", 0))
 
 

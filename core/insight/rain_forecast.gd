@@ -80,6 +80,26 @@ func look(now: float, rain_now: float) -> Dictionary:
 	return {"times": times, "chance": chance, "low": low, "high": high, "change": _next_change(weights, first, now >= 0.0 and rain_now > RAINING)}
 
 
+## Just the ranges, at the times asked for: {low: [...], high: [...]}.
+func at(times: Array, now: float, rain_now: float) -> Dictionary:
+	var view := look(now, rain_now)
+	var low := []
+	var high := []
+	for time: float in times:
+		low.append(value_at(view, "low", time))
+		high.append(value_at(view, "high", time))
+	return {"low": low, "high": high}
+
+
+## `key` is "chance", "low" or "high" of a view from look().
+static func value_at(view: Dictionary, key: String, time: float) -> float:
+	var values: Array[float] = view[key]
+	if values.is_empty():
+		return 0.0
+	var x := clampf((time - view["times"][0]) / STEP_S, 0.0, values.size() - 1.0)
+	return lerpf(values[int(x)], values[mini(int(x) + 1, values.size() - 1)], x - int(x))
+
+
 ## How large the error is for something `ahead` seconds away: near 0 for now, up to about 1.
 func _blur(ahead: float) -> float:
 	var far := clampf(ahead / maxf(1.0, duration), 0.0, 1.0)

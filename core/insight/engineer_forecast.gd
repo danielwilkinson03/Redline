@@ -33,8 +33,6 @@ static func create(sim: RaceSim, car_id: String) -> EngineerForecast:
 		f._car = car
 		for topic in Doubt.TOPICS:
 			f._doubt[topic] = Doubt.of_entry(sim.setup["entries"][car.index], topic)
-		f._rain = Rain.create(sim.race_seed, sim.track.weather, sim.track.lap_time * sim.laps * LAP_SPREAD,
-			sim.weather, f._doubt["rain"])
 		return f
 	return null
 
@@ -45,6 +43,8 @@ static func create(sim: RaceSim, car_id: String) -> EngineerForecast:
 ## {first_lap, low: [], high: [], change: {to, low, high, from_lap, until_lap}, words}.
 ## `change` is the next switch between dry and rain, and is empty when none is at all likely.
 func rain(before_race: bool = false) -> Dictionary:
+	if _rain == null:
+		_rain = Rain.create(_sim.race_seed, _sim.track.weather, _sim.track.lap_time * _sim.laps * LAP_SPREAD, _sim.weather, _doubt["rain"])
 	var now := -1.0 if before_race else _sim.t
 	var view := _rain.look(now, _sim.rain)
 	var done := 0.0 if before_race else clampf(_leader_laps(), 0.0, _sim.laps)
@@ -54,8 +54,8 @@ func rain(before_race: bool = false) -> Dictionary:
 	var high: Array[float] = []
 	for lap in range(first, _sim.laps + 1):
 		var at := maxf(now, 0.0) + maxf(0.0, lap - 0.5 - done) * lap_s
-		low.append(snappedf(_at(view, "low", at), 0.01))
-		high.append(snappedf(_at(view, "high", at), 0.01))
+		low.append(snappedf(Rain.value_at(view, "low", at), 0.01))
+		high.append(snappedf(Rain.value_at(view, "high", at), 0.01))
 	var change := {}
 	var next: Dictionary = view["change"]
 	if not next.is_empty():
@@ -69,11 +69,25 @@ func rain(before_race: bool = false) -> Dictionary:
 	return {"first_lap": first, "low": low, "high": high, "change": change, "words": _rain_words(change, before_race)}
 
 
+## The next change in a few words' worth of facts, for the live race:
+## {raining, change: "none", "possible" or "likely", from_lap, to_lap}, in laps from now.
+func outlook() -> Dictionary:
+	var view := rain()
+	var next: Dictionary = view["change"]
+	var chance: float = 0.0 if next.is_empty() else (next["low"] + next["high"]) / 2.0
+	var found := {"raining": _sim.rain > Rain.RAINING, "change": "none", "from_lap": 0, "to_lap": 0}
+	if chance >= 0.2:
+		found["change"] = "likely" if chance >= 0.6 else "possible"
+		found["from_lap"] = maxi(1, next["from_lap"] - view["first_lap"])
+		found["to_lap"] = maxi(found["from_lap"], next["until_lap"] - view["first_lap"])
+	return found
+
+
 func _rain_words(change: Dictionary, before_race: bool) -> String:
 	var raining := not before_race and _sim.rain > Rain.RAINING
 	if change.is_empty():
 		return "The rain looks set to stay to the end." if raining else "No rain expected."
-	var chance: String = _percents(change["low"], change["high"])
+	var chance: String = _odds(change["low"], change["high"])
 	var laps := _laps_words(change["from_lap"], change["until_lap"])
 	if raining:
 		return "Chance the rain stops before the end: %s. Most likely %s." % [chance, laps]
@@ -84,17 +98,19 @@ func _rain_words(change: Dictionary, before_race: bool) -> String:
 
 ## How many laps a new set would last at a steady pace in today's conditions: {low, high}.
 func tire_life(tire: String) -> Dictionary:
-	return _life(Rules.tire_index(tire, Rules.Tire.STEADY), 0.0, Rules.Pace.STEADY, 100 + Rules.tire_index(tire, 1))
+	var kind := Rules.tire_index(tire, Rules.Tire.STEADY)
+	# Wet tires are only ever chosen for a wet track, so that is what their life is quoted for.
+	return _life(kind, 0.0, Rules.Pace.STEADY, 100 + kind, maxf(_sim.wetness, 0.5) if kind == Rules.Tire.WET else _sim.wetness)
 
 
 ## Laps left in the set on the car at its present pace: {low, high}.
 func tires_left() -> Dictionary:
-	return _life(_car.tire, _car.wear, _car.pace, _car.stops)
+	return _life(_car.tire, _car.wear, _car.pace, _car.stops, _sim.wetness)
 
 
-func _life(tire: int, wear: float, pace: int, which: int) -> Dictionary:
+func _life(tire: int, wear: float, pace: int, which: int, wetness: float) -> Dictionary:
 	var error := Rolls.bell(_sim.race_seed, Doubt.STREAM_TIRES, _car.index, which)
-	var laps := Tires.laps_left(_sim.track, tire, wear, pace, _car.wear_factor, _sim.wetness, _doubt["tires"], error)
+	var laps := Tires.laps_left(_sim.track, tire, wear, pace, _car.wear_factor, wetness, _doubt["tires"], error)
 	return {"low": laps[0], "high": laps[1]}
 
 
@@ -161,19 +177,15 @@ func _leader_laps() -> float:
 	return most / _sim.track.length
 
 
-static func _at(view: Dictionary, key: String, at: float) -> float:
-	var values: Array[float] = view[key]
-	if values.is_empty():
-		return 0.0
-	var x := clampf((at - view["times"][0]) / Rain.STEP_S, 0.0, values.size() - 1.0)
-	return lerpf(values[int(x)], values[mini(int(x) + 1, values.size() - 1)], x - int(x))
-
-
-## "30%" or "20% to 40%", in steps of 5, never claiming certainty.
-static func _percents(low: float, high: float) -> String:
-	var a := clampi(roundi(low * 20.0) * 5, 5, 95)
-	var b := clampi(roundi(high * 20.0) * 5, 5, 95)
-	return "about %d%%" % a if a == b else "%d%% to %d%%" % [a, b]
+## "about 3 in 10" or "2 to 4 in 10", never claiming certainty.
+static func _odds(low: float, high: float) -> String:
+	var a := clampi(roundi(low * 10.0), 0, 9)
+	var b := clampi(roundi(high * 10.0), 0, 9)
+	if b == 0:
+		return "less than 1 in 10"
+	if a == 0:
+		return "up to %d in 10" % b
+	return "about %d in 10" % a if a == b else "%d to %d in 10" % [a, b]
 
 
 static func _laps_words(from_lap: int, until_lap: int) -> String:

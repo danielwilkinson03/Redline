@@ -6,6 +6,13 @@ extends RefCounted
 const SETUPS := {"corners": -0.6, "balanced": 0.0, "straights": 0.6}
 ## When each qualifying slot sends a car out, as a share of the time up to the last call.
 const WINDOWS := {"early": 0.08, "middle": 0.5, "late": 0.93}
+## What practice can study, and how its runs are shared out. See InsightDoubt.
+const PRACTICE := {
+	"all": {"title": "A bit of everything", "note": "Every forecast gets a little narrower", "runs": {"tires": 1, "rain": 1, "pit": 1}},
+	"tires": {"title": "Tires", "note": "Know much better how long each set lasts", "runs": {"tires": 3}},
+	"rain": {"title": "The sky", "note": "See rain coming more clearly", "runs": {"rain": 3}},
+	"pit": {"title": "Pit stops", "note": "Know better where a stop would leave you", "runs": {"pit": 3}},
+}
 const PLAN_NAMES := ["No stops", "One stop", "Two stops", "Three stops"]
 
 
@@ -39,11 +46,10 @@ static func names(entries: Array) -> Dictionary:
 	return found
 
 
-## What the race engineer is called, how good they are, and whether they read the sky well.
-static func engineer(session: GameSession) -> Dictionary:
+## What to call the race engineer.
+static func engineer_name(session: GameSession) -> String:
 	var person: Dictionary = session.team.staff_in(session.career.player_team_id, "race_engineer")
-	return {"name": String(person.get("name", "Your engineer")).get_slice(" ", 0) if not person.is_empty() else "Your engineer",
-		"reader": person.get("trait", "") == "rain_reader"}
+	return String(person.get("name", "Your engineer")).get_slice(" ", 0) if not person.is_empty() else "Your engineer"
 
 
 ## Changes one of a car's choices and keeps the rest.

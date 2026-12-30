@@ -8,8 +8,9 @@ extends RefCounted
 ## (mistakes, failures, passes, pit errors) is rolled afresh each time, so an answer says what the call
 ## was likely to do and not what one lucky roll did. The player's own call is re-run the same way.
 ##
-## Takes a few seconds. Call prepare(), then work_out(i) for each question: once prepare() is done the
-## questions can run on separate threads.
+## Takes several seconds. Call prepare(), then work_out(i) for each question and hand each result to
+## put(). prepare() and work_out() may run off the main thread, and once prepare() is done the questions
+## can run side by side. Set `cancelled` to make them give up at once.
 
 const Rules := preload("res://core/race/race_rules.gd")
 const Car := preload("res://core/race/race_car.gd")
@@ -18,6 +19,11 @@ const TRIES := 2  # runs of each alternative, to pick the most promising
 const RUNS := 8  # runs of the chosen alternative and of the player's own call
 const MATTERS := 0.75  # average places before a difference is worth mentioning
 
+const WAITING := "Working out what another call would have done..."
+
+var cancelled := false
+## True while answers are on their way, so that the debrief can say so.
+var waiting := false
 var questions: Array[Dictionary] = []
 
 var _setup: Dictionary
@@ -52,7 +58,7 @@ func prepare() -> bool:
 		return false
 	var sim := RaceSim.create(_setup)
 	var next := 0
-	while not sim.is_finished():
+	while not sim.is_finished() and not cancelled:
 		for question in questions:
 			if not question.has("from") and _car(sim, question["car_id"]).laps_done >= question["first_lap"] - 1:
 				question["from"] = _keep(sim)
@@ -61,19 +67,15 @@ func prepare() -> bool:
 			sim.command(_calls[next]["data"])
 			next += 1
 		sim.advance(RaceSim.DT)
-	if not _same_race(sim):
-		questions.clear()
-		_answers.clear()
-		return false
-	return true
+	return not cancelled and _same_race(sim)
 
 
-## Works out one answer. Safe to run beside others once prepare() has returned true.
+## Works out one answer, or {} if cancelled. Changes nothing, so it can run beside others.
 ## Another `luck` gives a second opinion from different rolls, for checking.
-func work_out(i: int, luck: int = 0) -> void:
+func work_out(i: int, luck: int = 0) -> Dictionary:
 	var question := questions[i]
 	if not question.has("from"):
-		return
+		return {}
 	var best := {}
 	var best_mean := INF
 	for option: Dictionary in question["options"]:
@@ -89,17 +91,24 @@ func work_out(i: int, luck: int = 0) -> void:
 	for n in RUNS:
 		other.append(_run(question, best["stops"], luck + n))
 		own.append(_run(question, question["stops"], luck + n))
-	_answers[i] = _compare(best["title"], other, own)
+	return {} if cancelled else _compare(best["title"], other, own)
+
+
+func put(i: int, found: Dictionary) -> void:
+	_answers[i] = found
 
 
 func work_out_all() -> void:
 	if prepare():
 		for i in questions.size():
-			work_out(i)
+			put(i, work_out(i))
 
 
 ## The answer in words, or "" while there is none.
 func answer(car_id: String, stop: int) -> String:
+	for i in questions.size():
+		if waiting and _answers[i].is_empty() and questions[i]["car_id"] == car_id and questions[i]["stop"] == stop:
+			return WAITING
 	return details(car_id, stop).get("text", "")
 
 
@@ -172,7 +181,7 @@ func _run(question: Dictionary, stops: Array, luck: int) -> int:
 	car.pit_tire = -1
 	var next: int = question["calls_done"]
 	var told := 0  # the last lap on which a stop was called
-	while not sim.is_finished() and not car.done and car.status != Car.Status.OUT:
+	while not cancelled and not sim.is_finished() and not car.done and car.status != Car.Status.OUT:
 		while next < _calls.size() and _calls[next]["t"] <= sim.t:
 			var call_: Dictionary = _calls[next]["data"]
 			if call_["car_id"] != car.car_id or not call_["type"] in ["pit", "cancel_pit"]:

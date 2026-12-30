@@ -46,11 +46,11 @@ func _initialize() -> void:
 			var firsts: Array[Dictionary] = []
 			if asking.prepare():
 				for q in asking.questions.size():
-					asking.work_out(q)
+					asking.put(q, asking.work_out(q))
 					firsts.append(asking.details(asking.questions[q]["car_id"], asking.questions[q]["stop"]))
 			ms += Time.get_ticks_msec() - started
 			for q in firsts.size():
-				asking.work_out(q, 100)
+				asking.put(q, asking.work_out(q, 100))
 				var again := asking.details(asking.questions[q]["car_id"], asking.questions[q]["stop"])
 				var pair: String = " then ".join([firsts[q]["verdict"], again["verdict"]])
 				opinions[pair] = opinions.get(pair, 0) + 1

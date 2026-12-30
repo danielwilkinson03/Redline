@@ -59,6 +59,7 @@ func _track() -> void:
 		demands.add_child(Ui.col([Ui.fact(d.title, d.word), TickGauge.make(d.value)], 6))
 	p.add_child(demands)
 	p.add_child(_forecast())
+	p.add_child(_practice())
 	footer([Tap.words("Set up the cars", "main").then(_to.bind("cars"))])
 
 
@@ -70,6 +71,24 @@ func _forecast() -> Control:
 	chart.bottom_label = "None"
 	chart.marks = f.marks
 	return Ui.col([Ui.text("Chance of rain", "head"), chart, Ui.text(f.words, "body", Look.MUTED)], 20)
+
+
+func _practice() -> Control:
+	var practice: Dictionary = data.practice
+	var c := Ui.col([Ui.text("Practice", "head")], 20)
+	if practice.done:
+		for o: Dictionary in practice.options:
+			if o.id == practice.focus:
+				c.add_child(Ui.text("Done: %s." % o.title.to_lower(), "strong"))
+				c.add_child(Ui.text(o.note + ".", "body", Look.MUTED))
+		if practice.focus == "":
+			c.add_child(Ui.text("Practice is over for this race.", "body", Look.MUTED))
+		return c
+	c.add_child(Ui.text("There is time to study one thing before the race. What should it be?", "body", Look.MUTED))
+	var pick := Choice.make(practice.options, "", true)
+	pick.picked.connect(func(id: String) -> void: act("practice", {"focus": id}))
+	c.add_child(pick)
+	return c
 
 
 func _pick_car() -> CarTabs:

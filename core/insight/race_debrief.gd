@@ -255,6 +255,9 @@ func _told() -> Array[Dictionary]:
 func _headline() -> String:
 	if _moments.is_empty():
 		return "Race finished"
+	for car_id in player_cars():
+		if _rows[car_id]["position"] == 1:
+			return "%s won the race" % _name(car_id)
 	var top: Dictionary = _moments[0]
 	var driver := _name(top["car_id"])
 	if top["kind"] == "retired":
