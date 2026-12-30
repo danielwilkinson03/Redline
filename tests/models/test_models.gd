@@ -49,7 +49,12 @@ func test_car_is_real_size_and_faces_forward() -> void:
 
 
 func test_every_model_uses_the_games_materials() -> void:
-	for path: String in ["car/car", "pit/pit", "scenery/scenery", "tracks/" + TRACK_ID]:
+	var paths := ["car/car", "pit/pit", "scenery/scenery"]
+	for id in _modelled():
+		paths.append("tracks/" + id)
+		if ResourceLoader.exists("res://assets/models/scenery/%s.glb" % id):
+			paths.append("scenery/" + id)
+	for path: String in paths:
 		var root := _keep((load("res://assets/models/%s.glb" % path) as PackedScene).instantiate())
 		var meshes := root.find_children("*", "MeshInstance3D", true, false)
 		check(meshes.size() > 0, "%s is empty" % path)
@@ -61,28 +66,41 @@ func test_every_model_uses_the_games_materials() -> void:
 
 
 func test_track_model_follows_its_data() -> void:
-	var track := _track()
-	var world := _keep(TrackModel.create(TRACK_ID))
+	for id in _modelled():
+		_check_track_model_follows_its_data(id)
+
+
+func _check_track_model_follows_its_data(id: String) -> void:
+	var track := _track(id)
+	var world := _keep(TrackModel.create(id))
 	var corners: Array[PackedVector3Array] = []
 	for item: MeshInstance3D in world.find_children("road_*", "MeshInstance3D", true, false):
 		corners.append(item.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
-	check(not corners.is_empty(), "the model has no road")
+	check_on(id, not corners.is_empty(), "the model has no road")
 	var points: Array = track["points"]
 	for i in range(0, points.size(), 9):
 		var p: Array = points[i]
 		var q: Array = points[(i + 1) % points.size()]
 		var here := Vector3(p[0], p[1], p[2])
-		var side := (Vector3(q[0], p[1], q[2]) - here).cross(Vector3.UP).normalized() * float(p[3]) / 2.0
+		# Direction from the points on either side, as the model does, so tight bends measure true
+		var before: Array = points[posmod(i - 1, points.size())]
+		var ahead := Vector3(float(q[0]) - float(before[0]), 0.0, float(q[2]) - float(before[2]))
+		var side := ahead.cross(Vector3.UP).normalized() * float(p[3]) / 2.0
 		for edge: Vector3 in [here + side, here - side]:
 			# Height is looser, because banking lifts one edge and lowers the other
 			var off := _nearest(corners, edge)
-			check(Vector2(off.x, off.z).length() < 1.2, "road edge is %.1f m off at point %d" % [off.length(), i])
-			check(absf(off.y) < 1.2, "road is %.1f m too high or low at point %d" % [off.y, i])
+			check_on(id, Vector2(off.x, off.z).length() < 1.2, "road edge is %.1f m off at point %d" % [off.length(), i])
+			check_on(id, absf(off.y) < 1.2, "road is %.1f m too high or low at point %d" % [off.y, i])
 
 
 func test_nothing_stands_on_the_road_or_pit_lane() -> void:
-	var track := _track()
-	var world: TrackModel = _keep(TrackModel.create(TRACK_ID))
+	for id in _modelled():
+		_check_nothing_stands_on_the_road_or_pit_lane(id)
+
+
+func _check_nothing_stands_on_the_road_or_pit_lane(id: String) -> void:
+	var track := _track(id)
+	var world: TrackModel = _keep(TrackModel.create(id))
 	for many: MultiMeshInstance3D in world.find_children("*", "MultiMeshInstance3D", true, false):
 		if many.name == &"start_gantry":
 			continue
@@ -98,23 +116,33 @@ func test_nothing_stands_on_the_road_or_pit_lane() -> void:
 					continue
 				var gap := Vector2(maxf(maxf(box.position.x - at.x, at.x - box.end.x), 0.0),
 						maxf(maxf(box.position.z - at.z, at.z - box.end.z), 0.0)).length()
-				check(gap >= half, "%s %d stands on the road" % [many.name, i])
+				check_on(id, gap >= half, "%s %d stands on the road" % [many.name, i])
 
 
 func test_ten_garages_with_a_box_each_in_the_pit_lane() -> void:
-	var track := _track()
-	var world: TrackModel = _keep(TrackModel.create(TRACK_ID))
-	check_equal(world.pit_boxes.size(), 10)
+	for id in _modelled():
+		_check_ten_garages_with_a_box_each_in_the_pit_lane(id)
+
+
+func _check_ten_garages_with_a_box_each_in_the_pit_lane(id: String) -> void:
+	var track := _track(id)
+	var world: TrackModel = _keep(TrackModel.create(id))
+	check_equal(world.pit_boxes.size(), 10, id)
 	for i in world.pit_boxes.size():
 		world.set_team(i, Color.RED, Color.WHITE, Color.BLUE)
 		var nearest := INF
 		for p: Array in track["pit_lane"]["points"]:
 			nearest = minf(nearest, world.pit_boxes[i].origin.distance_to(Vector3(p[0], p[1], p[2])))
-		check(nearest < float(track["pit_lane"]["width_m"]) / 2.0 + 2.0, "box %d is outside the pit lane" % i)
+		check_on(id, nearest < float(track["pit_lane"]["width_m"]) / 2.0 + 2.0, "box %d is outside the pit lane" % i)
 
 
 func test_track_and_scenery_stay_in_budget() -> void:
-	var world := _keep(TrackModel.create(TRACK_ID))
+	for id in _modelled():
+		_check_track_and_scenery_stay_in_budget(id)
+
+
+func _check_track_and_scenery_stay_in_budget(id: String) -> void:
+	var world := _keep(TrackModel.create(id))
 	var triangles := 0
 	var draws := 0
 	for item in world.find_children("*", "GeometryInstance3D", true, false):
@@ -123,8 +151,8 @@ func test_track_and_scenery_stay_in_budget() -> void:
 		elif item is MeshInstance3D:
 			triangles += _triangles(item.mesh)
 		draws += 1
-	check(triangles < 160000, "the whole track has %d triangles" % triangles)
-	check(draws < 100, "the whole track needs %d draw calls" % draws)
+	check_on(id, triangles < 160000, "the whole track has %d triangles" % triangles)
+	check_on(id, draws < 100, "the whole track needs %d draw calls" % draws)
 
 
 func test_tire_colors_match_the_screens() -> void:
@@ -157,8 +185,21 @@ func _keep(node: Node) -> Node:
 	return node
 
 
-func _track() -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/%s.json" % TRACK_ID))
+func check_on(id: String, condition: bool, message: String) -> void:
+	check(condition, "%s: %s" % [id, message])
+
+
+func _track(id: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/%s.json" % id))
+
+
+## Every track in data/ that has a 3D model.
+func _modelled() -> Array[String]:
+	var ids: Array[String] = []
+	for file in DirAccess.get_files_at("res://data/tracks"):
+		if TrackModel.exists(file.get_basename()):
+			ids.append(file.get_basename())
+	return ids
 
 
 func _triangles(mesh: Mesh) -> int:
