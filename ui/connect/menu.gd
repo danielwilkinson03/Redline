@@ -7,7 +7,8 @@ func needs_career() -> bool:
 
 func get_data() -> Dictionary:
 	var d: Dictionary = UiApp.sample("menu")
-	d.quick_race = false
+	# Hidden until the race weekend is real.
+	d.quick_race = ResourceLoader.exists("res://ui/connect/race_weekend.gd")
 	d.erase("continue")
 	if app.game.has_career():
 		d["continue"] = {"note": app.game.about()}
@@ -17,6 +18,10 @@ func get_data() -> Dictionary:
 
 func on_action(name: String, _payload: Dictionary) -> bool:
 	match name:
+		"quick_race":
+			app.game.start_quick_race()
+			app.game.go_racing()
+			return true
 		"continue_career":
 			if not app.game.open_career():
 				app.refresh()

@@ -23,6 +23,7 @@ func after_each() -> void:
 	Look.reduce_motion = false
 	DirAccess.remove_absolute(UiSettings.path)
 	UiSettings.path = "user://settings.cfg"
+	_game.save_now()  # Waits for any save still being written, so none outlives its test.
 	WeekendGame.clean_up()
 	await tree.process_frame
 
@@ -145,12 +146,74 @@ func test_setup_is_fixed_after_qualifying_but_tires_are_not() -> void:
 	_app.go("prep")
 	_app.go("qualifying")
 	await _qualify()
-	_app.back()
+	await _reopen()
+	_app.go("home")
+	_app.go("qualifying")
+	await _press("Change tires and plan")
 	check_equal(_app.current, "prep")
-	await _press("Set up the cars")
 	check(not _names().has("Corners"), "setup can still change")
 	await _press("Wet")
 	check_equal(_game.session.career.weekend["cars"][_app.screen.data.cars[0].car_id]["start_tire"], "wet")
+	await _press("Make the plan")
+	await _press("Back to the grid")
+	check_equal(_app.screen.data.phase, "results")
+	_app.back()
+	check_equal(_app.current, "home", "back went round in circles")
+
+
+func test_a_new_setup_brings_new_plans() -> void:
+	_app.go("prep")
+	await _press("Set up the cars")
+	await _press("Straights")
+	var id: String = _app.screen.data.cars[0].car_id
+	var fresh := RaceSim.create(_game.session.career.race_setup(_game.session.team))
+	check_near(RaceForecast.car_of(_app.connector._sim, id).wear_factor, RaceForecast.car_of(fresh, id).wear_factor, 0.0001)
+	var kept: Dictionary = _game.session.career.weekend["cars"][id]
+	var now: Array = _app.connector._plans(id, kept["start_tire"]).filter(func(p: Dictionary) -> bool: return p["id"] == kept["plan_id"])
+	check_equal(kept["plan"], now[0]["stops"])
+
+
+func test_an_answer_to_an_old_question_is_ignored() -> void:
+	await _start_race()
+	_run(20.0)
+	var id: String = _app.screen.car
+	var pit := {"id": "pit", "commands": [{"type": "pit", "car_id": id, "tire": "wet", "crew": "careful"}]}
+	_app.connector._call = {"id": "new", "car_id": id, "kind": "surface", "lap": 9, "from": "Test", "text": "Test", "urgent": false,
+		"options": [pit.merged({"title": "Pit", "note": "Test"}), {"id": "stay", "title": "Stay out", "note": "Test", "commands": []}]}
+	_app.connector.on_action("call", {"id": "old", "option": "pit"})
+	check_equal(RaceForecast.car_of(_game.session.live, id).pit_tire, -1)
+	check_equal(_app.connector._call.get("id"), "new")
+	_app.connector.on_action("call", {"id": "new", "option": "pit"})
+	check_equal(RaceForecast.car_of(_game.session.live, id).pit_tire, 2)
+
+
+func test_news_of_your_own_car_is_not_talked_over() -> void:
+	await _start_race()
+	_run(20.0)
+	var wall: UiConnector = _app.connector
+	wall._radio = null
+	wall._radio_waiting.clear()
+	wall._hear({"type": "retired", "car_id": _app.screen.car, "data": {"cause": "crash"}})
+	wall._hear({"type": "safety_car_out", "car_id": ""})
+	check(wall._radio.text.contains("out of the race"), wall._radio.text)
+	_run(3.0)
+	check(wall._radio.text.contains("Safety car"), wall._radio.text)
+
+
+func test_the_last_race_of_a_season_shows_what_it_earned() -> void:
+	var career := _game.session.career
+	for race: Dictionary in career.calendar[career.player_series()]:
+		if race["week"] == career.week:
+			race["week"] = SeasonFormat.WEEKS
+		elif race["week"] == SeasonFormat.WEEKS:
+			race["week"] = career.week
+	career.week = SeasonFormat.WEEKS
+	await _start_race()
+	_game.session.live.run_to_end()
+	_app.connector.step(0.1)
+	await _press("See what decided it")
+	check_equal(career.phase, Career.SEASON_OVER)
+	check(_app.screen.data.earned.any(func(e: Dictionary) -> bool: return e.title == "Prize money"), "no prize money: %s" % [_app.screen.data.earned])
 
 
 func test_a_race_cannot_count_twice() -> void:

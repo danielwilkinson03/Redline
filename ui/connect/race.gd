@@ -9,6 +9,8 @@ const WORDS_EVERY := 0.1
 ## Race seconds between fresh advice on pit stops and weather, which takes more working out.
 const ADVICE_EVERY := 2.0
 const RADIO_SECONDS := 5.0
+## How long a message stays when another is waiting.
+const RADIO_LEAST := 2.5
 ## Coming back after the phone has been away for this long opens the pause panel.
 var away_ms := 2000
 const CAMERAS := {"auto": "Following the action", "high": "From above", "chase": "Behind the car", "trackside": "Beside the track", "map": "The whole track"}
@@ -28,6 +30,7 @@ var _advice_t := -INF
 var _weather := {}
 var _radio: Variant = null
 var _radio_left := 0.0
+var _radio_waiting: Array[Array] = []
 var _radio_count := 0
 var _words_wait := 0.0
 var _saved_lap := 0
@@ -52,7 +55,9 @@ func on_action(name: String, payload: Dictionary) -> bool:
 		"command":
 			_command(payload)
 		"call":
-			_answer(payload["option"])
+			# The question on screen may be a moment older than the current one.
+			if payload["id"] == _call.get("id", ""):
+				_answer(payload["option"])
 		"pause":
 			_paused = payload["on"]
 			_set_pace()
@@ -104,7 +109,9 @@ func step(delta: float) -> void:
 		_view.show_events(events)
 		_view.show_state(_state)
 	_radio_left -= delta
-	if _radio_left <= 0.0:
+	if not _radio_waiting.is_empty() and _radio_left <= RADIO_SECONDS - RADIO_LEAST:
+		_say.callv(_radio_waiting.pop_front())
+	elif _radio_left <= 0.0:
 		_radio = null
 	if not _call.is_empty() and not _calls.still_open(_call, _sim):
 		_call = {}
@@ -175,8 +182,10 @@ func _finish() -> void:
 	var series := session.career.player_series()
 	var done := session.finish_live()
 	var earned := {}
-	for source: String in team["ledger"]:
-		var change := int(team["ledger"][source]) - int(before.get(source, 0))
+	# The last race also ends the season, which starts a new ledger.
+	var after: Dictionary = team["last_ledger" if session.career.phase == Career.SEASON_OVER else "ledger"]
+	for source: String in after:
+		var change := int(after[source]) - int(before.get(source, 0))
 		if change != 0:
 			earned[source] = change
 	var points := {}
@@ -229,10 +238,19 @@ func _set_pace() -> void:
 
 # --- What the player hears ----------------------------------------------------------------------
 
+## Shows a message at once. News of the race goes through _tell() instead.
 func _say(words: String, bad := false) -> void:
 	_radio_count += 1
 	_radio = {"id": _radio_count, "text": words, "bad": bad}
 	_radio_left = RADIO_SECONDS
+
+
+## Shows a message after any that came just before it, so none is missed.
+func _tell(words: String, bad := false) -> void:
+	if _radio == null:
+		_say(words, bad)
+	else:
+		_radio_waiting.append([words, bad])
 
 
 func _hear(event: Dictionary) -> void:
@@ -241,30 +259,30 @@ func _hear(event: Dictionary) -> void:
 	var data: Dictionary = event.get("data", {})
 	match event["type"]:
 		"safety_car_out":
-			_say("Safety car. Everyone slows down and closes up.")
+			_tell("Safety car. Everyone slows down and closes up.")
 		"safety_car_in":
-			_say("The safety car is in. Racing again.")
+			_tell("The safety car is in. Racing again.")
 	if not id in _mine:
 		return
 	match event["type"]:
 		"pit_stop":
 			if event.get("reason", "") == "crew_error":
-				_say("Trouble in %s's stop: %.1f seconds." % [who, data["seconds"]], true)
+				_tell("Trouble in %s's stop: %.1f seconds." % [who, data["seconds"]], true)
 			else:
-				_say("%s's stop took %.1f seconds." % [who, data["seconds"]])
+				_tell("%s's stop took %.1f seconds." % [who, data["seconds"]])
 		"pit_out":
-			_say("%s is back out in %s." % [who, Look.ordinal(int(data["position"]))])
+			_tell("%s is back out in %s." % [who, Look.ordinal(int(data["position"]))])
 		"order_refused":
-			_say("%s refuses to give up the place." % who, true)
+			_tell("%s refuses to give up the place." % who, true)
 		"order_held":
-			_say("%s is quicker, but is staying behind as told." % who)
+			_tell("%s is quicker, but is staying behind as told." % who)
 		"mistake":
 			if float(data.get("seconds", 0.0)) >= 1.0:
-				_say("%s made a mistake and lost about %.1f seconds." % [who, data["seconds"]], true)
+				_tell("%s made a mistake and lost about %.1f seconds." % [who, data["seconds"]], true)
 		"trouble":
-			_say("Something is wrong with %s's car." % who, true)
+			_tell("Something is wrong with %s's car." % who, true)
 		"retired":
-			_say("%s is out of the race: %s." % [who, "a crash" if data.get("cause", "") == "crash" else "the car failed"], true)
+			_tell("%s is out of the race: %s." % [who, "a crash" if data.get("cause", "") == "crash" else "the car failed"], true)
 
 
 # --- What the screen shows ----------------------------------------------------------------------
@@ -290,7 +308,7 @@ func _data() -> Dictionary:
 		_advice[id]["booked"] = booked
 		can_let_by[id] = _mine.all(func(other: String) -> bool:
 			return other == id or RaceForecast.car_of(_sim, other).position > RaceForecast.car_of(_sim, id).position)
-	d.merge({"state": _state, "weather": _weather, "paused": _paused, "speed": _speed, "orders": orders,
+	d.merge({"quick": app.game.is_quick(), "state": _state, "weather": _weather, "paused": _paused, "speed": _speed, "orders": orders,
 		"can_let_by": can_let_by, "pit": _advice, "radio": _radio, "call": _call if not _call.is_empty() else null})
 	if _state["phase"] == "finished":
 		d["finish"] = _finish_words()

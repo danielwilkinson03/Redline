@@ -63,7 +63,7 @@ func _draw() -> void:
 				if absf((p[1] - p[0]).cross(p[2] - p[0])) > 0.5:
 					draw_primitive(p, PackedColorArray([Color(c, 0.35), Color(c, 0.35), Color(c, 0.35)]), PackedVector2Array())
 	for m: Dictionary in marks:
-		var count: int = lines[0].values.size() if not lines.is_empty() else band.low.size()
+		var count: int = lines[0].get("span", lines[0].values.size()) if not lines.is_empty() else band.low.size()
 		var x := _spot(m.x, count, 0, area).x
 		draw_line(Vector2(x, area.position.y), Vector2(x, area.end.y + 10), Look.LINE, 3.0)
 		var w := f.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x

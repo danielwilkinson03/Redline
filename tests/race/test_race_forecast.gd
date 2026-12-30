@@ -96,6 +96,39 @@ func test_the_rejoin_range_holds_when_rivals_stay_out() -> void:
 	check(held >= stops * 0.8, "held %d of %d" % [held, stops])
 
 
+func test_a_planned_stop_for_the_wrong_tires_offers_the_right_ones() -> void:
+	var offered := 0
+	for i in 12:
+		var setup := Field.setup(i * 13 + 3, "mirewater")
+		Field.set_weather(setup, 1.0)
+		Field.give_player(setup, 6, "steady", [{"lap": 2, "tire": "steady"}])
+		var sim := RaceSim.create(setup)
+		var calls := RaceCalls.new()
+		while not sim.is_finished() and RaceForecast.car_of(sim, "t4_1").laps_done < 3:
+			sim.advance(0.5)
+			var call_ := calls.next(sim, sim.state(), {"t4_1": "Test"})
+			var car := RaceForecast.car_of(sim, "t4_1")
+			if call_.is_empty() or car.pit_tire < 0 or RaceCalls._suits(sim, car.pit_tire):
+				continue
+			offered += 1
+			check_equal(call_["options"][0]["commands"][0]["tire"], "wet", call_["kind"])
+			check(call_["options"][0]["note"].contains("wet"), call_["options"][0]["note"])
+			check(sim.command(call_["options"][0]["commands"][0]), "refused")
+	check(offered >= 2, "only came up %d times" % offered)
+
+
+func test_a_safety_car_call_closes_when_it_goes_in() -> void:
+	var setup := Field.setup(4)
+	Field.give_player(setup, 6)
+	var sim := RaceSim.create(setup)
+	sim.advance(20.0)
+	var call_ := {"car_id": "t4_1", "kind": "safety_car", "lap": 9}
+	sim.safety_car = true
+	check(RaceCalls.new().still_open(call_, sim), "closed too soon")
+	sim.safety_car = false
+	check(not RaceCalls.new().still_open(call_, sim), "still promising a cheap stop")
+
+
 func test_calls_are_few_and_every_answer_is_a_real_command() -> void:
 	var asked := 0
 	for i in 8:

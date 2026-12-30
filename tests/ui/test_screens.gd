@@ -3,7 +3,7 @@ extends TestCase
 ## and survives every button being pressed.
 
 const PHONE := Vector2(1280, 2856)
-const VARIANTS := {"race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"]}
+const VARIANTS := {"drivers": ["get_data", "get_talks"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"]}
 
 var _frame: SubViewport
 
@@ -171,7 +171,7 @@ func test_fuel_does_not_run_short_during_a_lap() -> void:
 
 
 func test_paying_twice_is_not_possible() -> void:
-	for step: Array in [["car", "ducts", "Start building"], ["base", "simulator", "Expand"], ["sponsors", "voltane", "Sign the deal"]]:
+	for step: Array in [["car", "cooling", "Start building"], ["base", "simulator", "Expand for $700k"], ["sponsors", "voltane", "Sign for this season"]]:
 		var s := await _open(step[0], "get_data")
 		var sent := []
 		s.action.connect(func(n: String, _p: Dictionary) -> void: sent.append(n))
@@ -234,7 +234,7 @@ func test_empty_lists_do_not_break() -> void:
 		d[change[1]] = [] if d[change[1]] is Array else ""
 		var s := UiApp.new_screen(change[0])
 		if change[1] == "market":
-			s._market = true
+			s._view = "market"
 		_frame.add_child(s)
 		s.show_data(d)
 		await tree.process_frame

@@ -5,4 +5,4 @@
 [node name="Stage" type="Control"]
 script = ExtResource("1")
 screen = "car"
-setup = {"_pick": "ducts"}
+setup = {"_pick": "cooling"}

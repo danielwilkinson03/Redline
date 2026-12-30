@@ -11,6 +11,7 @@ const SCREENS := {
 	"staff": "team",
 	"base": "team",
 	"sponsors": "team",
+	"money": "team",
 	"calendar": "season",
 	"standings": "season",
 	"prep": "",
@@ -27,7 +28,11 @@ const SCREENS := {
 const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "debrief": "", "season_end": ""}
 
 ## Sounds for decisions that spend money or start work, in place of the button's own.
-const ACTION_SOUNDS := {"sign_sponsor": "ui_money", "hire_staff": "ui_money", "build_part": "ui_upgrade", "expand_building": "ui_upgrade"}
+const ACTION_SOUNDS := {
+	"sign_sponsor": "ui_money", "hire_staff": "ui_money", "renew_staff": "ui_money", "make_offer": "ui_money",
+	"release_driver": "ui_money", "join_academy": "ui_money", "take_loan": "ui_money",
+	"build_part": "ui_upgrade", "expand_building": "ui_upgrade", "fit_part": "ui_upgrade",
+}
 
 var game: UiGame
 var current := ""
@@ -86,6 +91,8 @@ func go(id: String) -> void:
 		return
 	if _route(id) == current:
 		return
+	if _route(id) == "menu":
+		id = "menu"
 	# Tabs are places, not steps: back from any of them leads home, then out.
 	if SCREENS[id] != "":
 		_history.assign(["menu"] if id == "home" else ["menu", "home"])
@@ -94,6 +101,9 @@ func go(id: String) -> void:
 	elif id == "debrief":
 		# The race is over, so back must not reopen it.
 		_history.assign(["menu"])
+	elif id in _history:
+		# Going round between two screens, such as the grid and the plan, is going back.
+		_history.resize(_history.find(id))
 	elif current != "":
 		_history.append(current)
 	_open(id)
@@ -123,6 +133,8 @@ func _open(asked: String) -> void:
 	var id := _route(asked)
 	if connector != null:
 		connector.closing()
+	if game != null:
+		game.entering(id)
 	var old := screen
 	current = id
 	connector = null
@@ -221,7 +233,7 @@ func _process(delta: float) -> void:
 
 func _save() -> void:
 	if game != null:
-		game.save()
+		game.save_now()
 
 
 func _leave() -> void:

@@ -367,7 +367,8 @@ func _open_pause() -> void:
 	act("pause", {"on": true})
 	var body := Ui.col([Ui.text("Paused", "title"),
 		Tap.words("Back to the race", "main", "play").then(func() -> void: _pause_sheet.close()),
-		Tap.words("Leave for now", "plain", "", "Your race is kept, and Continue brings you back.").then(func() -> void:
+		Tap.words("End this race" if data.get("quick", false) else "Leave for now", "plain", "",
+			"A quick race is not kept." if data.get("quick", false) else "Your race is kept, and Continue brings you back.").then(func() -> void:
 			act("leave_race")
 			go("menu")),
 	], 28)

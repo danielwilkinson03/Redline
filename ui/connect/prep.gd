@@ -13,12 +13,10 @@ var _setup: Dictionary
 func get_data() -> Dictionary:
 	var career := app.game.session.career
 	if _setup.is_empty():
-		_setup = career.race_setup(app.game.session.team)
+		_ask_again()
 		if _setup.is_empty():
 			app.go.call_deferred("home")
 			return app.sample("prep")
-		# Never run: it only answers questions about this track and these cars.
-		_sim = RaceSim.create(_setup)
 		_fill_choices()
 	var track: Dictionary = _setup["track"]
 	var cars := []
@@ -55,6 +53,10 @@ func on_action(name: String, payload: Dictionary) -> bool:
 	match name:
 		"setup":
 			RaceWeekend.choose(session, payload["car_id"], {"setup_id": payload["setup"], "setup": RaceWeekend.SETUPS[payload["setup"]]})
+			# Setup changes how fast tires wear, so the plans have to be worked out again.
+			_ask_again()
+			_use_tire(payload["car_id"], session.career.weekend["cars"][payload["car_id"]]["start_tire"])
+			app.refresh.call_deferred()
 		"start_tire":
 			_use_tire(payload["car_id"], payload["tire"])
 			app.refresh.call_deferred()
@@ -69,6 +71,12 @@ func on_action(name: String, payload: Dictionary) -> bool:
 
 func closing() -> void:
 	app.game.save()
+
+
+func _ask_again() -> void:
+	_setup = app.game.session.career.race_setup(app.game.session.team)
+	# Never run: it only answers questions about this track and these cars.
+	_sim = RaceSim.create(_setup) if not _setup.is_empty() else null
 
 
 ## Sensible choices for anything the player hasn't touched, so nothing has to be filled in.
