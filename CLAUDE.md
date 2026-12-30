@@ -5,15 +5,17 @@ Built with Godot 4.7.2 and GDScript. `tools/godot.sh` pins the version and downl
 ## Commands
 - Test, before every commit: `tools/test.sh`. Add a word to run only matching files, such as `tools/test.sh race`.
 - See it working: `tools/shots.sh`, then open the pictures in `shots/`. It photographs each scene in `tests/screens` at 1280 x 2856 px. Add a word to take only matching ones. Needs `sudo apt-get install -y xvfb mesa-vulkan-drivers`.
+- Rebuild 3D models: `tools/blender/build.sh`, or `tools/blender/build.sh track <id>` after a track's shape changes. Needs Python 3.13.
 - Build the phone download: `android/build_apk.sh`, which makes `build/Redline.apk`. Without the real key it is only a test build.
 - Rebuild sounds after changing a script in `assets/audio/scripts`: `python3 assets/audio/scripts/build.py [engines] [effects] [music]`, then `python3 assets/audio/scripts/check.py`. Needs `pip install -r assets/audio/scripts/requirements.txt` and ffmpeg. Never edit the sound files by hand.
 - Change a track: edit `tools/world/track_specs.py`, then run `python3 tools/world/build_tracks.py`. Never edit `data/tracks` by hand.
 - Anything else in Godot: `tools/godot.sh <arguments>`
 
-GitHub runs the first two on every pull request (`.github/workflows/check.yml`) and keeps the pictures as a download called `pictures`. It also builds the phone download (`.github/workflows/android.yml`).
+GitHub runs the tests and pictures on every pull request (`.github/workflows/check.yml`) and keeps the pictures as a download called `pictures`. It also builds the phone download (`.github/workflows/android.yml`).
 
 ## Layout
 - `docs/ARCHITECTURE.md`: folders, who owns what, and the data that passes between them. Read before writing code.
+- `assets/models/README.md`: the 3D models, how to use them, and how they stay fast. Read before changing or adding a model.
 - `docs/UI.md`: the visual style, the shared pieces and how to connect a screen to the rules. Read before touching `ui/`.
 - `data/`: the starting world (teams, drivers, staff, sponsors, tracks). Fields are listed in `data/DATA_FORMAT.md`.
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
