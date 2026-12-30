@@ -370,7 +370,11 @@ func test_a_relegated_team_starts_level_with_its_new_rivals() -> void:
 	for id: String in ["low", "mid"]:
 		standings[id] = w.teams_in(id).map(func(t: Dictionary) -> String: return t.id)
 	var down: String = standings.mid[-1]
+	var before: Array = w.team_drivers(down).map(func(d: Dictionary) -> String: return d.id)
+	var overall_gap := func(d: Dictionary) -> float: return DriverMarket.above_team(w.team(down), DriverRules.overall(d.skills))
 	w.on_season_end({"season": 1, "standings": standings, "next_series_of": {down: "low"}})
+	for id: String in before:
+		check(not w.team_drivers(down).any(func(d: Dictionary) -> bool: return d.id == id and overall_gap.call(d) > TeamBalance.RELEGATION_LEAVE), "left, then came straight back")
 	var most := lerpf(TeamBalance.CAR_FLOOR[1], TeamBalance.CAR_CEILING[1], TeamBalance.RELEGATION_PARTS)
 	check(CarRules.overall(CarRules.car_ratings(w.team(down), 0)) <= most + 0.01, "kept a car from the higher series")
 	check_equal(w.team_drivers(down).size(), 2, "an empty seat")

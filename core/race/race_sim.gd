@@ -580,17 +580,29 @@ func _last_pit_lap(car: Car) -> int:
 ## A stop the player called takes the place of one planned for the next lap or two, or for before
 ## the new tires are half worn: stopping again so soon only loses places.
 func _drop_replaced_stops(car: Car) -> void:
-	if car.pit_planned:
-		return
 	var made := _last_pit_lap(car)
-	var replaced_to := made + maxi(2, roundi(0.5 / _wear_per_lap(car)))
+	# A planned stop the player only changed the details of is still the planned one.
+	if car.pit_planned or car.plan.any(func(stop: Dictionary) -> bool: return int(stop["lap"]) == made):
+		return
 	var kept: Array[Dictionary] = []
 	for stop in car.plan:
-		if stop["lap"] > made and stop["lap"] <= replaced_to:
+		if stop["lap"] > made and _replaces(car, car.tire, made, stop):
 			_log("plan_dropped", car.index, -1, "call", stop.duplicate())
 		else:
 			kept.append(stop)
 	car.plan = kept
+
+
+## True if stopping on lap `made` for `tire` makes a stop planned for later pointless.
+func _replaces(car: Car, tire: int, made: int, stop: Dictionary) -> bool:
+	var after := int(stop["lap"]) - made
+	if after <= 2:
+		return true
+	# A change between wet and dry tires is about the weather, not wear.
+	if (Rules.tire_index(stop["tire"]) == Rules.Tire.WET) != (tire == Rules.Tire.WET):
+		return false
+	var per_lap := Rules.wear_per_m(tire, track.tire_wear, track.race_m) * track.length * car.wear_factor
+	return after <= roundi(0.5 / per_lap)
 
 
 func _finish(car: Car, when: float) -> void:

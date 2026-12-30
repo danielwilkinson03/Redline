@@ -409,6 +409,17 @@ func test_a_called_stop_replaces_any_planned_before_the_new_tires_are_half_worn(
 		check_equal(_row(sim, "t1_1")["stops"], 1 if lap == 6 else 2, "planned for lap %d" % lap)
 
 
+func test_changing_a_planned_stop_keeps_the_later_ones() -> void:
+	var setup := _dry()
+	Field.give_player(setup, 0, "steady", [{"lap": 3, "tire": "steady"}, {"lap": 6, "tire": "steady"}])
+	var sim := RaceSim.create(setup)
+	while sim.cars[0].pit_tire < 0:
+		sim.advance(1.0)
+	sim.command({"type": "pit", "car_id": "t1_1", "tire": "steady", "crew": "quick"})
+	sim.run_to_end()
+	check_equal(_row(sim, "t1_1")["stops"], 2)
+
+
 func test_gaps_hold_still_after_the_finish() -> void:
 	var sim := RaceSim.create(_dry())
 	while sim.flag_time < 0.0:

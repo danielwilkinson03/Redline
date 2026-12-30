@@ -44,7 +44,8 @@ static func think(sim: RaceSim, car: Car) -> void:
 	var laps_left := sim.laps - car.dist / sim.track.length
 	# Near the end no driver would ask to stop, so saying nothing is no fault.
 	if car.asked_tires != car.stops and car.said.is_empty() and car.wear > NO_WARNING \
-			and laps_left > 2.0 and not sim.safety_car and car.pit_tire < 0 and car.ask.is_empty():
+			and laps_left > 2.0 and not sim.safety_car and car.pit_tire < 0 and car.ask.is_empty() \
+			and _worth_a_stop(sim, car, car.wear):
 		car.asked_tires = car.stops
 		car.said = {"kind": "silent", "right": false, "laps": 0.0, "agreed": true, "lap": -1}
 		return
@@ -52,7 +53,7 @@ static func think(sim: RaceSim, car: Car) -> void:
 		return
 	if car.pit_tire < 0:
 		if car.asked_tires != car.stops and laps_left > 2.0 and sim._can_still_pit(car) and feel(sim, car) >= FEELS_DONE \
-				and _worth_a_stop(sim, car):
+				and _worth_a_stop(sim, car, feel(sim, car)):
 			car.asked_tires = car.stops
 			_claim(sim, car, "tires", car.wear >= NEARLY_DONE)
 	elif car.asked_stay != car.stops and sim.rain <= 0.03 and sim.wetness < 0.15 and (car.pit_tire == Rules.Tire.WET) == (car.tire == Rules.Tire.WET) \
@@ -63,15 +64,15 @@ static func think(sim: RaceSim, car: Car) -> void:
 			_claim(sim, car, "stay", car.wear + more <= STILL_GOOD)
 
 
-## Whether new tires now would win back what the stop costs, if the old ones are as worn as they feel.
+## Whether new tires now would win back what the stop costs, if the old ones are this worn.
 ## A driver who asked without weighing that up would talk the player into losing places.
-static func _worth_a_stop(sim: RaceSim, car: Car) -> bool:
+static func _worth_a_stop(sim: RaceSim, car: Car, wear: float) -> bool:
 	# A stop already planned for this lap or the next two settles it.
 	for stop in car.plan:
 		if car.follow_plan and int(stop["lap"]) > car.laps_done and int(stop["lap"]) <= car.laps_done + 3:
 			return false
 	var cost := sim.pit_loss + Rules.TRAFFIC_S
-	var best := RacePlanner.best_from_here(sim.track, car.tire, feel(sim, car), car.wear_factor, sim.wetness,
+	var best := RacePlanner.best_from_here(sim.track, car.tire, wear, car.wear_factor, sim.wetness,
 		sim.laps - car.laps_done, cost, cost)
 	return best["stint"] == 1
 
@@ -222,10 +223,9 @@ static func _pit_lap(sim: RaceSim, car: Car) -> int:
 static func _put_off_stop(sim: RaceSim, car: Car) -> void:
 	var lap := _pit_lap(sim, car) + 1
 	var kept: Array[Dictionary] = [{"lap": lap, "tire": Rules.TIRES[car.pit_tire], "quick": car.pit_quick}]
-	# As with any stop the player calls, it takes the place of one planned for the next lap or two.
-	var replaces := 0 if car.pit_planned else 2
+	# As with any stop the player calls, it takes the place of planned ones that now come too soon.
 	for stop in car.plan:
-		if int(stop["lap"]) > lap + replaces:
+		if int(stop["lap"]) > lap and (car.pit_planned or not sim._replaces(car, car.pit_tire, lap, stop)):
 			kept.append(stop)
 	car.plan = kept
 	car.follow_plan = true

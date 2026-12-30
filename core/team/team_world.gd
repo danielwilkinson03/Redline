@@ -332,7 +332,10 @@ func _change_tier(t: Dictionary, series_id: String) -> void:
 	for d: Dictionary in team_drivers(t.id):
 		if DriverMarket.above_team(t, DriverRules.overall(d.skills)) > TeamBalance.RELEGATION_LEAVE:
 			note("driver_left", t.id, "%s has left to race at a higher level." % d.name, {"driver_id": d.id})
+			# Pays the team for the seasons cut short, and won't be back in the same car next week.
+			MoneyRules.book(t, DriverMarket.severance(self, d), "transfer_fees")
 			DriverMarket.vacate(self, d)
+			d.cooldown = TeamBalance.TALKS_COOLDOWN
 			continue
 		d.contract.salary = maxi(TeamBalance.MIN_SALARY, TeamBalance.round_money(d.contract.salary * cut))
 	for role: String in TeamBalance.STAFF_ROLES:

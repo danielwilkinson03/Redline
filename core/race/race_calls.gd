@@ -76,7 +76,7 @@ static func _key(kind: String, sim: RaceSim, car: Car) -> String:
 			# A stop already booked only settles it if the new tires suit the track.
 			if can_stop and (car.pit_tire < 0 or not _suits(sim, car.pit_tire)) and left > 1.5 \
 					and _wrong_by(sim, car.tire) > WRONG_TIRE and not (on_wets and sim.rain > 0.03) \
-					and _worth_changing(sim, car):
+					and (car.pit_tire >= 0 or _worth_changing(sim, car)):
 				# Asked again two laps later if the player stays out and it is still wrong.
 				return "%s|%d" % [here, car.laps_done / 2]
 		"rain":
@@ -133,12 +133,15 @@ static func _worth_stopping(sim: RaceSim, car: Car, cost_now: float, within: int
 	return best["stint"] > 0 and best["stint"] <= within
 
 
-## True if other tires would win back what the stop costs, with the track heading where it seems to
+## True if changing between wet and dry tires would win back what the stop costs, with the track heading where it seems to
 ## be now. Rain that comes too late, or a track only a little damp, is not worth a stop.
 static func _worth_changing(sim: RaceSim, car: Car) -> bool:
 	var cost := sim.pit_loss * (RaceForecast.SAFETY_CAR_COST if sim.safety_car else 1.0)
 	var best := RacePlanner.best_from_here(sim.track, car.tire, car.wear, car.wear_factor, Rivals.expected_wetness(sim, car),
 		sim.laps - car.laps_done, cost + Rules.TRAFFIC_S, sim.pit_loss + Rules.TRAFFIC_S)
+	# Worn tires alone can make a stop pay, but then it is not the weather's doing.
+	if (best["tire"] == Rules.Tire.WET) == (car.tire == Rules.Tire.WET):
+		return false
 	return best["stint"] > 0 and best["stint"] <= 2 and best["stay_cost"] - best["cost"] > WORTH_ASKING_S
 
 
