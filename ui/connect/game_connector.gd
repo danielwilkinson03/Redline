@@ -44,3 +44,13 @@ func entering(_id: String) -> void:
 ## The screen to open when the player asks for this one.
 func route(id: String) -> String:
 	return id
+
+
+## The color of the team being played.
+func color() -> Color:
+	return Look.CREAM
+
+
+## What the team is likely to gain or lose in a month, on average, until the season ends.
+func money_a_month() -> int:
+	return 0

@@ -2,9 +2,9 @@
 
 
 static func get_data() -> Dictionary:
-	var okafor := {"id": "okafor", "name": "Ines Okafor", "age": 24, "summary": "Best in the rain, weaker on tire care", "helmet": {"shell": "#f6edd8", "trim": "#e0483a", "pattern": 0},
+	var okafor := {"id": "okafor", "name": "Ines Okafor", "age": 24, "summary": "Best in the rain, weaker on tire care",
 		"speed": 71, "tire_care": 54, "racecraft": 66, "wet": 78, "nerve": 60, "overall": 66, "best_high": 82, "radio_note": "Right 7 of 9 times", "best_note": "Your scouts think 72 to 82 is possible."}
-	var vrel := {"id": "vrel", "name": "Tomas Vrel", "age": 35, "summary": "Gentle on tires, slowing with age", "helmet": {"shell": "#2f6f9f", "trim": "#ffc53d", "pattern": 3},
+	var vrel := {"id": "vrel", "name": "Tomas Vrel", "age": 35, "summary": "Gentle on tires, slowing with age",
 		"speed": 63, "tire_care": 82, "racecraft": 74, "wet": 49, "nerve": 77, "overall": 69, "best_high": 69, "radio_note": "Right 7 of 9 times", "best_note": "At their best already."}
 	okafor.merge({"car": 1, "trust": 72, "trust_word": "Good", "trust_note": "Trust makes a new contract cheaper.", "focus": "tire_care",
 		"pay": 420_000, "contract": "Ends this season", "contract_hint": "Other teams can offer from week 17", "no_talks": "", "release": null})
@@ -19,11 +19,11 @@ static func get_data() -> Dictionary:
 		"talks": null,
 		"market_notes": {"now": "Free to join straight away.", "next": "Deals for next season open in week 13."},
 		"market": [
-			{"id": "aubrey", "start": "now", "name": "Wren Aubrey", "age": 19, "summary": "Raw, very fast", "helmet": {"shell": "#8be3a8", "trim": "#0a1a15", "pattern": 1}, "speed": 74, "tire_care": 38, "racecraft": 45, "wet": 57, "nerve": 41, "pay": 240_000, "fee": 0,
+			{"id": "aubrey", "start": "now", "name": "Wren Aubrey", "age": 19, "summary": "Raw, very fast", "speed": 74, "tire_care": 38, "racecraft": 45, "wet": 57, "nerve": 41, "pay": 240_000, "fee": 0,
 				"overall": 56, "best_high": 88, "radio_note": "Right 7 of 9 times", "best_note": "Your scouts think 70 to 88 is possible.", "versus": "Vrel", "change": {"speed": 11, "tire_care": -44, "racecraft": -29, "wet": 8, "nerve": -36}},
-			{"id": "marenko", "start": "now", "name": "Elio Marenko", "age": 29, "summary": "Best in the rain", "helmet": {"shell": "#7f8cff", "trim": "#f6edd8", "pattern": 4}, "speed": 66, "tire_care": 61, "racecraft": 68, "wet": 88, "nerve": 70, "pay": 580_000, "fee": 0,
+			{"id": "marenko", "start": "now", "name": "Elio Marenko", "age": 29, "summary": "Best in the rain", "speed": 66, "tire_care": 61, "racecraft": 68, "wet": 88, "nerve": 70, "pay": 580_000, "fee": 0,
 				"overall": 68, "best_high": 74, "radio_note": "Right 7 of 9 times", "best_note": "Your scouts think 68 to 74 is possible.", "versus": "Vrel", "change": {"speed": 3}},
-			{"id": "hollis", "start": "next", "name": "Greer Hollis", "age": 31, "summary": "Hard to pass", "helmet": {"shell": "#ff8fb3", "trim": "#40304f", "pattern": 2}, "speed": 64, "tire_care": 66, "racecraft": 85, "wet": 52, "nerve": 73, "pay": 470_000, "fee": 210_000,
+			{"id": "hollis", "start": "next", "name": "Greer Hollis", "age": 31, "summary": "Hard to pass", "speed": 64, "tire_care": 66, "racecraft": 85, "wet": 52, "nerve": 73, "pay": 470_000, "fee": 210_000,
 				"overall": 68, "best_high": 70, "radio_note": "Right 7 of 9 times", "best_note": "Your scouts think 68 to 70 is possible.", "versus": "Vrel", "change": {}},
 		],
 		"academy": {
@@ -56,7 +56,7 @@ static func get_talks() -> Dictionary:
 
 
 static func _young(id: String, name: String, joined: bool, line: String) -> Dictionary:
-	return {"id": id, "name": name, "age": 18, "summary": "Hard to pass, weaker on speed", "helmet": {"shell": "#ffc53d", "trim": "#2f6f9f", "pattern": 2},
+	return {"id": id, "name": name, "age": 18, "summary": "Hard to pass, weaker on speed",
 		"speed": 34, "tire_care": 40, "racecraft": 47, "wet": 38, "nerve": 41, "overall": 38, "best_high": 74, "radio_note": "Right 7 of 9 times", "best_note": "Your scouts think 58 to 74 is possible.",
 		"joined": joined, "line": line, "no_talks": "", "start": "now", "focus": "", "blocked": "" if joined else "The academy is full",
 		"effect": {"now": 1_840_000, "expected": 2_132_000, "before": 2_150_000},

@@ -16,7 +16,7 @@ static func make(items: Array, current: String) -> Tabs:
 		var name_label := Ui.text(item.title, "strong", Look.CREAM if on else Look.MUTED)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var line := ColorRect.new()
-		line.color = Look.CREAM if on else Look.LINE
+		line.color = Look.lit(Look.accent) if on else Look.LINE
 		line.custom_minimum_size.y = 8 if on else 3
 		line.size_flags_vertical = Control.SIZE_SHRINK_END
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE

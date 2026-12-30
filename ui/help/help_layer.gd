@@ -152,7 +152,7 @@ func _show_tip(tip: Dictionary) -> void:
 		dock.add_theme_constant_override("margin_left", 32)
 		dock.add_theme_constant_override("margin_right", 32)
 		dock.add_theme_constant_override("margin_top", 0)
-		dock.add_theme_constant_override("margin_bottom", 24 + (0 if app.screen.above_nav else roundi(UiScreen.safe_insets(self).y)))
+		dock.add_theme_constant_override("margin_bottom", 24 + roundi(UiScreen.safe_insets(self).y))
 		dock.add_child(card)
 		dock.visible = true
 	_place()

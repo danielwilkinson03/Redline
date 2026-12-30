@@ -1,64 +1,47 @@
 extends UiScreen
-## Team home: what needs a decision, the next race, and how things are going.
+## The hub between races. Everything about the team is one press away, around its badge.
 
 
 func build() -> void:
-	var right := Ui.row([
-		Ui.text(Look.money(data.money), "num", Look.LIMIT if data.money < 0 else Look.CREAM, false),
-		Tap.glyph("settings", "Settings").then(func() -> void: go("settings")),
-	], 8)
-	right.size_flags_horizontal = Control.SIZE_SHRINK_END
-	header(data.team, false, right)
-	var p := page()
-
-	var race: Dictionary = data.next_race
-	var step: Dictionary = data.next_step
-	var map := TrackMap.make(race.points, 400)
-	map.road = Look.CREAM
-	map.road_width = 9
-	p.add_child(Ui.col([
-		Ui.text("Round %d of %d, %s" % [race.round, race.rounds, race.series], "small", Look.MUTED),
-		Ui.text(race.name, "title"),
-		map,
-		Ui.text(race.problem, "body", Look.MUTED),
-	], 12))
-
-	if data.get("inbox", []).is_empty():
-		p.add_child(Ui.text("Nothing needs you right now.", "body", Look.MUTED))
-	else:
-		var item: Dictionary = data.inbox[0]
-		var more: int = data.inbox.size() - 1
-		var inside := Ui.col([
-			Ui.text(item.title, "head"),
-			Ui.text(item.text, "body", Look.MUTED),
-		], 16)
-		if item.options.is_empty():
-			inside.add_child(Tap.words("OK").then(func() -> void: act("answer", {"id": item.id, "option": ""})))
-		else:
-			var answers := Choice.make(item.options, "", item.options.size() > 2)
-			answers.picked.connect(func(id: String) -> void: act("answer", {"id": item.id, "option": id}))
-			inside.add_child(answers)
-		if more > 0:
-			inside.add_child(Ui.text("%d more after this" % more, "small", Look.MUTED))
-		p.add_child(Ui.panel(inside))
-
-	var s: Dictionary = data.season
-	if s.places.is_empty():
-		p.add_child(Ui.text(s.headline, "head"))
-	else:
-		p.add_child(_season(s, race.rounds))
-	var goal: Dictionary = data.goal
-	p.add_child(Ui.col([
-		Ui.fact(goal.title, goal.now),
-		TickGauge.make(goal.value),
-		Ui.text(goal.note, "small", Look.MUTED),
-	], 12))
-
-	footer([Tap.words(step.title, "main", "season", step.get("note", "")).then(func() -> void: act("next_step"))])
+	header(data.team, false, null, Tap.glyph("settings", "Settings").then(func() -> void: go("settings")))
+	var series := Ui.text(data.series, "body", Look.MUTED)
+	series.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	fixed(series)
+	var bar := MoneyBar.make(data.money, data.get("a_month"), true)
+	bar.tapped.connect(func() -> void: go("money"))
+	_root.add_child(bar)
+	_root.add_child(Ui.space(40))
+	fixed(_tiles(data.top))
+	var wheel := HubWheel.make(data.areas, TeamBadge.look_for(data.team_id), Look.col(data.color))
+	wheel.picked.connect(func(screen: String, view: String) -> void: act("go", {"screen": screen, "view": view}))
+	_root.add_child(wheel)
+	fixed(_tiles(data.bottom), 0, 32)
+	var next := Ui.panel(Ui.row([Ui.text("Next", "strong", Look.MUTED, false), Ui.text(data.next, "body")], 28), Look.DEEP, Look.MARGIN, 22)
+	next.add_theme_stylebox_override("panel", Look.box(Look.DEEP, 0, Look.MARGIN, 22))
+	_root.add_child(next)
+	footer([Tap.words(data.next_step.title, "main").then(func() -> void: act("next_step"))])
 
 
-func _season(s: Dictionary, rounds: int) -> Control:
-	var chart := LineChart.make([{"name": Look.ordinal(s.places[-1]), "color": data.color, "values": s.places, "span": rounds}], 1, s.teams, 300)
-	chart.top_label = "1st"
-	chart.bottom_label = Look.ordinal(s.teams)
-	return Ui.col([Ui.text(s.headline, "head"), chart], 24)
+## Red buttons side by side, each with a value under it or a count beside it.
+func _tiles(tiles: Array) -> Control:
+	var r := Ui.row([], 20)
+	for t: Dictionary in tiles:
+		var title := Ui.text(t.title, "button")
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var inside: Control = title
+		if t.has("value"):
+			var value := Ui.text(t.value, "body")
+			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			inside = Ui.col([title, value], 0)
+		elif t.get("count", 0) > 0:
+			var accent := Look.lit(Look.col(data.color))
+			var count := PanelContainer.new()
+			count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			count.add_theme_stylebox_override("panel", Look.box(accent, 40, 26, 4))
+			count.add_child(Ui.text(str(int(t.count)), "strong", Look.ink_on(accent), false))
+			inside = Ui.row([title, count], 8)
+		var tap := Tap.make(inside, "chosen", t.title + (", %d waiting" % t.count if t.get("count", 0) > 0 else ""))
+		tap.custom_minimum_size.x = 10
+		r.add_child(tap.then(func() -> void: go(t.screen)))
+	return r

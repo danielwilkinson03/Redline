@@ -205,6 +205,16 @@ func team_id() -> String:
 	return session.career.player_team_id
 
 
+func color() -> Color:
+	return Look.col(session.team.team(team_id()).colors.ribbon)
+
+
+func money_a_month() -> int:
+	var f: Dictionary = session.team.money_forecast(team_id())
+	var weeks := maxi(1, session.team.season_weeks() - session.team.week())
+	return roundi((f.expected - session.team.team(team_id()).money) * 4.0 / weeks)
+
+
 func series_name() -> String:
 	return SeasonFormat.SERIES_NAMES[session.career.player_series()]
 

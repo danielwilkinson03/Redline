@@ -41,8 +41,8 @@ static func _pit(hint: String, rejoin: String) -> Dictionary:
 	return {"hint": hint, "rejoin": rejoin, "booked": null, "suggested": "steady",
 		"careful": "About 3.1 seconds", "quick": "About 2.4, may go wrong",
 		"tires": [
-			{"id": "sprint", "title": "Sprint", "tire": "sprint", "note": "5 to 7 laps"},
-			{"id": "steady", "title": "Steady", "tire": "steady", "note": "8 to 11 laps"},
+			{"id": "sprint", "title": "Soft", "tire": "sprint", "note": "5 to 7 laps"},
+			{"id": "steady", "title": "Hard", "tire": "steady", "note": "8 to 11 laps"},
 			{"id": "wet", "title": "Wet", "tire": "wet", "note": "Rain only"},
 		]}
 

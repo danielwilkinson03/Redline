@@ -44,7 +44,7 @@ static func get_data() -> Dictionary:
 
 static func _tires() -> Array:
 	return [
-		{"id": "sprint", "title": "Sprint", "tire": "sprint", "note": "Fast, 5 to 7 laps"},
-		{"id": "steady", "title": "Steady", "tire": "steady", "note": "8 to 11 laps"},
+		{"id": "sprint", "title": "Soft", "tire": "sprint", "note": "Fast, 5 to 7 laps"},
+		{"id": "steady", "title": "Hard", "tire": "steady", "note": "8 to 11 laps"},
 		{"id": "wet", "title": "Wet", "tire": "wet", "note": "Rain only"},
 	]

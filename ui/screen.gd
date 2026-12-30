@@ -4,20 +4,22 @@ extends Control
 ## show_data() and reports what the player did through `action`. It never reads
 ## the game's rules. See docs/UI.md.
 
-const TEAM_TABS := [{"id": "staff", "title": "Staff"}, {"id": "base", "title": "Base"}, {"id": "sponsors", "title": "Sponsors"}, {"id": "money", "title": "Money"}]
-
 signal action(name: String, payload: Dictionary)
 
 ## Set by the pictures and tests to stand in for a phone's camera and gesture bar.
 static var pretend_insets := Vector2(-1, -1)
 
 var data := {}
-## True when the app shows its navigation bar under this screen.
-var above_nav := false
+## True when this screen was opened from the home hub, so its bottom bar leads back there.
+var from_home := false
+## False for screens that paint their own background.
+var backdrop := true
 
 var _root: VBoxContainer
 var _scroll: ScrollContainer
 var _times_shown := 0
+var _has_back := false
+var _has_bar := false
 
 
 ## Space the phone keeps at the top (x) and bottom (y).
@@ -56,12 +58,18 @@ func _show() -> void:
 	var at := _scroll.scroll_vertical if is_instance_valid(_scroll) else 0
 	Ui.clear(self)
 	_scroll = null
+	_has_back = from_home
+	_has_bar = false
+	if backdrop:
+		add_child(Backdrop.new())
 	_root = VBoxContainer.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_theme_constant_override("separation", 0)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	build()
+	if _has_back and not _has_bar:
+		footer([])
 	if at > 0 and _scroll != null:
 		# The new page has no height until it has been laid out.
 		await get_tree().process_frame
@@ -96,21 +104,22 @@ func go(screen: String) -> void:
 	act("go", {"screen": screen})
 
 
-## Title at the top. right: optional control, such as the money.
-func header(title: String, back := false, right: Control = null) -> void:
-	var r := Ui.row([], 8)
-	r.custom_minimum_size.y = Look.TAP
-	if back:
-		r.add_child(Tap.glyph("back", "Back").then(func() -> void: act("back")))
+## The title, with help on the left. back: puts Back in the bottom bar. strip: something the
+## full width of the screen under the title, such as balance(). corner: a button on the right.
+func header(title: String, back := false, strip: Control = null, corner: Control = null) -> void:
+	_has_back = _has_back or back
 	var t := Ui.text(title, "title")
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r.add_child(t)
-	if right != null:
-		right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		r.add_child(right)
-	r.add_child(Tap.glyph("help", "Help").then(func() -> void: act("help")))
-	var top := roundi(safe_insets(self).x)
-	_root.add_child(Ui.pad(r, 16 if back else Look.MARGIN, top + 24, 24, 8))
+	var r := Ui.row([
+		Tap.glyph("help", "Help").then(func() -> void: act("help")), t,
+		corner if corner != null else Ui.space(0, Look.TAP),
+	], 8)
+	r.custom_minimum_size.y = Look.TAP
+	_root.add_child(Ui.pad(r, 24, roundi(safe_insets(self).x) + 8, 24, 8))
+	if strip != null:
+		_root.add_child(strip)
+		_root.add_child(Ui.space(24))
 
 
 func fixed(child: Control, top := 0, bottom := 24) -> void:
@@ -131,24 +140,25 @@ func page(gap := 48) -> VBoxContainer:
 	return c
 
 
-## Pinned under the page, in thumb reach: the screen's one main decision.
+## Pinned under the page, in thumb reach. The last thing given, if it is a button, becomes the
+## bottom bar: the screen's one main decision, with Back beside it.
 func footer(children: Array) -> void:
-	var under := 32 if above_nav else 40 + roundi(safe_insets(self).y)
-	_root.add_child(Ui.rule())
-	_root.add_child(Ui.pad(Ui.col(children, 20), Look.MARGIN, 32, Look.MARGIN, under))
+	_has_bar = true
+	var rest := children.duplicate()
+	var main: Tap = rest.pop_back() if not rest.is_empty() and rest[-1] is Tap else null
+	if not rest.is_empty():
+		_root.add_child(Ui.rule())
+		_root.add_child(Ui.pad(Ui.col(rest, 20), Look.MARGIN, 32, Look.MARGIN, 32))
+	_root.add_child(ActionBar.make(main, _go_back if _has_back else Callable(), roundi(safe_insets(self).y)))
 
 
-## The header and tabs shared by the four screens under Team.
-func team_header(current: String) -> void:
-	header("Team", false, balance(data.money))
-	var t := Tabs.make(TEAM_TABS, current)
-	t.picked.connect(go)
-	fixed(t)
+func _go_back() -> void:
+	act("back")
 
 
-## The team's money, for the top right corner.
-func balance(amount: float) -> Label:
-	return Ui.text(Look.money(amount), "num", Look.LIMIT if amount < 0 else Look.CREAM, false)
+## The strip with the team's money, for under the title.
+func balance(amount: float) -> MoneyBar:
+	return MoneyBar.make(amount, data.get("a_month"))
 
 
 ## What a choice does to the team's money. effect: {now, expected, before}, where `expected`

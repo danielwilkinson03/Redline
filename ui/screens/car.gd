@@ -38,11 +38,11 @@ func _show_build() -> void:
 		stats.add_child(_stat(NAMES[a], data.car[a], way if a == _pick else {}))
 	p.add_child(stats)
 	p.add_child(Ui.text("The best part you own for each job. In brackets, your rivals' average.%s" % (
-		" Hollow ticks are what your designer thinks a new part could add." if _pick != "" else ""), "small", Look.MUTED))
+		" The paler part of a bar is what your designer thinks a new part could add." if _pick != "" else ""), "small", Look.MUTED))
 	for b: Dictionary in data.building:
 		p.add_child(Ui.panel(Ui.col([
 			Ui.fact("Building: " + b.title, b.when),
-			TickGauge.make(b.progress),
+			Gauge.make(b.progress),
 		], 16)))
 	p.add_child(Ui.text("Build next", "head"))
 	var options: Array = data.projects.map(func(x: Dictionary) -> Dictionary:
@@ -89,7 +89,7 @@ func _stat(label: String, s: Dictionary, way: Dictionary) -> Control:
 		high = (s.value + way.high) / 100.0
 		top.add_child(Ui.text("+%s to +%s" % [_points(way.low), _points(way.high)], "strong", Look.GAIN, false))
 	top.add_child(Ui.text("%d (%d)" % [roundi(s.value), roundi(s.rivals)], "num", Look.CREAM, false))
-	return Ui.col([top, TickGauge.make(s.value / 100.0, high)], 4)
+	return Ui.col([top, Gauge.make(s.value / 100.0, high)], 4)
 
 
 ## Small gains need a decimal to mean anything.
@@ -128,7 +128,7 @@ func _show_parts() -> void:
 		var on: bool = _car in _whole(part.fitted_on)
 		var r := Ui.row([Ui.icon(part.area, 84), Ui.col([
 			Ui.fact(part.title, "On this car" if on else ("On the other car" if not part.fitted_on.is_empty() else "Spare"), Look.CREAM if on else Look.MUTED),
-			TickGauge.make(part.proof),
+			Gauge.make(part.proof),
 			Ui.text("Proven" if part.proof >= 1.0 else "%d%% proven" % floori(part.proof * 100.0), "small", Look.MUTED if part.proof >= 1.0 else Look.LIMIT),
 		], 8)])
 		p.add_child(Tap.make(r, "plain", part.title).then(_open_part.bind(part)))

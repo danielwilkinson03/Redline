@@ -56,7 +56,7 @@ func _show_team() -> void:
 	p.add_child(_training(d))
 	p.add_child(Ui.col([
 		Ui.fact("Trust in you", d.trust_word),
-		TickGauge.make(d.trust / 100.0, -1, 0.25, true),
+		Gauge.make(d.trust / 100.0, -1, 0.25, true),
 		Ui.text(d.trust_note, "small", Look.MUTED),
 	], 12))
 	p.add_child(Ui.col([
@@ -136,7 +136,7 @@ func _show_market() -> void:
 
 func _row(d: Dictionary, line: String) -> Tap:
 	return Tap.make(Ui.row([
-		Helmet.make(d.helmet, 148),
+		Portrait.make(d.id, Look.col(data.color), 148),
 		Ui.col([
 			Ui.row([Ui.text(d.name, "strong"), Ui.text(str(roundi(d.overall)), "num", Look.CREAM, false)]),
 			Ui.text("Age %d. %s" % [d.age, d.summary], "small", Look.MUTED),
@@ -255,7 +255,7 @@ func handle_back() -> bool:
 # --- Shared ---
 
 func _person(d: Dictionary) -> Control:
-	return Ui.row([Helmet.make(d.helmet, 220), Ui.col([
+	return Ui.row([Portrait.make(d.id, Look.col(data.color), 220), Ui.col([
 		Ui.text(d.name, "title"),
 		Ui.text("Age %d. %s" % [d.age, d.summary], "body", Look.MUTED),
 	], 8)], 40)
@@ -272,7 +272,7 @@ func _skills(d: Dictionary) -> Control:
 func _promise(d: Dictionary) -> Control:
 	return Ui.col([
 		Ui.row([Ui.text("Overall", "body", Look.MUTED), Ui.text(str(roundi(d.overall)), "num", Look.CREAM, false)]),
-		TickGauge.make(d.overall / 100.0, d.best_high / 100.0),
+		Gauge.make(d.overall / 100.0, d.best_high / 100.0),
 		Ui.text(d.best_note, "small", Look.MUTED),
 	], 8)
 

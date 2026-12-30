@@ -80,9 +80,9 @@ static func life_words(life: Dictionary) -> String:
 
 static func tire_choices(sim: RaceSim, car_id: String) -> Array:
 	return [
-		{"id": "sprint", "title": "Sprint", "tire": "sprint",
+		{"id": "sprint", "title": TireMark.NAMES.sprint, "tire": "sprint",
 			"note": "Fast, %s" % life_words(RaceForecast.tire_life(sim, car_id, "sprint"))},
-		{"id": "steady", "title": "Steady", "tire": "steady",
+		{"id": "steady", "title": TireMark.NAMES.steady, "tire": "steady",
 			"note": life_words(RaceForecast.tire_life(sim, car_id, "steady"))},
 		{"id": "wet", "title": "Wet", "tire": "wet", "note": "Rain only"},
 	]

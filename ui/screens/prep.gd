@@ -58,7 +58,7 @@ func _track() -> void:
 	p.add_child(Ui.col([Ui.text(data.problem.title, "title"), Ui.text(data.problem.text, "body", Look.MUTED)], 16))
 	var demands := Ui.col([], 24)
 	for d: Dictionary in data.demands:
-		demands.add_child(Ui.col([Ui.fact(d.title, d.word), TickGauge.make(d.value)], 6))
+		demands.add_child(Ui.col([Ui.fact(d.title, d.word), Gauge.make(d.value)], 6))
 	p.add_child(demands)
 	p.add_child(_forecast())
 	p.add_child(_practice())
