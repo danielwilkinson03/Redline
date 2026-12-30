@@ -5,3 +5,5 @@
 # Signing keys never go in this public repo
 *.keystore
 *.jks
+# Python cache
+__pycache__/

@@ -5,6 +5,7 @@ Built with Godot 4.7.2 and GDScript. `tools/godot.sh` pins the version and downl
 ## Commands
 - Test, before every commit: `tools/test.sh`. Add a word to run only matching files, such as `tools/test.sh race`.
 - See it working: `tools/shots.sh`, then open the pictures in `shots/`. It photographs each scene in `tests/screens` at 1280 x 2856 px. Add a word to take only matching ones. Needs `sudo apt-get install -y xvfb mesa-vulkan-drivers`.
+- Rebuild sounds after changing a script in `assets/audio/scripts`: `python3 assets/audio/scripts/build.py [engines] [effects] [music]`, then `python3 assets/audio/scripts/check.py`. Needs `pip install -r assets/audio/scripts/requirements.txt` and ffmpeg. Never edit the sound files by hand.
 - Anything else in Godot: `tools/godot.sh <arguments>`
 
 GitHub runs both on every pull request (`.github/workflows/check.yml`) and keeps the pictures as a download called `pictures`.
