@@ -3,7 +3,7 @@ import math
 import random
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import block, flatten, gable_roof, line_road, noise, round_tree, scatter, smoothstep, wall_lights
+from rl_places import block, flatten, gable_roof, line_road, noise, round_tree, scatter, smoothstep, wall_lights
 
 GRASS = Paint("#4c6b45")
 GRASS_HIGH = Paint("#5f7f4e")

@@ -5,7 +5,7 @@ import random
 import numpy as np
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import block, crenels, FOOTING, gable_roof, hip_roof, hull, line_road, scatter, wall_lights
+from rl_places import block, crenels, FOOTING, gable_roof, hip_roof, hull, line_road, scatter, wall_lights
 
 STONE = Paint("#a08d6c")
 STONE_LIGHT = Paint("#c0ab84")

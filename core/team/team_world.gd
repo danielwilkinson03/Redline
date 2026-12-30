@@ -11,7 +11,7 @@ const SAVE_VERSION := 1
 
 ## Fields holding whole numbers, which JSON would otherwise turn into decimals.
 const WHOLE_NUMBERS := {
-	"money": true, "salary": true, "seasons_left": true, "weeks_left": true, "per_race": true, "bonus": true,
+	"money": true, "salary": true, "seasons_left": true, "weeks_left": true, "weeks": true, "per_race": true, "bonus": true,
 	"loan": true, "loan_weekly": true, "debt_weeks": true, "season_races": true, "season_weeks": true,
 	"week": true, "season": true, "next_id": true, "tier": true, "age": true, "patience": true,
 	"cooldown": true, "prospect_weeks": true, "races": true, "wins": true, "podiums": true, "hits": true,
@@ -116,6 +116,14 @@ func staff_skill(team_id: String, role: String) -> float:
 	var s := staff_in(team_id, role)
 	return StaffRules.STAND_IN_SKILL if s.is_empty() else s.skill
 
+## How well a race engineer of this skill forecasts, with the simulator's help.
+func forecast_skill(engineer: float, simulator_level: int) -> float:
+	return minf(100.0, engineer + 1.5 * simulator_level)
+
+## How well the pit crew works in a race under a chief of this skill.
+func crew_skill(t: Dictionary, chief: float) -> float:
+	return (t.pit_crew + chief) / 2.0
+
 ## 0 to 100 for one car and its driver together.
 func car_rating(t: Dictionary, car_index: int) -> float:
 	var rating := CarRules.overall(CarRules.car_ratings(t, car_index)) * 0.55
@@ -160,8 +168,8 @@ func race_entries(for_team_ids: Array) -> Array:
 				"paint": t.colors.primary, "trim": t.colors.secondary, "is_player": t.id == state.player_team_id, "driver_id": d.id, "rating": car_rating(t, i),
 				"driver": who, "car": CarRules.car_ratings(t, i),
 				"crew": {
-					"engineer": minf(100.0, staff_skill(t.id, "race_engineer") + 1.5 * BaseRules.level(t, "simulator")),
-					"pit_crew": (t.pit_crew + staff_skill(t.id, "crew_chief")) / 2.0,
+					"engineer": forecast_skill(staff_skill(t.id, "race_engineer"), BaseRules.level(t, "simulator")),
+					"pit_crew": crew_skill(t, staff_skill(t.id, "crew_chief")),
 					"engineer_trait": engineer.get("trait", ""), "chief_trait": chief.get("trait", ""),
 				},
 				"habits": t.habits.duplicate(),
@@ -378,6 +386,13 @@ func ask_driver(team_id: String, driver_id: String, offer: Dictionary) -> Dictio
 ## The same, with `salary`, and `replaces` (a driver id) when it starts now.
 func offer_driver(team_id: String, driver_id: String, offer: Dictionary) -> Dictionary:
 	return _answer(DriverMarket.make_offer(self, team(team_id), driver_id, offer))
+
+## ask_driver plus everything else that could stop the offer, and its whole up-front `cost`.
+func quote_driver(team_id: String, driver_id: String, offer: Dictionary) -> Dictionary:
+	return DriverMarket.quote(self, team(team_id), driver_id, offer)
+
+func release_cost(team_id: String, driver_id: String) -> Dictionary:
+	return DriverMarket.release_cost(self, team(team_id), driver_id)
 
 func release_driver(team_id: String, driver_id: String) -> Dictionary:
 	return _answer(DriverMarket.release(self, team(team_id), driver_id))

@@ -14,14 +14,30 @@ func opened() -> void:
 	pass
 
 
-## Saves now. Call it after each decision and each lap. The app also calls it when
-## Android hides the game, and on back or close. Safe to call at any time.
+## Call it after each decision and each lap. During a race it saves in the
+## background, to keep the picture smooth.
 func save() -> void:
+	pass
+
+
+## Saves and waits until it is done. The app calls it when Android hides the game,
+## and on back or close.
+func save_now() -> void:
 	pass
 
 
 ## Adds events from the rules to the news on the home screen.
 func news(_events: Array) -> void:
+	pass
+
+
+## True during a quick race, which is never saved.
+func is_quick() -> bool:
+	return false
+
+
+## Called just before a screen opens.
+func entering(_id: String) -> void:
 	pass
 
 

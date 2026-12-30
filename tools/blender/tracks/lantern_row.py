@@ -3,7 +3,7 @@ import math
 import random
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import block, hip_roof, line_road, scatter, wall_lights
+from rl_places import block, hip_roof, line_road, scatter, wall_lights
 
 PLASTER = Paint("#5b4048")
 PLASTER_WARM = Paint("#6e4c44")

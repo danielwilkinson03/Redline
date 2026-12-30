@@ -3,7 +3,7 @@ import math
 import random
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import (bare_slopes, block, flatten, gable_roof, line_road, noise, pine, rock,
+from rl_places import (bare_slopes, block, flatten, gable_roof, line_road, noise, pine, rock,
                        scatter, smoothstep, wall_lights)
 
 SNOW = Paint("#dbe8f2")

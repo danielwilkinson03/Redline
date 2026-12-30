@@ -3,7 +3,7 @@ import math
 import random
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import block, gable_roof, lattice, line_road, noise, rock, scatter, smoothstep
+from rl_places import block, gable_roof, lattice, line_road, noise, rock, scatter, smoothstep
 
 SALT = Paint("#efe2d2")
 SALT_SHADE = Paint("#c9b3a4")

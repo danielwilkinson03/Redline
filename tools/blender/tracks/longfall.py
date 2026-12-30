@@ -3,7 +3,7 @@ import math
 import random
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import (bare_slopes, block, flatten, lattice, line_road, noise, pine, rock,
+from rl_places import (bare_slopes, block, flatten, lattice, line_road, noise, pine, rock,
                        scatter, smoothstep, wall_lights)
 
 CONCRETE = Paint("#77838d")
