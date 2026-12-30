@@ -13,7 +13,7 @@ Built with Godot 4.7.2 and GDScript. `tools/godot.sh` pins the version and downl
 - Check the engineer's forecasts and the debrief after changing `core/race` or `core/insight`: run `tools/insight/check_forecasts.gd` and `tools/insight/check_debriefs.gd` the same way. The top of each says how.
 - Anything else in Godot: `tools/godot.sh <arguments>`
 
-GitHub runs the tests and pictures on every pull request (`.github/workflows/check.yml`) and keeps the pictures as a download called `pictures`. It also builds the phone download (`.github/workflows/android.yml`).
+GitHub runs the tests and pictures on every pull request (`.github/workflows/check.yml`) and keeps the pictures as downloads called `pictures-1` and up. Each merge to `main` runs them again before publishing. It also builds the phone download (`.github/workflows/android.yml`).
 
 ## Layout
 - `docs/ARCHITECTURE.md`: folders, who owns what, and the data that passes between them. Read before writing code.
