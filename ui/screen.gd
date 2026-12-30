@@ -88,7 +88,9 @@ func header(title: String, back := false, right: Control = null) -> void:
 	var r := Ui.row([], 8)
 	r.custom_minimum_size.y = Look.TAP
 	if back:
-		r.add_child(Tap.glyph("back", "Back").then(func() -> void: act("back")))
+		var tap := Tap.glyph("back", "Back").then(func() -> void: act("back"))
+		tap.sound = ""  # The app plays the back sound, for this and Android's back gesture alike.
+		r.add_child(tap)
 	var t := Ui.text(title, "title")
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(t)

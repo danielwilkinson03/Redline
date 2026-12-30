@@ -46,6 +46,8 @@ func on_action(name: String, payload: Dictionary) -> bool:
 
 - `tick(delta)` runs every frame while the screen shows. `closing()` runs before it goes.
 - Shared game state lives in `ui/connect/game.gd`, extending `UiGame` (`ui/connect/game_connector.gd`). The app calls its `save()` when Android hides the game, and on back or close.
+- If the rules turn the player down, such as when money is short, set `refused = true` in `on_action`, so the player hears the "not allowed" sound.
+- Buttons, back, switches, music and decisions that cost money already make their sounds. To give another decision one, add it to `ACTION_SOUNDS` in `ui/app.gd`.
 - A screen announces what the player did as `action(name, payload)`. Search the screen's file for `act(` to see them all.
 - When the last screen is connected, remove the "sample data" note in `ui/sample/menu.gd`.
 - `new_career` when a career exists must ask before replacing it.

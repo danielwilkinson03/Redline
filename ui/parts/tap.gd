@@ -12,11 +12,15 @@ signal tapped
 var button := Button.new()
 var content: Control
 var kind := "plain"
+## The sound a press makes. "" for silent, where something else makes the sound.
+var sound := "ui_tap"
 
 
 static func make(inside: Control, tap_kind := "plain", spoken := "") -> Tap:
 	var t := Tap.new()
 	t.kind = tap_kind
+	if tap_kind == "main":
+		t.sound = "ui_confirm"
 	t.content = inside
 	t.button.accessibility_name = spoken
 	t._build()
@@ -62,7 +66,8 @@ func _build() -> void:
 	# PASS lets a drag that starts on a button still scroll the page.
 	button.mouse_filter = Control.MOUSE_FILTER_PASS
 	button.pressed.connect(func() -> void:
-		UiSound.play("ui_confirm" if kind == "main" else "ui_tap")
+		if sound != "":
+			UiSound.play(sound)
 		tapped.emit())
 	add_child(button)
 	var tight := kind == "bare"
