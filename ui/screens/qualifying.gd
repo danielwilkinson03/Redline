@@ -58,4 +58,5 @@ func _results() -> void:
 	for r: Dictionary in data.results:
 		p.add_child(TimingRow.make(r, 104))
 		p.add_child(Ui.rule())
-	footer([Tap.words("Start the race", "main", "play").then(func() -> void: go("race"))])
+	footer([Tap.words("Change tires and plan", "plain").then(func() -> void: go("prep")),
+		Tap.words("Start the race", "main", "play").then(func() -> void: go("race"))])

@@ -25,7 +25,7 @@ A night race under floodlights. All colors, type sizes and spacing are in `ui/lo
 | `ui/parts/` | Shared pieces: `Tap` (every button), `Choice`, `Tabs`, `CarTabs`, `TimingRow`, `TickGauge`, `LineChart`, `StintBar`, `TrackMap`, `TireMark`, `Helmet`, `CarPlan`, `Sheet` |
 | `ui/look/ui.gd` | Short builders for words, rows, columns, icons |
 
-Screens: `menu, new_career, home, drivers, car, staff, base, sponsors, calendar, standings, prep, qualifying, race, debrief, season_end, job_offers, settings`.
+Screens: `menu, new_career, home, drivers, car, staff, base, sponsors, money, calendar, standings, prep, qualifying, race, debrief, season_end, job_offers, settings`.
 
 ## Connecting a screen
 Add `ui/connect/<id>.gd`, and nothing else needs editing. The app finds it by name; without it, the screen shows its sample data. So does a connected screen while no career is open, unless its `needs_career()` returns false.
@@ -47,16 +47,22 @@ func on_action(name: String, payload: Dictionary) -> bool:
 
 - `tick(delta)` runs every frame while the screen shows. `closing()` runs before it goes.
 - `app.game` is `ui/connect/game.gd`, shared by every connector. `app.game.session.career` and `.team` hold the rules, and `app.game.track(id)` finds a track.
-- Call `app.game.save()` after each decision and each lap. The app also calls it when Android hides the game, and on back or close.
+- Call `app.game.save()` after each decision and each lap. During a race it writes in the background, so the picture stays smooth. The app also calls it when Android hides the game, and on back or close. In tests, call `save_now()` before letting go of a game, so no write outlives it.
+- `app.game.is_quick()` is true during a quick race from the menu: a throwaway career that is never saved. Pass it to the race screen as `data.quick`.
 - Pass events from the rules to `app.game.news(events)` to show them on the home screen.
 - `app.go("home")` is right after any step: it opens the season end or job offers instead when one is due.
 - If the rules turn the player down, such as when money is short, set `refused = true` in `on_action`, so the player hears the "not allowed" sound.
 - Buttons, back, switches, music and decisions that cost money already make their sounds. To give another decision one, add it to `ACTION_SOUNDS` in `ui/app.gd`.
+- The drivers, car and Team connectors extend `TeamConnector` (`ui/connect/team_connector.gd`), which saves, redraws, explains refusals and blocks changes during a race.
+- Before a choice is made, show what it costs and what it is likely to change: `UiScreen.money_effect()` for money and `Ui.shift()` for anything else. Work both out with the rules' own functions (`WhatIf`, `CarRules.project_range` and so on), never with a second formula in `ui/`. `tests/ui/test_team_screens.gd` checks that each promise comes true.
 - A screen announces what the player did as `action(name, payload)`. Search the screen's file for `act(` to see them all.
 
 ## The race screen
 - `show_data()` can run every frame. It changes words and gauges in place and never rebuilds a button.
 - `data.state` is a `race_state` and the `command` action's payload is a `command`, both from `docs/ARCHITECTURE.md`.
+- `ui/connect/race.gd` runs the real race. Every pit wall choice goes through `RaceSim.command()`. The race slows while a call or panel is open and stops while paused.
+- `ui/connect/race_weekend.gd` says which weekend screen the player is on (`screen_for`) and holds what those screens share.
+- `data.radio` is a short message, `{id, text, bad}`, shown over the bottom of the race.
 - `mount_view(control)` puts the live 3D race in `RaceWindow`, about 1280 x 1600 px, with the lap and weather over its top 330 px. Until then a flat map of ribbons stands in.
 - When `state.phase` is `finished`, the controls give way to a button that sends `race_done` and opens the debrief.
 - Pausing sends `pause`; `leave_race` means the player is going to the menu and expects the race to be kept.
@@ -67,3 +73,5 @@ func on_action(name: String, payload: Dictionary) -> bool:
 `tests/ui/test_screens.gd` opens every screen at both text sizes, checks that it fits and that buttons are large enough, and presses every button. A new screen goes in `UiApp.SCREENS`, `ui/sample/` and `tests/screens/`.
 
 `tests/ui/test_career_flow.gd` plays a career in the real app by pressing its buttons. `CareerStage` in `tests/support` photographs a screen partway through a real career; its pictures start with `real_`.
+
+`tests/weekend/test_weekend.gd` plays whole race weekends the same way. `weekend_stage.gd` in `tests/support` photographs them; its pictures start with `weekend_`.

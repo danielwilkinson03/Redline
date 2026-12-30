@@ -47,19 +47,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # check.yml covers pull requests. A release has to pass the same checks here.
+  # Pull requests run check.yml by themselves. A release has to pass the same checks.
   release-checks:
     name: Checks before publishing
     if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers
-      - run: tools/test.sh
-      - run: tools/shots.sh
+    uses: ./.github/workflows/check.yml
 
   publish:
     name: Publish the download

@@ -12,7 +12,7 @@ Built with Godot 4.7.2 and GDScript. `tools/godot.sh` pins the version and downl
 - Check race balance after changing `core/race` numbers or track data: `tools/godot.sh --headless --script res://tools/race/balance.gd -- 10 cinder_quay` (races, then track names; every track if none). Set `ONLY=overview`, `plans` or `calls` for one part.
 - Anything else in Godot: `tools/godot.sh <arguments>`
 
-GitHub runs the tests and pictures on every pull request (`.github/workflows/check.yml`) and keeps the pictures as a download called `pictures`. It also builds the phone download (`.github/workflows/android.yml`).
+GitHub runs the tests and pictures on every pull request (`.github/workflows/check.yml`) and keeps the pictures as downloads called `pictures-1` and up. Each merge to `main` runs them again before publishing. It also builds the phone download (`.github/workflows/android.yml`).
 
 ## Layout
 - `docs/ARCHITECTURE.md`: folders, who owns what, and the data that passes between them. Read before writing code.
@@ -38,7 +38,7 @@ GitHub runs the tests and pictures on every pull request (`.github/workflows/che
 
 ### Saved games
 - Saved games survive every update. A change to the saved format ships with a migration and a test that loads a save from the previous version.
-- `tests/career/saves` holds a save from every released version. Add to it; never replace or delete one. `test_saves.gd` says how when the format changes.
+- `tests/career/saves` holds a save from every released version. Add to it; never replace or delete one. `test_saves.gd` (the career part) and `test_real_race.gd` (whole games) say how when the format changes.
 
 ### Content
 - This repo is public. Tests, examples, screenshots and commit messages use made-up data, never Daniel's personal details.

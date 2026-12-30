@@ -75,7 +75,8 @@ func finish_live() -> Dictionary:
 
 ## Saves everything. Call it after each decision, each lap, and when the app is put away.
 ## saved_at is the current time in Unix seconds. Older copies are safe whatever is returned.
-func save(saved_at: int, app_version: String) -> Error:
+## in_background keeps a live race smooth: it returns at once, with how the save before went.
+func save(saved_at: int, app_version: String, in_background := false) -> Error:
 	var content := {
 		"format": FORMAT,
 		"app_version": app_version,
@@ -89,6 +90,12 @@ func save(saved_at: int, app_version: String) -> Error:
 		var data: Dictionary = _live.to_dict()
 		var script: Script = _parts[_live_kind(data)]
 		content["race"] = {"version": script.SAVE_VERSION, "race_id": _live_race_id, "data": data}
+	if in_background and _live != null:
+		var before := _store.wait()
+		# The race goes on while this is written, so it needs a copy of its own.
+		content["race"] = content["race"].duplicate(true)
+		_store.write_later(_slot, "live", content)
+		return before
 	var error := _store.write(_slot, "live", content)
 	var this_week := _week_label(content["about"])
 	if error == OK and _live == null and this_week != _week_saved:

@@ -6,6 +6,9 @@ extends RefCounted
 const GROWTH_BY_AGE := [[20, 0.32], [23, 0.24], [27, 0.14], [31, 0.06]]
 const FOCUS_BOOST := 1.6
 const FOCUS_COST := 0.85
+## Extra learning speed for each level of the simulator, and of the academy for those in it.
+const SIMULATOR_BOOST := 0.09
+const ACADEMY_BOOST := 0.1
 
 
 static func create(w: TeamWorld, age: int, skill: float, potential: float) -> Dictionary:
@@ -84,9 +87,9 @@ static func advance(w: TeamWorld, d: Dictionary) -> void:
 	var growth := growth_rate(d.age) * share
 	if d.team_id != "":
 		var team := w.team(d.team_id)
-		growth *= 1.0 + 0.09 * BaseRules.level(team, "simulator")
+		growth *= 1.0 + SIMULATOR_BOOST * BaseRules.level(team, "simulator")
 		if d.status == "academy":
-			growth *= 1.0 + 0.1 * BaseRules.level(team, "academy")
+			growth *= 1.0 + ACADEMY_BOOST * BaseRules.level(team, "academy")
 	else:
 		growth *= 0.6
 	var decline := decline_rate(d.age) * share

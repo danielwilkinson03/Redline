@@ -32,6 +32,9 @@ var _world := {}
 var _draft: TeamWorld
 var _draft_seed := 0
 var _save_failed := false
+## The career put aside during a quick race.
+var _kept: GameSession
+var _quick := false
 
 
 func opened() -> void:
@@ -114,9 +117,17 @@ func erase_career() -> void:
 
 
 func save() -> void:
-	if session == null:
+	_save(true)
+
+
+func save_now() -> void:
+	_save(false)
+
+
+func _save(in_background: bool) -> void:
+	if session == null or _quick:
 		return
-	var failed := session.save(_now(), _version()) != OK
+	var failed := session.save(_now(), _version(), in_background) != OK
 	if failed and not _save_failed:
 		notices.append("Your career could not be saved. The phone may be out of space. Your last save is safe.")
 	_save_failed = failed
@@ -131,7 +142,36 @@ func _version() -> String:
 	return version if version != "" else "dev"
 
 
+## A race with no career around it: a random World Title team, a random track, nothing saved.
+func start_quick_race() -> void:
+	save()
+	var team := draft()
+	_draft = null
+	var teams := team.teams_in(SeasonFormat.SERIES_ORDER[-1])
+	var career := Career.create(_draft_seed, teams[_draft_seed % teams.size()].id, world().tracks, team)
+	while career.phase == Career.MANAGE:
+		career.advance_week(team)
+	_kept = session
+	_quick = true
+	session = GameSession.start(_store, "quick", _parts(), career, team).session
+
+
+func is_quick() -> bool:
+	return _quick
+
+
+## Leaving for the menu ends a quick race and brings the career back.
+func entering(id: String) -> void:
+	if _quick and id == "menu":
+		_quick = false
+		session = _kept
+		_kept = null
+		last_race = {}
+
+
 func route(id: String) -> String:
+	if _quick and id == "home":
+		return "menu"
 	if session == null or id != "home":
 		return id
 	return {Career.SEASON_OVER: "season_end", Career.TEAM_LOST: "job_offers"}.get(session.career.phase, id)
@@ -216,31 +256,8 @@ func take_over(new_team_id: String) -> void:
 
 ## Opens whichever screen the race weekend has reached.
 func go_racing() -> void:
-	const WEEKEND := "res://ui/connect/race_weekend.gd"
-	if ResourceLoader.exists(WEEKEND):
-		app.go(load(WEEKEND).screen_for(session))
-		return
-	# Until the race screens are connected, the race is decided from the ratings.
-	var setup := session.career.race_setup(session.team)
-	var result := QuickRace.run(session.career.due_race(), setup.entries, setup.laps, str(setup.seed))
-	var places := []
-	for row: Dictionary in result.classification:
-		if row.team_id == team_id():
-			var how := Look.ordinal(int(row.position)) if row.status == "finished" else "out"
-			places.append("%s %s" % [session.team.driver(row.driver_id).name, how])
-	news([{"type": "race_result", "team_id": team_id(), "text": "%s: %s. The race screens are still being built, so this race was decided from the ratings."
-		% [setup.track.name, ", ".join(places)]}])
-	news(session.career.finish_race(result, session.team))
-	save()
-	app.go("home")
-	if app.current == "home":
-		app.refresh.call_deferred()
+	app.go(RaceWeekend.screen_for(session))
 
 
 func _parts() -> Dictionary:
-	var parts := {"team": TeamWorld}
-	for part: Array in [["race", "race_sim"], ["qualifying", "qualifying_sim"]]:
-		var path := "res://core/race/%s.gd" % part[1]
-		if ResourceLoader.exists(path):
-			parts[part[0]] = load(path)
-	return parts
+	return {"team": TeamWorld, "race": RaceSim, "qualifying": QualifyingSim}

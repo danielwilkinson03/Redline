@@ -4,6 +4,8 @@ extends Control
 ## show_data() and reports what the player did through `action`. It never reads
 ## the game's rules. See docs/UI.md.
 
+const TEAM_TABS := [{"id": "staff", "title": "Staff"}, {"id": "base", "title": "Base"}, {"id": "sponsors", "title": "Sponsors"}, {"id": "money", "title": "Money"}]
+
 signal action(name: String, payload: Dictionary)
 
 ## Set by the pictures and tests to stand in for a phone's camera and gesture bar.
@@ -15,6 +17,7 @@ var above_nav := false
 
 var _root: VBoxContainer
 var _scroll: ScrollContainer
+var _times_shown := 0
 
 
 ## Space the phone keeps at the top (x) and bottom (y).
@@ -49,6 +52,7 @@ func show_data(new_data: Dictionary) -> void:
 
 
 func _show() -> void:
+	_times_shown += 1
 	var at := _scroll.scroll_vertical if is_instance_valid(_scroll) else 0
 	Ui.clear(self)
 	_scroll = null
@@ -77,6 +81,15 @@ func refresh() -> void:
 
 func act(action_name: String, payload := {}) -> void:
 	action.emit(action_name, payload)
+
+
+## For a decision that spends something: announces it, then redraws unless the app already did,
+## so the button can't be pressed twice and any message the app opened stays up.
+func decide(action_name: String, payload := {}) -> void:
+	var before := _times_shown
+	act(action_name, payload)
+	if _times_shown == before:
+		refresh()
 
 
 func go(screen: String) -> void:
@@ -122,6 +135,41 @@ func footer(children: Array) -> void:
 	var under := 32 if above_nav else 40 + roundi(safe_insets(self).y)
 	_root.add_child(Ui.rule())
 	_root.add_child(Ui.pad(Ui.col(children, 20), Look.MARGIN, 32, Look.MARGIN, under))
+
+
+## The header and tabs shared by the four screens under Team.
+func team_header(current: String) -> void:
+	header("Team", false, balance(data.money))
+	var t := Tabs.make(TEAM_TABS, current)
+	t.picked.connect(go)
+	fixed(t)
+
+
+## The team's money, for the top right corner.
+func balance(amount: float) -> Label:
+	return Ui.text(Look.money(amount), "num", Look.LIMIT if amount < 0 else Look.CREAM, false)
+
+
+## What a choice does to the team's money. effect: {now, expected, before}, where `expected`
+## is the likely balance at the end of the season and `before` is that without the choice.
+func money_effect(effect: Dictionary) -> Control:
+	# Spending is normal, so it is only bad news when the season would end in debt.
+	var tone := 0.0
+	if effect.expected < 0:
+		tone = -1.0
+	elif effect.expected > effect.before:
+		tone = 1.0
+	return Ui.col([
+		Ui.fact("Money left after this", Look.money(effect.now), Look.LIMIT if effect.now < 0 else Look.CREAM),
+		Ui.shift("Likely at season's end", Look.money(effect.before), Look.money(effect.expected), tone),
+	], 12)
+
+
+## A short message with one button, such as why something can't be done.
+func tell(title: String, words: String) -> void:
+	var s := [null]
+	s[0] = open_sheet(Ui.col([Ui.text(title, "head"), Ui.text(words, "body", Look.MUTED),
+		Tap.words("OK", "main").then(func() -> void: s[0].close())], 32))
 
 
 func open_sheet(inside: Control) -> Sheet:

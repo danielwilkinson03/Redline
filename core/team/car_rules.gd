@@ -13,27 +13,33 @@ static func project_cost(team: Dictionary, bold: bool) -> int:
 		* (TeamBalance.BOLD_COST if bold else 1.0))
 
 
-static func project_weeks(w: TeamWorld, team: Dictionary) -> int:
-	var designer := w.staff_skill(team.id, "designer") - TeamBalance.STAFF_MEAN[team.tier]
+## `designer_given` asks "what if this person had the job?". Left out, it is whoever has it now.
+static func project_weeks(w: TeamWorld, team: Dictionary, designer_given := {}) -> int:
+	var designer := _designer_skill(w, team, designer_given) - TeamBalance.STAFF_MEAN[team.tier]
 	var pace := 1.0 + 0.06 * BaseRules.level(team, "workshop") + 0.008 * designer
 	return maxi(2, int(round(TeamBalance.PROJECT_WEEKS / clampf(pace, 0.7, 1.8))))
 
 
 ## Likely improvement, as a low-to-high range the player can see.
-static func project_range(w: TeamWorld, team: Dictionary, area: String, bold: bool) -> Dictionary:
+static func project_range(w: TeamWorld, team: Dictionary, area: String, bold: bool, designer_given := {}) -> Dictionary:
 	var floor_rating := TeamBalance.CAR_FLOOR[team.tier]
 	var ceiling := TeamBalance.CAR_CEILING[team.tier]
 	var best: float = best_design(team, area).rating
 	var headroom := clampf((ceiling - best) / (ceiling - floor_rating), 0.0, 1.2)
-	var designer := w.staff_skill(team.id, "designer") - TeamBalance.STAFF_MEAN[team.tier]
+	var designer := _designer_skill(w, team, designer_given) - TeamBalance.STAFF_MEAN[team.tier]
+	var person := w.staff_in(team.id, "designer") if designer_given.is_empty() else designer_given
 	var gain := TeamBalance.PROJECT_GAIN * headroom
 	gain *= clampf(1.0 + 0.012 * designer + 0.05 * BaseRules.level(team, "workshop"), 0.6, 1.7)
-	if w.staff_in(team.id, "designer").get("trait", "") == area:
+	if person.get("trait", "") == area:
 		gain *= 1.2
 	if bold:
 		gain *= TeamBalance.BOLD_GAIN
 		return {"low": gain * 0.5, "high": gain * 1.5}
 	return {"low": gain * 0.85, "high": gain * 1.15}
+
+
+static func _designer_skill(w: TeamWorld, team: Dictionary, given: Dictionary) -> float:
+	return w.staff_skill(team.id, "designer") if given.is_empty() else float(given.skill)
 
 
 static func start_project(w: TeamWorld, team: Dictionary, area: String, bold: bool) -> Dictionary:
@@ -49,7 +55,7 @@ static func start_project(w: TeamWorld, team: Dictionary, area: String, bold: bo
 		return w.refuse("There isn't enough money.")
 	MoneyRules.book(team, -cost, "development")
 	var weeks := project_weeks(w, team)
-	team.projects.append({"area": area, "bold": bold, "weeks_left": weeks})
+	team.projects.append({"area": area, "bold": bold, "weeks_left": weeks, "weeks": weeks})
 	return {"ok": true, "cost": cost, "weeks": weeks}
 
 
@@ -77,6 +83,13 @@ static func fit(w: TeamWorld, team: Dictionary, car_index: int, design_id: Strin
 	return {"ok": true}
 
 
+## Weeks in the lab until a design is fully proven, and what they cost.
+static func testing(team: Dictionary, design: Dictionary) -> Dictionary:
+	var weeks := int(ceil((100.0 - design.proven) / test_rate(team)))
+	var weekly := TeamBalance.money(TeamBalance.TEST_COST, team.tier)
+	return {"weeks": weeks, "weekly": weekly, "cost": weeks * weekly}
+
+
 static func test_rate(team: Dictionary) -> float:
 	return 8.0 + 5.0 * BaseRules.level(team, "test_lab")
 
@@ -92,7 +105,7 @@ static func set_testing(w: TeamWorld, team: Dictionary, design_id: String) -> Di
 static func advance(w: TeamWorld, team: Dictionary) -> void:
 	if team.designs.has(team.testing):
 		var tested: Dictionary = team.designs[team.testing]
-		MoneyRules.book(team, -TeamBalance.money(TeamBalance.TEST_COST, team.tier), "testing")
+		MoneyRules.book(team, -testing(team, tested).weekly, "testing")
 		tested.proven = minf(100.0, tested.proven + test_rate(team))
 		if tested.proven >= 100.0:
 			team.testing = ""
