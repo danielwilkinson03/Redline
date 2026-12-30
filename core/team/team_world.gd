@@ -1,0 +1,485 @@
+class_name TeamWorld
+extends RefCounted
+## Everything that happens to teams between races, for every team in every series.
+## No screens, no files, no clock. `state` is plain data, ready to be saved as JSON.
+##
+## Rules live in the other files in this folder; this one is the only door into them.
+## Anything the player can do returns {ok, reason, ...}. Time passing returns a list of events:
+## {type, team_id, text, data}.
+
+const SAVE_VERSION := 1
+
+## Fields holding whole numbers, which JSON would otherwise turn into decimals.
+const WHOLE_NUMBERS := {
+	"money": true, "salary": true, "seasons_left": true, "weeks_left": true, "per_race": true, "bonus": true,
+	"loan": true, "loan_weekly": true, "debt_weeks": true, "season_races": true, "season_weeks": true,
+	"week": true, "season": true, "next_id": true, "tier": true, "age": true, "patience": true,
+	"cooldown": true, "prospect_weeks": true, "races": true, "wins": true, "podiums": true, "hits": true,
+	"place": true, "workshop": true, "simulator": true, "test_lab": true, "academy": true,
+	"min_tier": true, "version": true,
+}
+## News every player hears about, whichever team it concerns.
+const PUBLIC_NEWS: Array[String] = ["driver_signed", "driver_retired"]
+
+var state := {}
+var rng := RandomNumberGenerator.new()
+var _events: Array = []
+
+
+# --- Making a world ---
+
+## series: [{id, tier, team_count}]. world: {teams, drivers, staff, sponsors}, the lists from data/.
+## Anything `world` leaves out is made up, so tests need no files.
+static func create(world_seed: int, series: Array, world: Dictionary = {}) -> TeamWorld:
+	var w := TeamWorld.new()
+	w.rng.seed = world_seed
+	w.state = {
+		"version": SAVE_VERSION, "next_id": 1, "season": 1, "week": 0,
+		"season_weeks": TeamBalance.DEFAULT_SEASON_WEEKS, "season_races": TeamBalance.DEFAULT_SEASON_RACES,
+		"player_team_id": "", "series": {}, "teams": {}, "drivers": {}, "staff": {},
+		"sponsor_book": [], "names": {},
+	}
+	for entry: Dictionary in series:
+		w.state.series[entry.id] = {"tier": int(entry.tier)}
+	WorldSetup.fill(w, series, world)
+	for team: Dictionary in w.state.teams.values():
+		SponsorRules.new_offers(w, team)
+	w._events.clear()
+	return w
+
+
+## Choose which team the player runs, at the start of a career.
+func set_player_team(team_id: String) -> void:
+	assert(state.teams.has(team_id))
+	state.player_team_id = team_id
+
+
+# --- Looking things up ---
+
+func player_team_id() -> String:
+	return state.player_team_id
+
+func season_weeks() -> int:
+	return state.season_weeks
+
+func season_races() -> int:
+	return state.season_races
+
+func week() -> int:
+	return state.week
+
+## How far through the season, 0 to 1.
+func progress() -> float:
+	return clampf(float(state.week) / state.season_weeks, 0.0, 1.0)
+
+func team_ids() -> Array:
+	return state.teams.keys()
+
+## The live record, not a copy. Read it; change it only through the functions below.
+func team(team_id: String) -> Dictionary:
+	return state.teams[team_id]
+
+func driver(driver_id: String) -> Dictionary:
+	return state.drivers.get(driver_id, {})
+
+func team_info(team_id: String) -> Dictionary:
+	var t := team(team_id)
+	return {"id": t.id, "name": t.name, "color": t.colors.ribbon, "series_id": t.series_id, "tier": t.tier}
+
+func teams_in(series_id: String) -> Array:
+	return state.teams.values().filter(func(t): return t.series_id == series_id)
+
+func team_drivers(team_id: String) -> Array:
+	var found: Array = []
+	for car: Dictionary in team(team_id).cars:
+		if car.driver_id != "":
+			found.append(state.drivers[car.driver_id])
+	return found
+
+func academy_drivers(team_id: String) -> Array:
+	return state.drivers.values().filter(func(d): return d.status == "academy" and d.team_id == team_id)
+
+func free_agents() -> Array:
+	return state.drivers.values().filter(func(d): return d.status == "free")
+
+func staff_in(team_id: String, role: String) -> Dictionary:
+	for s: Dictionary in state.staff.values():
+		if s.team_id == team_id and s.role == role:
+			return s
+	return {}
+
+func staff_skill(team_id: String, role: String) -> float:
+	var s := staff_in(team_id, role)
+	return StaffRules.STAND_IN_SKILL if s.is_empty() else s.skill
+
+## 0 to 100 for one car and its driver together.
+func car_rating(t: Dictionary, car_index: int) -> float:
+	var rating := CarRules.overall(CarRules.car_ratings(t, car_index)) * 0.55
+	var driver_id: String = t.cars[car_index].driver_id
+	return rating + (DriverRules.overall(state.drivers[driver_id].skills) * 0.45 if driver_id != "" else 0.0)
+
+func strength(t: Dictionary) -> float:
+	return (car_rating(t, 0) + car_rating(t, 1)) / 2.0
+
+## Team ids in a series, strongest first.
+func ranked_teams(series_id: String) -> Array:
+	var scored: Array = teams_in(series_id).map(func(t): return [strength(t), t.id])
+	scored.sort_custom(func(a, b): return a[0] > b[0] if a[0] != b[0] else a[1] < b[1])
+	return scored.map(func(pair): return pair[1])
+
+func strength_rank(team_id: String) -> int:
+	return ranked_teams(team(team_id).series_id).find(team_id) + 1
+
+func teams_by_strength() -> Array:
+	var scored: Array = state.teams.values().map(func(t): return [strength(t), t.id])
+	scored.sort_custom(func(a, b): return a[0] > b[0] if a[0] != b[0] else a[1] < b[1])
+	return scored.map(func(pair): return state.teams[pair[1]])
+
+
+# --- Races ---
+
+## Two `entry` shapes per team (docs/ARCHITECTURE.md), plus `rating` and `driver_id` for quick scoring.
+func race_entries(for_team_ids: Array) -> Array:
+	var entries: Array = []
+	for team_id: String in for_team_ids:
+		var t := team(team_id)
+		for i in t.cars.size():
+			var d: Dictionary = state.drivers[t.cars[i].driver_id]
+			var who := {"id": d.id, "name": d.name, "code": d.code, "trust": d.trust, "honesty": d.honesty}
+			who.merge(d.skills)
+			entries.append({
+				"car_id": t.cars[i].car_id, "team_id": t.id, "team_name": t.name, "color": t.colors.ribbon,
+				"is_player": t.id == state.player_team_id, "driver_id": d.id, "rating": car_rating(t, i),
+				"driver": who, "car": CarRules.car_ratings(t, i),
+				"crew": {
+					"engineer": minf(100.0, staff_skill(t.id, "race_engineer") + 1.5 * BaseRules.level(t, "simulator")),
+					"pit_crew": staff_skill(t.id, "crew_chief"),
+				},
+				"habits": t.habits.duplicate(),
+			})
+	return entries
+
+
+## result: a race_result, or just {classification: [{driver_id, team_id, position, dnf?, ...}]}.
+func on_race_result(result: Dictionary, ctx: Dictionary = {}) -> Array:
+	_read_context(ctx)
+	var rows: Array = result.classification
+	var finishes := {}
+	var expected: Array = []
+	for row: Dictionary in rows:
+		if not finishes.has(row.team_id):
+			finishes[row.team_id] = []
+		if not row.get("dnf", false):
+			finishes[row.team_id].append(int(row.position))
+		var car := _car_index(row)
+		if car >= 0:
+			expected.append([car_rating(team(row.team_id), car), row.driver_id])
+	expected.sort_custom(func(a, b): return a[0] > b[0] if a[0] != b[0] else a[1] < b[1])
+	var expected_ids: Array = expected.map(func(pair): return pair[1])
+	for row: Dictionary in rows:
+		var t := team(row.team_id)
+		var car := _car_index(row)
+		var purse := MoneyRules.race_purse(self, t.tier) / 2.0
+		MoneyRules.book(t, int(purse * TeamBalance.position_share(int(row.position), rows.size(), 1.6)), "race_prizes")
+		var dnf: bool = row.get("dnf", false)
+		if dnf:
+			var crash: bool = row.get("dnf_cause", "") == "crash"
+			var share := TeamBalance.CRASH_REPAIR if crash else TeamBalance.BREAKDOWN_REPAIR
+			MoneyRules.book(t, -TeamBalance.money(share, t.tier), "repairs")
+		if car >= 0:
+			DriverRules.after_race(state.drivers[row.driver_id], row, expected_ids.find(row.driver_id) + 1, result.get("wet", false))
+	# Parts are proven after every car has been judged on how good it was at the start.
+	for row: Dictionary in rows:
+		var car := _car_index(row)
+		if car >= 0:
+			CarRules.after_race(team(row.team_id), car, row.get("dnf", false))
+	for team_id: String in finishes:
+		finishes[team_id].sort()
+	for team_id: String in finishes:
+		team(team_id).season_races += 1
+		SponsorRules.after_race(self, team(team_id), finishes)
+	return _take_events()
+
+
+func _car_index(row: Dictionary) -> int:
+	var cars: Array = team(row.team_id).cars
+	for i in cars.size():
+		if cars[i].driver_id == row.driver_id:
+			return i
+	return -1
+
+
+# --- Time passing ---
+
+## ctx: {season, week, season_weeks, season_races, series_of?, player_team_id?}. Weeks count from 1.
+func advance_week(ctx: Dictionary) -> Array:
+	_read_context(ctx)
+	if not ctx.has("week"):
+		state.week += 1
+	for t: Dictionary in state.teams.values():
+		MoneyRules.pay_week(self, t)
+		BaseRules.advance(self, t)
+		CarRules.advance(self, t)
+	for d: Dictionary in state.drivers.values():
+		DriverRules.advance(self, d)
+		DriverMarket.advance_prospect(self, d)
+	for t: Dictionary in teams_by_strength():
+		if t.id != state.player_team_id:
+			TeamAI.run_week(self, t)
+	for t: Dictionary in state.teams.values():
+		MoneyRules.check_debt(self, t)
+	return _take_events()
+
+
+func _read_context(ctx: Dictionary) -> void:
+	for key: String in ["season", "week", "season_weeks", "season_races"]:
+		if ctx.has(key):
+			state[key] = int(ctx[key])
+	if ctx.has("player_team_id"):
+		state.player_team_id = ctx.player_team_id
+	for team_id: String in ctx.get("series_of", {}):
+		_set_series(team(team_id), ctx.series_of[team_id])
+
+
+func _set_series(t: Dictionary, series_id: String) -> void:
+	t.series_id = series_id
+	t.tier = state.series[series_id].tier
+
+
+## summary: {season, standings: {series_id: [team_id, best first]}, next_series_of: {team_id: series_id},
+## next_rules: {car_effects: {power: 0.9, ...}}}.
+func on_season_end(summary: Dictionary) -> Array:
+	for series_id: String in summary.standings:
+		var order: Array = summary.standings[series_id]
+		for i in order.size():
+			var t := team(order[i])
+			var share := TeamBalance.position_share(i + 1, order.size(), 1.5)
+			var prize := int(TeamBalance.money(TeamBalance.FINAL_PRIZE, t.tier) * share)
+			MoneyRules.book(t, prize, "final_prize")
+			note("final_prize", t.id, "%s finished %d in the standings." % [t.name, i + 1], {"amount": prize, "position": i + 1})
+			SponsorRules.season_end(self, t, i + 1)
+			t.reputation = lerpf(t.reputation, lerpf(85.0, 20.0, float(i) / maxi(1, order.size() - 1)), 0.4)
+
+	# Birthdays and contracts first, while everyone is still where they raced.
+	DriverRules.new_season(self)
+	DriverMarket.settle(self)
+	StaffRules.new_season(self)
+
+	var next_series: Dictionary = summary.get("next_series_of", {})
+	for team_id: String in next_series:
+		_change_tier(team(team_id), next_series[team_id])
+	var effects: Dictionary = summary.get("next_rules", {}).get("car_effects", {})
+	state.week = 0
+	state.season = int(summary.get("season", state.season)) + 1
+	for t: Dictionary in state.teams.values():
+		CarRules.new_season(t, effects)
+		t.last_ledger = t.ledger
+		t.ledger = {}
+		t.season_races = 0
+	DriverRules.refill_market(self)
+	StaffRules.refill_market(self)
+	DriverMarket.fill_empty_seats(self)
+	DriverMarket.find_prospects(self)
+	for t: Dictionary in state.teams.values():
+		SponsorRules.new_offers(self, t)
+	return _take_events()
+
+
+func _change_tier(t: Dictionary, series_id: String) -> void:
+	var before: int = t.tier
+	_set_series(t, series_id)
+	if t.tier == before:
+		return
+	# Known in the old series, a newcomer in the new one.
+	t.reputation = 35.0 if t.tier > before else 65.0
+	if t.tier > before:
+		return
+	MoneyRules.book(t, TeamBalance.money(TeamBalance.PARACHUTE, before), "relegation_support")
+	var cut := 1.0 - TeamBalance.RELEGATION_PAY_CUT
+	for d: Dictionary in team_drivers(t.id):
+		d.contract.salary = maxi(TeamBalance.MIN_SALARY, TeamBalance.round_money(d.contract.salary * cut))
+	for role: String in TeamBalance.STAFF_ROLES:
+		var s := staff_in(t.id, role)
+		if not s.is_empty():
+			s.salary = maxi(TeamBalance.MIN_SALARY, TeamBalance.round_money(s.salary * cut))
+	note("relegation_terms", t.id, "Relegation cut wages by %d%%, as the contracts allow." % int(TeamBalance.RELEGATION_PAY_CUT * 100))
+
+
+# --- Going broke and starting again ---
+
+func is_broke(team_id: String) -> bool:
+	return MoneyRules.is_broke(team(team_id))
+
+
+## The player leaves old_team_id to a computer owner and takes over new_team_id with a clean slate.
+func change_player_team(old_team_id: String, new_team_id: String) -> Array:
+	for team_id: String in [old_team_id, new_team_id]:
+		var t := team(team_id)
+		t.loan = 0
+		t.loan_weekly = 0
+		t.debt_weeks = 0
+		var top_up: int = TeamBalance.money(TeamBalance.START_MONEY, t.tier) - t.money
+		if top_up > 0:
+			MoneyRules.book(t, top_up, "owner_help")
+	state.player_team_id = new_team_id
+	note("new_job", new_team_id, "You are now in charge of %s." % team(new_team_id).name)
+	return _take_events()
+
+
+# --- What the player can do ---
+
+func start_project(team_id: String, area: String, bold: bool) -> Dictionary:
+	return _answer(CarRules.start_project(self, team(team_id), area, bold))
+
+func fit_part(team_id: String, car_index: int, design_id: String) -> Dictionary:
+	return _answer(CarRules.fit(self, team(team_id), car_index, design_id))
+
+func test_part(team_id: String, design_id: String) -> Dictionary:
+	return _answer(CarRules.set_testing(self, team(team_id), design_id))
+
+func start_building(team_id: String, facility: String) -> Dictionary:
+	return _answer(BaseRules.start_upgrade(self, team(team_id), facility))
+
+func sign_sponsor(team_id: String, offer_id: String) -> Dictionary:
+	return _answer(SponsorRules.sign(self, team(team_id), offer_id))
+
+func hire_staff(team_id: String, staff_id: String, seasons: int) -> Dictionary:
+	return _answer(StaffRules.hire(self, team(team_id), staff_id, seasons))
+
+func renew_staff(team_id: String, staff_id: String, seasons: int) -> Dictionary:
+	return _answer(StaffRules.renew(self, team(team_id), staff_id, seasons))
+
+## What a driver would want for {seasons, lead, start: "now" or "next"}. Costs nothing to ask.
+func ask_driver(team_id: String, driver_id: String, offer: Dictionary) -> Dictionary:
+	return DriverMarket.ask(self, team(team_id), driver_id, offer)
+
+## The same, with `salary`, and `replaces` (a driver id) when it starts now.
+func offer_driver(team_id: String, driver_id: String, offer: Dictionary) -> Dictionary:
+	return _answer(DriverMarket.make_offer(self, team(team_id), driver_id, offer))
+
+func release_driver(team_id: String, driver_id: String) -> Dictionary:
+	return _answer(DriverMarket.release(self, team(team_id), driver_id))
+
+func train_driver(team_id: String, driver_id: String, skill: String) -> Dictionary:
+	return _answer(DriverRules.set_focus(self, team(team_id), driver_id, skill))
+
+func join_academy(team_id: String, driver_id: String) -> Dictionary:
+	return _answer(DriverMarket.join_academy(self, team(team_id), driver_id))
+
+func take_loan(team_id: String) -> Dictionary:
+	return _answer(MoneyRules.take_loan(self, team(team_id)))
+
+func money_forecast(team_id: String) -> Dictionary:
+	return MoneyRules.forecast(self, team(team_id))
+
+## Overall now, and the range their best might fall in, as this team's scouts see it.
+func driver_report(team_id: String, driver_id: String) -> Dictionary:
+	var d: Dictionary = state.drivers[driver_id]
+	return {"overall": DriverRules.overall(d.skills), "potential": DriverRules.potential_range(self, team(team_id), d)}
+
+
+## Things worth the player's attention now: [{type, text, id}].
+func to_do(team_id: String) -> Array:
+	var t := team(team_id)
+	var list: Array = []
+	for slot: String in TeamBalance.SPONSOR_SLOTS:
+		if t.sponsors[slot].is_empty() and t.sponsor_offers.any(func(o): return o.slot == slot):
+			list.append({"type": "sponsor", "text": "Choose a sponsor for an empty space.", "id": slot})
+	if t.projects.size() < CarRules.project_slots(t):
+		list.append({"type": "project", "text": "The workshop has nothing to build.", "id": ""})
+	for role: String in TeamBalance.STAFF_ROLES:
+		var s := staff_in(team_id, role)
+		if s.is_empty():
+			list.append({"type": "staff_empty", "text": "Hire a %s." % role.replace("_", " "), "id": role})
+		elif s.seasons_left == 1:
+			list.append({"type": "staff_contract", "text": "%s's contract ends this season." % s.name, "id": s.id})
+	for d: Dictionary in team_drivers(team_id):
+		if d.contract.stand_in:
+			list.append({"type": "stand_in", "text": "%s is only standing in." % d.name, "id": d.id})
+		elif d.next.is_empty() and d.contract.seasons_left == 1:
+			list.append({"type": "driver_contract", "text": "%s's contract ends this season." % d.name, "id": d.id})
+	for d: Dictionary in state.drivers.values():
+		if d.status == "prospect" and d.team_id == team_id:
+			list.append({"type": "prospect", "text": "%s could join the academy." % d.name, "id": d.id})
+	return list
+
+
+# --- Saving ---
+
+func to_dict() -> Dictionary:
+	var saved: Dictionary = state.duplicate(true)
+	# As text: JSON can't hold numbers this large exactly.
+	saved.rng = {"seed": str(rng.seed), "state": str(rng.state)}
+	return saved
+
+
+static func from_dict(saved: Dictionary) -> TeamWorld:
+	var w := TeamWorld.new()
+	w.state = _whole(saved.duplicate(true))
+	w.rng.seed = str(w.state.rng.seed).to_int()
+	w.rng.state = str(w.state.rng.state).to_int()
+	w.state.erase("rng")
+	return w
+
+
+static func migrate(saved: Dictionary, _from_version: int) -> Dictionary:
+	return saved
+
+
+static func _whole(value: Variant) -> Variant:
+	if value is Dictionary:
+		for key: String in value:
+			var inner: Variant = value[key]
+			if inner is float and (WHOLE_NUMBERS.has(key) or key.ends_with("_id")):
+				value[key] = int(inner)
+			elif key in ["ledger", "last_ledger"]:
+				for category: String in inner:
+					inner[category] = int(inner[category])
+			else:
+				_whole(inner)
+	elif value is Array:
+		for inner: Variant in value:
+			_whole(inner)
+	return value
+
+
+## Problems that would break the game, for checking a save as it loads. Empty when all is well.
+func validate() -> Array[String]:
+	return WorldCheck.problems(state)
+
+
+# --- For the other files in this folder ---
+
+func new_id(prefix: String) -> String:
+	var id := "%s%d" % [prefix, state.next_id]
+	state.next_id += 1
+	return id
+
+func names_taken() -> Dictionary:
+	return state.names
+
+func forget_person(person: Dictionary) -> void:
+	state.names.erase(person.name)
+
+func pick_sponsor(kind: String) -> Dictionary:
+	var fits: Array = state.sponsor_book.filter(func(s): return s.kind == kind)
+	if fits.is_empty():
+		return {"id": "", "name": TeamNames.sponsor(rng)}
+	return fits[rng.randi_range(0, fits.size() - 1)]
+
+func refuse(reason: String) -> Dictionary:
+	return {"ok": false, "reason": reason}
+
+## Keep news only if the player would hear it: their own team's, or public news.
+func note(type: String, team_id: String, text: String, data: Dictionary = {}) -> void:
+	if team_id == state.player_team_id or type in PUBLIC_NEWS:
+		_events.append({"type": type, "team_id": team_id, "text": text, "data": data})
+
+func _answer(result: Dictionary) -> Dictionary:
+	result.events = _take_events()
+	return result
+
+func _take_events() -> Array:
+	var taken := _events
+	_events = []
+	return taken

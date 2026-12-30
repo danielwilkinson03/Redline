@@ -1,0 +1,87 @@
+class_name TeamBalance
+extends RefCounted
+## Every tuning number for running a team, in one place.
+## All are game-design choices, not real-world figures. Money is in whole credits.
+
+const AREAS: Array[String] = ["power", "grip", "cooling", "reliability"]
+const SKILLS: Array[String] = ["speed", "tire_care", "racecraft", "wet", "nerve"]
+const SKILL_WEIGHT := {"speed": 0.4, "tire_care": 0.18, "racecraft": 0.18, "wet": 0.1, "nerve": 0.14}
+const AREA_WEIGHT := {"power": 0.34, "grip": 0.34, "cooling": 0.14, "reliability": 0.18}
+const STAFF_ROLES: Array[String] = ["race_engineer", "designer", "crew_chief"]
+const FACILITIES: Array[String] = ["workshop", "simulator", "test_lab", "academy"]
+const SPONSOR_SLOTS: Array[String] = ["main", "side_a", "side_b"]
+
+# Indexed by tier, 1 (Foundry Cup) to 3 (World Title). Index 0 is unused.
+const TIER_MONEY: Array[float] = [0.0, 1.0, 2.5, 6.5]
+const DRIVER_MEAN: Array[float] = [0.0, 38.0, 54.0, 74.0]
+const STAFF_MEAN: Array[float] = [0.0, 36.0, 54.0, 74.0]
+const CAR_FLOOR: Array[float] = [0.0, 22.0, 40.0, 60.0]
+const CAR_CEILING: Array[float] = [0.0, 56.0, 76.0, 98.0]
+const START_FACILITY: Array[int] = [0, 0, 2, 3]
+
+const UNIT := 1_000_000.0
+const DEFAULT_SEASON_WEEKS := 24
+const DEFAULT_SEASON_RACES := 10
+
+# Average per team per season, multiplied by TIER_MONEY.
+const SPONSOR_POT := 1.5
+const RACE_PURSE := 0.5
+const FINAL_PRIZE := 0.8
+const RUNNING_COST := 0.35
+const START_MONEY := 0.9
+const RESERVE := 0.15
+const PARACHUTE := 0.35
+const RELEGATION_PAY_CUT := 0.45
+
+const CRASH_REPAIR := 0.02
+const BREAKDOWN_REPAIR := 0.012
+
+# Debt: past the limit for this many weeks in a row, the team is finished.
+const DEBT_LIMIT := 0.25
+const DEBT_WEEKS := 6
+const LOAN_SIZE := 0.5
+const LOAN_INTEREST := 0.15
+
+const PROJECT_WEEKS := 5.0
+const PROJECT_COST := 0.13
+const PROJECT_GAIN := 9.0
+const BOLD_COST := 1.25
+const BOLD_GAIN := 1.4
+const SEASON_CATCH_UP := 0.35
+const UNPROVEN_PENALTY := 9.0
+const RACE_PROVING := 20.0
+const TEST_COST := 0.006
+
+const FACILITY_MAX := 5
+const FACILITY_COST := 0.35
+const FACILITY_COST_GROWTH := 1.9
+const FACILITY_WEEKS := 5
+const FACILITY_UPKEEP := 0.03
+const ACADEMY_SLOTS: Array[int] = [0, 1, 1, 2, 2, 3]
+const ACADEMY_MAX_AGE := 21
+const PROSPECT_WEEKS := 8
+
+const DRIVER_PAY := 0.3
+const STAFF_PAY := 0.12
+const MIN_SALARY := 40_000
+const ACADEMY_PAY := 30_000
+const MARKET_OPENS := 0.5
+const SEVERANCE := 0.5
+const TALKS_PATIENCE := 3
+const TALKS_COOLDOWN := 5
+const RETIRE_AGE := 36
+
+
+static func money(share: float, tier: int) -> int:
+	return int(round(share * UNIT * TIER_MONEY[tier] / 1000.0)) * 1000
+
+
+static func round_money(amount: float) -> int:
+	return int(round(amount / 1000.0)) * 1000
+
+
+## Share of a pot for finishing `position` of `count`: first gets `top`, last gets 2 - top.
+static func position_share(position: int, count: int, top: float) -> float:
+	if count <= 1:
+		return 1.0
+	return lerpf(top, 2.0 - top, float(position - 1) / float(count - 1))
