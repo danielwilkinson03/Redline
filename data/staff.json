@@ -1,0 +1,995 @@
+{
+  "format": 1,
+  "traits": {
+    "race_engineer": {
+      "rain_reader": "Reads the sky well, so rain forecasts are more certain.",
+      "tire_reader": "Reads tires well, so tire life estimates are more certain.",
+      "calm_voice": "Keeps drivers calm, so they make fewer mistakes under pressure."
+    },
+    "designer": {
+      "power": "Specialises in engines and straight-line speed.",
+      "grip": "Specialises in cornering grip.",
+      "cooling": "Specialises in keeping cars cool.",
+      "reliability": "Specialises in parts that last."
+    },
+    "crew_chief": {
+      "fast_hands": "Pushes for speed, so pit stops are quicker.",
+      "steady_hands": "Values care, so fewer pit stops go wrong.",
+      "teacher": "Trains patiently, so the pit crew improves faster."
+    }
+  },
+  "staff": [
+    {
+      "id": "agnes_dorrimore",
+      "first_name": "Agnes",
+      "last_name": "Dorrimore",
+      "role": "race_engineer",
+      "skill": 43,
+      "contract_seasons": 3,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "silas_wetherup",
+      "first_name": "Silas",
+      "last_name": "Wetherup",
+      "role": "race_engineer",
+      "skill": 30,
+      "contract_seasons": 1,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "kofi_brandreth",
+      "first_name": "Kofi",
+      "last_name": "Brandreth",
+      "role": "race_engineer",
+      "skill": 36,
+      "contract_seasons": 3,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "morwenna_tregaskin",
+      "first_name": "Morwenna",
+      "last_name": "Tregaskin",
+      "role": "race_engineer",
+      "skill": 30,
+      "contract_seasons": 1,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "rudi_haskelow",
+      "first_name": "Rudi",
+      "last_name": "Haskelow",
+      "role": "race_engineer",
+      "skill": 37,
+      "contract_seasons": 3,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "winifred_salt",
+      "first_name": "Winifred",
+      "last_name": "Salt",
+      "role": "race_engineer",
+      "skill": 37,
+      "contract_seasons": 3,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "edmund_quill",
+      "first_name": "Edmund",
+      "last_name": "Quill",
+      "role": "race_engineer",
+      "skill": 39,
+      "contract_seasons": 1,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "jacinta_moreaux",
+      "first_name": "Jacinta",
+      "last_name": "Moreaux",
+      "role": "race_engineer",
+      "skill": 42,
+      "contract_seasons": 2,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "barnaby_tull",
+      "first_name": "Barnaby",
+      "last_name": "Tull",
+      "role": "race_engineer",
+      "skill": 33,
+      "contract_seasons": 1,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "hester_copeland_ray",
+      "first_name": "Hester",
+      "last_name": "Copeland-Ray",
+      "role": "race_engineer",
+      "skill": 43,
+      "contract_seasons": 1,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "ingrid_solheimer",
+      "first_name": "Ingrid",
+      "last_name": "Solheimer",
+      "role": "race_engineer",
+      "skill": 52,
+      "contract_seasons": 2,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "baptiste_aurenche",
+      "first_name": "Baptiste",
+      "last_name": "Aurenche",
+      "role": "race_engineer",
+      "skill": 50,
+      "contract_seasons": 2,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "vikram_desholt",
+      "first_name": "Vikram",
+      "last_name": "Desholt",
+      "role": "race_engineer",
+      "skill": 58,
+      "contract_seasons": 3,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "livia_carnabuci",
+      "first_name": "Livia",
+      "last_name": "Carnabuci",
+      "role": "race_engineer",
+      "skill": 61,
+      "contract_seasons": 1,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "magnus_fenwright",
+      "first_name": "Magnus",
+      "last_name": "Fenwright",
+      "role": "race_engineer",
+      "skill": 51,
+      "contract_seasons": 3,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "odette_larkmoor",
+      "first_name": "Odette",
+      "last_name": "Larkmoor",
+      "role": "race_engineer",
+      "skill": 58,
+      "contract_seasons": 2,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "ruairi_stormont",
+      "first_name": "Ruairi",
+      "last_name": "Stormont",
+      "role": "race_engineer",
+      "skill": 50,
+      "contract_seasons": 3,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "philippa_dene",
+      "first_name": "Philippa",
+      "last_name": "Dene",
+      "role": "race_engineer",
+      "skill": 63,
+      "contract_seasons": 2,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "torvald_isaksund",
+      "first_name": "Torvald",
+      "last_name": "Isaksund",
+      "role": "race_engineer",
+      "skill": 59,
+      "contract_seasons": 2,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "camille_rostova",
+      "first_name": "Camille",
+      "last_name": "Rostova",
+      "role": "race_engineer",
+      "skill": 58,
+      "contract_seasons": 2,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "giorgia_pellestrini",
+      "first_name": "Giorgia",
+      "last_name": "Pellestrini",
+      "role": "race_engineer",
+      "skill": 70,
+      "contract_seasons": 1,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "nathaniel_speir",
+      "first_name": "Nathaniel",
+      "last_name": "Speir",
+      "role": "race_engineer",
+      "skill": 71,
+      "contract_seasons": 2,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "renata_voskuil",
+      "first_name": "Renata",
+      "last_name": "Voskuil",
+      "role": "race_engineer",
+      "skill": 73,
+      "contract_seasons": 2,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "alistair_penrowan",
+      "first_name": "Alistair",
+      "last_name": "Penrowan",
+      "role": "race_engineer",
+      "skill": 66,
+      "contract_seasons": 3,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "helene_marchetaux",
+      "first_name": "Hélène",
+      "last_name": "Marchetaux",
+      "role": "race_engineer",
+      "skill": 84,
+      "contract_seasons": 2,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "daichi_morikage",
+      "first_name": "Daichi",
+      "last_name": "Morikage",
+      "role": "race_engineer",
+      "skill": 74,
+      "contract_seasons": 2,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "ulrika_stenmarch",
+      "first_name": "Ulrika",
+      "last_name": "Stenmarch",
+      "role": "race_engineer",
+      "skill": 66,
+      "contract_seasons": 2,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "samir_haddouche",
+      "first_name": "Samir",
+      "last_name": "Haddouche",
+      "role": "race_engineer",
+      "skill": 79,
+      "contract_seasons": 2,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "beau_tarrington",
+      "first_name": "Beau",
+      "last_name": "Tarrington",
+      "role": "race_engineer",
+      "skill": 84,
+      "contract_seasons": 2,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "astrid_nordhavn",
+      "first_name": "Astrid",
+      "last_name": "Nordhavn",
+      "role": "race_engineer",
+      "skill": 70,
+      "contract_seasons": 1,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "fergus_applegarth",
+      "first_name": "Fergus",
+      "last_name": "Applegarth",
+      "role": "race_engineer",
+      "skill": 35,
+      "contract_seasons": 0,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "lucinda_brackenhill",
+      "first_name": "Lucinda",
+      "last_name": "Brackenhill",
+      "role": "race_engineer",
+      "skill": 44,
+      "contract_seasons": 0,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "mohsen_tavalla",
+      "first_name": "Mohsen",
+      "last_name": "Tavalla",
+      "role": "race_engineer",
+      "skill": 52,
+      "contract_seasons": 0,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "gwendolyn_harpe",
+      "first_name": "Gwendolyn",
+      "last_name": "Harpe",
+      "role": "race_engineer",
+      "skill": 56,
+      "contract_seasons": 0,
+      "trait": "calm_voice"
+    },
+    {
+      "id": "piotr_zawilski",
+      "first_name": "Piotr",
+      "last_name": "Zawilski",
+      "role": "race_engineer",
+      "skill": 68,
+      "contract_seasons": 0,
+      "trait": "tire_reader"
+    },
+    {
+      "id": "celeste_umberleigh_hall",
+      "first_name": "Celeste",
+      "last_name": "Umberleigh-Hall",
+      "role": "race_engineer",
+      "skill": 78,
+      "contract_seasons": 0,
+      "trait": "rain_reader"
+    },
+    {
+      "id": "percy_holloway_tarn",
+      "first_name": "Percy",
+      "last_name": "Holloway-Tarn",
+      "role": "designer",
+      "skill": 40,
+      "contract_seasons": 1,
+      "trait": "power"
+    },
+    {
+      "id": "maud_ironsmith",
+      "first_name": "Maud",
+      "last_name": "Ironsmith",
+      "role": "designer",
+      "skill": 43,
+      "contract_seasons": 3,
+      "trait": "cooling"
+    },
+    {
+      "id": "lorcan_deverill",
+      "first_name": "Lorcan",
+      "last_name": "Deverill",
+      "role": "designer",
+      "skill": 29,
+      "contract_seasons": 2,
+      "trait": "power"
+    },
+    {
+      "id": "hattie_browning_leaf",
+      "first_name": "Hattie",
+      "last_name": "Browning-Leaf",
+      "role": "designer",
+      "skill": 30,
+      "contract_seasons": 2,
+      "trait": "cooling"
+    },
+    {
+      "id": "klaus_drummel",
+      "first_name": "Klaus",
+      "last_name": "Drummel",
+      "role": "designer",
+      "skill": 42,
+      "contract_seasons": 2,
+      "trait": "grip"
+    },
+    {
+      "id": "nerys_saltmarsh",
+      "first_name": "Nerys",
+      "last_name": "Saltmarsh",
+      "role": "designer",
+      "skill": 31,
+      "contract_seasons": 2,
+      "trait": "reliability"
+    },
+    {
+      "id": "cornelius_vane",
+      "first_name": "Cornelius",
+      "last_name": "Vane",
+      "role": "designer",
+      "skill": 29,
+      "contract_seasons": 1,
+      "trait": "grip"
+    },
+    {
+      "id": "xanthe_dorado",
+      "first_name": "Xanthe",
+      "last_name": "Dorado",
+      "role": "designer",
+      "skill": 28,
+      "contract_seasons": 2,
+      "trait": "reliability"
+    },
+    {
+      "id": "alfie_rookwood",
+      "first_name": "Alfie",
+      "last_name": "Rookwood",
+      "role": "designer",
+      "skill": 45,
+      "contract_seasons": 1,
+      "trait": "cooling"
+    },
+    {
+      "id": "prudence_kettle",
+      "first_name": "Prudence",
+      "last_name": "Kettle",
+      "role": "designer",
+      "skill": 39,
+      "contract_seasons": 1,
+      "trait": "power"
+    },
+    {
+      "id": "tobias_ellerman",
+      "first_name": "Tobias",
+      "last_name": "Ellerman",
+      "role": "designer",
+      "skill": 48,
+      "contract_seasons": 2,
+      "trait": "cooling"
+    },
+    {
+      "id": "margaux_fontanelle",
+      "first_name": "Margaux",
+      "last_name": "Fontanelle",
+      "role": "designer",
+      "skill": 58,
+      "contract_seasons": 2,
+      "trait": "power"
+    },
+    {
+      "id": "arjun_velloor",
+      "first_name": "Arjun",
+      "last_name": "Velloor",
+      "role": "designer",
+      "skill": 54,
+      "contract_seasons": 2,
+      "trait": "reliability"
+    },
+    {
+      "id": "raffaele_montecorvo",
+      "first_name": "Raffaele",
+      "last_name": "Montecorvo",
+      "role": "designer",
+      "skill": 57,
+      "contract_seasons": 3,
+      "trait": "grip"
+    },
+    {
+      "id": "greer_mossman",
+      "first_name": "Greer",
+      "last_name": "Mossman",
+      "role": "designer",
+      "skill": 49,
+      "contract_seasons": 1,
+      "trait": "reliability"
+    },
+    {
+      "id": "ludovic_kitely",
+      "first_name": "Ludovic",
+      "last_name": "Kitely",
+      "role": "designer",
+      "skill": 61,
+      "contract_seasons": 3,
+      "trait": "grip"
+    },
+    {
+      "id": "shona_tidewell",
+      "first_name": "Shona",
+      "last_name": "Tidewell",
+      "role": "designer",
+      "skill": 61,
+      "contract_seasons": 3,
+      "trait": "power"
+    },
+    {
+      "id": "percival_juno",
+      "first_name": "Percival",
+      "last_name": "Juno",
+      "role": "designer",
+      "skill": 55,
+      "contract_seasons": 1,
+      "trait": "cooling"
+    },
+    {
+      "id": "birgit_snowdal",
+      "first_name": "Birgit",
+      "last_name": "Snowdal",
+      "role": "designer",
+      "skill": 50,
+      "contract_seasons": 1,
+      "trait": "power"
+    },
+    {
+      "id": "adriana_cassavetti",
+      "first_name": "Adriana",
+      "last_name": "Cassavetti",
+      "role": "designer",
+      "skill": 56,
+      "contract_seasons": 2,
+      "trait": "cooling"
+    },
+    {
+      "id": "emilio_scarabotto",
+      "first_name": "Emilio",
+      "last_name": "Scarabotto",
+      "role": "designer",
+      "skill": 81,
+      "contract_seasons": 2,
+      "trait": "grip"
+    },
+    {
+      "id": "judith_larkspur",
+      "first_name": "Judith",
+      "last_name": "Larkspur",
+      "role": "designer",
+      "skill": 82,
+      "contract_seasons": 1,
+      "trait": "reliability"
+    },
+    {
+      "id": "damon_blackthorne_yu",
+      "first_name": "Damon",
+      "last_name": "Blackthorne-Yu",
+      "role": "designer",
+      "skill": 72,
+      "contract_seasons": 2,
+      "trait": "grip"
+    },
+    {
+      "id": "selene_kyriakou_west",
+      "first_name": "Selene",
+      "last_name": "Kyriakou-West",
+      "role": "designer",
+      "skill": 70,
+      "contract_seasons": 1,
+      "trait": "reliability"
+    },
+    {
+      "id": "honore_delacroux",
+      "first_name": "Honoré",
+      "last_name": "Delacroux",
+      "role": "designer",
+      "skill": 82,
+      "contract_seasons": 2,
+      "trait": "cooling"
+    },
+    {
+      "id": "haruka_kuromizu",
+      "first_name": "Haruka",
+      "last_name": "Kuromizu",
+      "role": "designer",
+      "skill": 68,
+      "contract_seasons": 2,
+      "trait": "power"
+    },
+    {
+      "id": "lennart_thornmark",
+      "first_name": "Lennart",
+      "last_name": "Thornmark",
+      "role": "designer",
+      "skill": 82,
+      "contract_seasons": 2,
+      "trait": "cooling"
+    },
+    {
+      "id": "yasmin_el_khatoun",
+      "first_name": "Yasmin",
+      "last_name": "El-Khatoun",
+      "role": "designer",
+      "skill": 71,
+      "contract_seasons": 2,
+      "trait": "power"
+    },
+    {
+      "id": "rory_emberton",
+      "first_name": "Rory",
+      "last_name": "Emberton",
+      "role": "designer",
+      "skill": 73,
+      "contract_seasons": 2,
+      "trait": "reliability"
+    },
+    {
+      "id": "gudrun_marklund_dahl",
+      "first_name": "Gudrun",
+      "last_name": "Marklund-Dahl",
+      "role": "designer",
+      "skill": 73,
+      "contract_seasons": 2,
+      "trait": "grip"
+    },
+    {
+      "id": "otis_fairweather",
+      "first_name": "Otis",
+      "last_name": "Fairweather",
+      "role": "designer",
+      "skill": 31,
+      "contract_seasons": 0,
+      "trait": "reliability"
+    },
+    {
+      "id": "bronagh_quillfeather",
+      "first_name": "Bronagh",
+      "last_name": "Quillfeather",
+      "role": "designer",
+      "skill": 40,
+      "contract_seasons": 0,
+      "trait": "grip"
+    },
+    {
+      "id": "wendell_stroud",
+      "first_name": "Wendell",
+      "last_name": "Stroud",
+      "role": "designer",
+      "skill": 47,
+      "contract_seasons": 0,
+      "trait": "power"
+    },
+    {
+      "id": "mina_takashiro",
+      "first_name": "Mina",
+      "last_name": "Takashiro",
+      "role": "designer",
+      "skill": 53,
+      "contract_seasons": 0,
+      "trait": "cooling"
+    },
+    {
+      "id": "caspian_rowe",
+      "first_name": "Caspian",
+      "last_name": "Rowe",
+      "role": "designer",
+      "skill": 70,
+      "contract_seasons": 0,
+      "trait": "power"
+    },
+    {
+      "id": "delphine_orsay_maren",
+      "first_name": "Delphine",
+      "last_name": "Orsay-Maren",
+      "role": "designer",
+      "skill": 79,
+      "contract_seasons": 0,
+      "trait": "cooling"
+    },
+    {
+      "id": "dougal_rooksby",
+      "first_name": "Dougal",
+      "last_name": "Rooksby",
+      "role": "crew_chief",
+      "skill": 39,
+      "contract_seasons": 1,
+      "trait": "fast_hands"
+    },
+    {
+      "id": "peg_brasswell",
+      "first_name": "Peg",
+      "last_name": "Brasswell",
+      "role": "crew_chief",
+      "skill": 28,
+      "contract_seasons": 2,
+      "trait": "teacher"
+    },
+    {
+      "id": "lenny_carrowmore",
+      "first_name": "Lenny",
+      "last_name": "Carrowmore",
+      "role": "crew_chief",
+      "skill": 43,
+      "contract_seasons": 2,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "hob_turnstile",
+      "first_name": "Hob",
+      "last_name": "Turnstile",
+      "role": "crew_chief",
+      "skill": 34,
+      "contract_seasons": 2,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "trudy_vossberg",
+      "first_name": "Trudy",
+      "last_name": "Vossberg",
+      "role": "crew_chief",
+      "skill": 42,
+      "contract_seasons": 2,
+      "trait": "fast_hands"
+    },
+    {
+      "id": "nell_saltonby",
+      "first_name": "Nell",
+      "last_name": "Saltonby",
+      "role": "crew_chief",
+      "skill": 39,
+      "contract_seasons": 1,
+      "trait": "teacher"
+    },
+    {
+      "id": "ambrose_inkpen",
+      "first_name": "Ambrose",
+      "last_name": "Inkpen",
+      "role": "crew_chief",
+      "skill": 35,
+      "contract_seasons": 1,
+      "trait": "teacher"
+    },
+    {
+      "id": "rocco_vantaggi",
+      "first_name": "Rocco",
+      "last_name": "Vantaggi",
+      "role": "crew_chief",
+      "skill": 35,
+      "contract_seasons": 3,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "sid_tanbark",
+      "first_name": "Sid",
+      "last_name": "Tanbark",
+      "role": "crew_chief",
+      "skill": 34,
+      "contract_seasons": 2,
+      "trait": "fast_hands"
+    },
+    {
+      "id": "constance_mayhew_budd",
+      "first_name": "Constance",
+      "last_name": "Mayhew-Budd",
+      "role": "crew_chief",
+      "skill": 34,
+      "contract_seasons": 3,
+      "trait": "fast_hands"
+    },
+    {
+      "id": "gunther_ahlgrim",
+      "first_name": "Gunther",
+      "last_name": "Ahlgrim",
+      "role": "crew_chief",
+      "skill": 46,
+      "contract_seasons": 3,
+      "trait": "teacher"
+    },
+    {
+      "id": "severine_lacour_pell",
+      "first_name": "Séverine",
+      "last_name": "Lacour-Pell",
+      "role": "crew_chief",
+      "skill": 57,
+      "contract_seasons": 1,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "bodhi_ravenscar",
+      "first_name": "Bodhi",
+      "last_name": "Ravenscar",
+      "role": "crew_chief",
+      "skill": 49,
+      "contract_seasons": 3,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "matteo_fulgorini",
+      "first_name": "Matteo",
+      "last_name": "Fulgorini",
+      "role": "crew_chief",
+      "skill": 52,
+      "contract_seasons": 3,
+      "trait": "fast_hands"
+    },
+    {
+      "id": "edda_mosswood",
+      "first_name": "Edda",
+      "last_name": "Mosswood",
+      "role": "crew_chief",
+      "skill": 51,
+      "contract_seasons": 3,
+      "trait": "teacher"
+    },
+    {
+      "id": "jericho_kitesworth",
+      "first_name": "Jericho",
+      "last_name": "Kitesworth",
+      "role": "crew_chief",
+      "skill": 56,
+      "contract_seasons": 1,
+      "trait": "teacher"
+    },
+    {
+      "id": "una_breckwater",
+      "first_name": "Una",
+      "last_name": "Breckwater",
+      "role": "crew_chief",
+      "skill": 58,
+      "contract_seasons": 3,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "clifford_yarrow",
+      "first_name": "Clifford",
+      "last_name": "Yarrow",
+      "role": "crew_chief",
+      "skill": 58,
+      "contract_seasons": 1,
+      "trait": "fast_hands"
+    },
+    {
+      "id": "rolf_eisgard",
+      "first_name": "Rolf",
+      "last_name": "Eisgard",
+      "role": "crew_chief",
+      "skill": 51,
+      "contract_seasons": 2,
+      "trait": "fast_hands"
+    },
+    {
+      "id": "dominga_castellar",
+      "first_name": "Dominga",
+      "last_name": "Castellar",
+      "role": "crew_chief",
+      "skill": 50,
+      "contract_seasons": 1,
+      "trait": "teacher"
+    },
+    {
+      "id": "umberto_rossignolo",
+      "first_name": "Umberto",
+      "last_name": "Rossignolo",
+      "role": "crew_chief",
+      "skill": 70,
+      "contract_seasons": 3,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "beatrice_swiftlock",
+      "first_name": "Beatrice",
+      "last_name": "Swiftlock",
+      "role": "crew_chief",
+      "skill": 70,
+      "contract_seasons": 3,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "knox_abernethy_cole",
+      "first_name": "Knox",
+      "last_name": "Abernethy-Cole",
+      "role": "crew_chief",
+      "skill": 77,
+      "contract_seasons": 2,
+      "trait": "fast_hands"
+    },
+    {
+      "id": "marguerite_salvane",
+      "first_name": "Marguerite",
+      "last_name": "Salvane",
+      "role": "crew_chief",
+      "skill": 83,
+      "contract_seasons": 2,
+      "trait": "teacher"
+    },
+    {
+      "id": "achille_bontemprel",
+      "first_name": "Achille",
+      "last_name": "Bontemprel",
+      "role": "crew_chief",
+      "skill": 66,
+      "contract_seasons": 1,
+      "trait": "teacher"
+    },
+    {
+      "id": "goro_hayashida_venn",
+      "first_name": "Goro",
+      "last_name": "Hayashida-Venn",
+      "role": "crew_chief",
+      "skill": 69,
+      "contract_seasons": 2,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "solveig_thornbeck",
+      "first_name": "Solveig",
+      "last_name": "Thornbeck",
+      "role": "crew_chief",
+      "skill": 79,
+      "contract_seasons": 2,
+      "trait": "fast_hands"
+    },
+    {
+      "id": "tariq_benmoussa",
+      "first_name": "Tariq",
+      "last_name": "Benmoussa",
+      "role": "crew_chief",
+      "skill": 72,
+      "contract_seasons": 1,
+      "trait": "fast_hands"
+    },
+    {
+      "id": "jo_cinderford",
+      "first_name": "Jo",
+      "last_name": "Cinderford",
+      "role": "crew_chief",
+      "skill": 74,
+      "contract_seasons": 2,
+      "trait": "teacher"
+    },
+    {
+      "id": "sten_norrholm",
+      "first_name": "Sten",
+      "last_name": "Norrholm",
+      "role": "crew_chief",
+      "skill": 75,
+      "contract_seasons": 2,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "mabel_crankshaw",
+      "first_name": "Mabel",
+      "last_name": "Crankshaw",
+      "role": "crew_chief",
+      "skill": 33,
+      "contract_seasons": 0,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "ignatius_bolt",
+      "first_name": "Ignatius",
+      "last_name": "Bolt",
+      "role": "crew_chief",
+      "skill": 38,
+      "contract_seasons": 0,
+      "trait": "fast_hands"
+    },
+    {
+      "id": "rosa_tyndrake",
+      "first_name": "Rosa",
+      "last_name": "Tyndrake",
+      "role": "crew_chief",
+      "skill": 52,
+      "contract_seasons": 0,
+      "trait": "teacher"
+    },
+    {
+      "id": "eamon_pitfield",
+      "first_name": "Eamon",
+      "last_name": "Pitfield",
+      "role": "crew_chief",
+      "skill": 56,
+      "contract_seasons": 0,
+      "trait": "teacher"
+    },
+    {
+      "id": "lupe_garrovick",
+      "first_name": "Lupe",
+      "last_name": "Garrovick",
+      "role": "crew_chief",
+      "skill": 64,
+      "contract_seasons": 0,
+      "trait": "steady_hands"
+    },
+    {
+      "id": "hank_dillwater",
+      "first_name": "Hank",
+      "last_name": "Dillwater",
+      "role": "crew_chief",
+      "skill": 72,
+      "contract_seasons": 0,
+      "trait": "fast_hands"
+    }
+  ]
+}
