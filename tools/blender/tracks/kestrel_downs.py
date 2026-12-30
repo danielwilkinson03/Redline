@@ -3,7 +3,7 @@ import math
 import random
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import block, flatten, gable_roof, line_road, noise, round_tree, smoothstep, wall_lights
+from rl_shapes import block, flatten, gable_roof, line_road, noise, round_tree, scatter, smoothstep, wall_lights
 
 GRASS = Paint("#4c6b45")
 GRASS_HIGH = Paint("#5f7f4e")
@@ -23,7 +23,7 @@ BLUE = Paint("#5fa8d8", glow=0.8)
 VERGE = "#3c5a40"
 GROUND = ("#2a4636", "#6b8a58")
 WATER = False
-FILLER_COUNT = 48
+FILLER_COUNT = 0        # extras scatters its own, on level ground
 
 
 def tree_clump():
@@ -180,7 +180,6 @@ PIECES = {
 }
 LIT = ("farm", "windmill", "balloon")
 LANDMARKS = {"Chalk hill figure": "chalk_figure", "Row of windmills": "windmill"}
-FILLER = [("tree_clump", 6), ("hedge", 5), ("farm", 2)]
 
 
 def ground_height(b, x, z, clear, h):
@@ -218,3 +217,4 @@ def extras(b):
             placed += 1
     x, _, z, *_ = b.places["chalk_figure"][0]
     line_road(b, [("hedge", 31, 4, 4), ("tree_clump", 20, 20, 1)], setback=5, skip=0.3, views=[(x, z, 95)])
+    scatter(b, [("tree_clump", 6), ("hedge", 5), ("farm", 2)], 48)

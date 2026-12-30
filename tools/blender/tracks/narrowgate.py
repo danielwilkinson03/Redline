@@ -5,7 +5,7 @@ import random
 import numpy as np
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import FOOTING, block, crenels, gable_roof, hip_roof, hull, line_road, wall_lights
+from rl_shapes import block, crenels, FOOTING, gable_roof, hip_roof, hull, line_road, scatter, wall_lights
 
 STONE = Paint("#a08d6c")
 STONE_LIGHT = Paint("#c0ab84")
@@ -21,7 +21,7 @@ RED = Paint("#ff3b30", glow=1.0)
 VERGE = "#403c38"
 GROUND = ("#2b2724", "#6d6150")
 WATER = False
-FILLER_COUNT = 42
+FILLER_COUNT = 0        # extras scatters its own, on level ground
 
 
 def stone_house():
@@ -179,7 +179,6 @@ PIECES = {
 }
 LIT = ("stone_house", "lane_houses", "chapel", "castle_keep", "bell_tower")
 LANDMARKS = {"Castle keep": "castle_keep", "Bell tower": "bell_tower"}
-FILLER = [("stone_house", 6), ("lane_houses", 4), ("chapel", 1)]
 
 
 def extras(b):
@@ -207,3 +206,4 @@ def extras(b):
         b.put("town_wall", x, z, inward)
         if k % 5 == 0:
             b.put("wall_tower", *p, inward)
+    scatter(b, [("stone_house", 6), ("lane_houses", 4), ("chapel", 1)], 42)

@@ -3,7 +3,8 @@ import math
 import random
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import bare_slopes, block, flatten, gable_roof, line_road, noise, pine, rock, smoothstep, wall_lights
+from rl_shapes import (bare_slopes, block, flatten, gable_roof, line_road, noise, pine, rock,
+                       scatter, smoothstep, wall_lights)
 
 SNOW = Paint("#dbe8f2")
 SNOW_SHADE = Paint("#9fb8cc")
@@ -21,7 +22,7 @@ RED = Paint("#ff3b30", glow=1.0)
 VERGE = "#8ea6ba"
 GROUND = ("#54708c", "#c3d6e4")
 WATER = False
-FILLER_COUNT = 50
+FILLER_COUNT = 0        # extras scatters its own, on level ground
 LAKE_R = 58.0
 
 
@@ -122,7 +123,7 @@ def frozen_lake():
 def lift_tower():
     """Cable lift pylon with a lit cabin, one 48 m span long."""
     mb = MeshBuilder()
-    mb.box((0, 0, 6), (1.3, 1.3, 20), STEEL, taper=(0.6, 0.6))
+    mb.box((0, 0, 3), (1.3, 1.3, 26), STEEL, taper=(0.6, 0.6))
     mb.box((0, 0, 16), (7.4, 0.8, 0.8), STEEL, skip_bottom=False)
     mb.box((0, 0, 16.8), (0.6, 0.6, 0.6), RED, skip_bottom=False)
     for x in (-3.4, 3.4):
@@ -143,7 +144,6 @@ PIECES = {
 }
 LIT = ("chalet", "mountain_lodge")
 LANDMARKS = {"Mountain lodge": "mountain_lodge", "Frozen lake": "frozen_lake"}
-FILLER = [("snow_pines", 8), ("chalet", 3), ("snow_rocks", 3)]
 
 
 def ground_height(b, x, z, clear, h):
@@ -163,13 +163,22 @@ def ground_colour(b, x, z, colour):
 
 
 def extras(b):
-    """A cable lift running out from the lodge toward the peaks, and pines along the road."""
-    x, y, z, yaw, _ = b.places["mountain_lodge"][0]
-    along = (math.cos(yaw), -math.sin(yaw))
-    back = (math.sin(yaw), math.cos(yaw))
-    for k in range(5):
-        px = x + along[0] * (48 + 48 * k) + back[0] * 14
-        pz = z + along[1] * (48 + 48 * k) + back[1] * 14
-        if b.clear(px, pz, 24, 2):
-            b.put("lift_tower", px, pz, (along[0], 0, along[1]))
+    """A cable lift beside the lodge, then pines, rocks and chalets."""
+    x, _, z, yaw, _ = b.places["mountain_lodge"][0]
+    along, back = (math.cos(yaw), -math.sin(yaw)), (math.sin(yaw), math.cos(yaw))
+    # The spans are level, so every tower stands at one height, on the flattest line that has room
+    best = None
+    for way in (-1, 1):
+        for start in range(44, 200, 12):
+            for behind in range(-40, 60, 10):
+                line = [(x + along[0] * way * m + back[0] * behind, z + along[1] * way * m + back[1] * behind)
+                        for m in range(start - 24, start + 48 * 3 + 25, 24)]
+                if all(b.clear(*p, 7, 3) for p in line):
+                    heights = [b.ground_at(*p) for p in line]
+                    if best is None or max(heights) - min(heights) < best[0]:
+                        best = (max(heights) - min(heights), max(heights), line[1::2])
+    if best and best[0] < 8:
+        for px, pz in best[2]:
+            b.place("lift_tower", (px, best[1], pz), (along[0], 0, along[1]))
     line_road(b, [("snow_pines", 18, 18, 4), ("snow_rocks", 15, 15, 1), ("chalet", 13, 13, 1)], skip=0.35)
+    scatter(b, [("snow_pines", 8), ("chalet", 3), ("snow_rocks", 3)], 50)

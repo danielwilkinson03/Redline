@@ -3,7 +3,8 @@ import math
 import random
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import bare_slopes, block, flatten, lattice, line_road, noise, pine, rock, smoothstep, wall_lights
+from rl_shapes import (bare_slopes, block, flatten, lattice, line_road, noise, pine, rock,
+                       scatter, smoothstep, wall_lights)
 
 CONCRETE = Paint("#77838d")
 CONCRETE_LIGHT = Paint("#98a5ae")
@@ -23,7 +24,7 @@ RED = Paint("#ff3b30", glow=1.0)
 VERGE = "#33444f"
 GROUND = ("#26383c", "#5b7a5c")
 WATER = False
-FILLER_COUNT = 38
+FILLER_COUNT = 0        # extras scatters its own, on level ground
 DAM_H = 40.0
 BAY = 40.0          # width of one dam section
 WINGS = 4           # sections each side of the spillway
@@ -112,7 +113,7 @@ def turbine_hall():
             t0, t1 = 2 * math.pi * k / 8, 2 * math.pi * (k + 1) / 8
             q = [(x + 2.4 * math.cos(t), y, z + 2.4 * math.sin(t)) for y, z, t in
                  ((-9, 4, t0), (-9, 4, t1), (-31, 17, t1), (-31, 17, t0))]
-            mb.face([mb.vert(*p) for p in q][::-1], Paint("#5d7f8f"), True)
+            mb.face([mb.vert(*p) for p in q], Paint("#5d7f8f"), True)
         mb.box((x, -29, 8), (7, 5, 22), CONCRETE_DARK, top=CONCRETE)
         mb.box((x, -26.4, 17.5), (6, 0.2, 0.4), AMBER)
     for x in (-21, -14, 14, 21):
@@ -184,7 +185,6 @@ PIECES = {
 }
 LIT = ("dam_spillway", "dam_wall", "turbine_hall", "works_hut")
 LANDMARKS = {"Dam wall": "dam_spillway", "Turbine hall": "turbine_hall"}
-FILLER = [("pines", 7), ("boulders", 2), ("works_hut", 2)]
 
 
 def _dam_axes(b):
@@ -241,3 +241,4 @@ def extras(b):
             b.put("pylon", p[0], p[2], fwd)
     front = [(x + along[0] * BAY * k, z + along[1] * BAY * k, 75) for k in range(-3, 4)]
     line_road(b, [("pines", 19, 19, 4), ("boulders", 14, 13, 1)], skip=0.55, views=front)
+    scatter(b, [("pines", 7), ("boulders", 2), ("works_hut", 2)], 38)

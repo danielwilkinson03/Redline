@@ -46,6 +46,8 @@ def gable_roof(mb, x, y, z, w, d, rise, roof, wall, eaves=0.6, along="x"):
         part.face(under[::-1] if s < 0 else under, wall)
         edge = (under[0], under[1], top[1], top[0])
         part.face(edge if s < 0 else edge[::-1], roof)
+        for edge in ((under[1], under[2], top[2], top[1]), (under[3], under[0], top[0], top[3])):
+            part.face(edge if s < 0 else edge[::-1], roof)
     mb.add(part, (x, y, z), turn=math.pi / 2 if along == "y" else 0.0)
 
 
@@ -87,7 +89,7 @@ def wall_lights(mb, x, y, w, d, z0, z1, cols, rows, rng, lit=0.5, sides=4):
 
 def pine(mb, x, y, h, needles, cap=None, z=0.0):
     """Three stacked cones. `cap` paints the upper two, for snow."""
-    mb.cylinder_z((x, y, z - 1.0), h * 0.03, h * 0.25 + 1.0, 4, needles)
+    mb.cylinder_z((x, y, z - 3.5), h * 0.03, h * 0.25 + 3.5, 4, needles)
     for k, (lo, hi, r) in enumerate(((0.12, 0.58, 0.24), (0.38, 0.80, 0.18), (0.64, 1.0, 0.12))):
         ring = [mb.vert(x + h * r * math.cos(a * math.pi / 3), y + h * r * math.sin(a * math.pi / 3), z + h * lo)
                 for a in range(6)]
@@ -97,7 +99,7 @@ def pine(mb, x, y, h, needles, cap=None, z=0.0):
 
 
 def round_tree(mb, x, y, h, leaves, trunk):
-    mb.cylinder_z((x, y, -1.0), h * 0.05, h * 0.4 + 1.0, 4, trunk)
+    mb.cylinder_z((x, y, -3.5), h * 0.05, h * 0.4 + 3.5, 4, trunk)
     r = h * 0.34
     mb.cylinder_z((x, y, h * 0.28), r * 0.62, h * 0.22, 7, leaves, top_radius=r)
     mb.cylinder_z((x, y, h * 0.50), r, h * 0.28, 7, leaves, top_radius=r * 0.8)
@@ -113,7 +115,7 @@ def rock(mb, x, y, r, h, stone, rng, top=None, sides=7, levels=3):
         size = r * (1 - 0.55 * f ** 1.6)
         rings.append([mb.vert(x + size * rng.uniform(0.82, 1.12) * math.cos(start + 2 * math.pi * s / sides),
                               y + size * rng.uniform(0.82, 1.12) * math.sin(start + 2 * math.pi * s / sides),
-                              h * f if k else -2.0) for s in range(sides)])
+                              h * f if k else -3.5) for s in range(sides)])
     for a, b in zip(rings, rings[1:]):
         mb.bridge(a, b, stone)
     mb.face(rings[-1], top or stone)
@@ -155,6 +157,33 @@ def flatten(builder, x, z, clear, h, spot, level, blend=25.0):
     return h + (level - h) * share
 
 
+def level(b, spots, limit=3.0):
+    """Is the ground at these (x, z) spots close enough to one height for a rigid piece?"""
+    heights = [b.ground_at(x, z) for x, z in spots]
+    return max(heights) - min(heights) <= limit
+
+
+def scatter(b, pieces, count, limit=3.0):
+    """Like the builder's own filler, but only on fairly level ground, so nothing floats or sinks.
+
+    `pieces` is a list of (piece, weight).
+    """
+    t, rng = b.t, random.Random(b.data["id"] + "scatter")
+    lo, hi = t.xz.min(0) - 130, t.xz.max(0) + 130
+    kinds = [k for k, w in pieces for _ in range(w)]
+    placed = 0
+    for _ in range(4000):
+        if placed >= count:
+            break
+        x, z, kind = rng.uniform(lo[0], hi[0]), rng.uniform(lo[1], hi[1]), rng.choice(kinds)
+        r = b.radius[kind]
+        rim = [(x + r * f * math.cos(a), z + r * f * math.sin(a)) for f in (0.5, 1) for a in np.arange(0, 6.2, 0.79)]
+        if b.clear(x, z, r, 8) and level(b, [(x, z), *rim], limit):
+            i, _ = t.nearest(x, z)
+            b.put(kind, x, z, turn=math.atan2(t.right[i][0], t.right[i][2]) + rng.choice((0, math.pi / 2, math.pi)))
+            placed += 1
+
+
 def line_road(b, pieces, setback=5.0, space=2.0, skip=0.0, views=()):
     """Stand pieces side by side just behind the barriers, both sides, facing the road.
 
@@ -186,7 +215,7 @@ def line_road(b, pieces, setback=5.0, space=2.0, skip=0.0, views=()):
                 return False
             if any(inside(x, z, other, 1.0) for other in ours):
                 return False
-        return not any(inside(x, z, box, 1.0) for other in ours[-40:] for x, z in samples(other))
+        return level(b, spots) and not any(inside(x, z, box, 1.0) for other in ours[-40:] for x, z in samples(other))
 
     taken = [*b.taken, *views]
     for side in (-1, 1):

@@ -3,7 +3,7 @@ import math
 import random
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import block, hip_roof, line_road, wall_lights
+from rl_shapes import block, hip_roof, line_road, scatter, wall_lights
 
 PLASTER = Paint("#5b4048")
 PLASTER_WARM = Paint("#6e4c44")
@@ -19,7 +19,7 @@ SHOP = Paint("#ffb347", glow=0.55)
 VERGE = "#2f2a36"
 GROUND = ("#1d1424", "#4a3348")
 WATER = False
-FILLER_COUNT = 40
+FILLER_COUNT = 0        # extras scatters its own, on level ground
 
 
 def lantern(mb, x, y, z, paint, size=0.8):
@@ -188,7 +188,6 @@ PIECES = {
 }
 LIT = ("town_house", "shop_row", "tea_house", "clock_tower", "night_market")
 LANDMARKS = {"Clock tower": "clock_tower", "Night market canopy": "night_market"}
-FILLER = [("town_house", 7), ("shop_row", 1), ("tea_house", 1)]
 
 
 def extras(b):
@@ -210,3 +209,4 @@ def extras(b):
         for p, way in zip(ends, (1, -1)):
             b.place("lantern_pole", p, t.right[i] * way)
     line_road(b, [("shop_row", 35, 12, 1), ("town_house", 16, 14, 2)], setback=5.5, space=1.5)
+    scatter(b, [("town_house", 7), ("shop_row", 1), ("tea_house", 1)], 40)

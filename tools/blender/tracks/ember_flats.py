@@ -3,7 +3,7 @@ import math
 import random
 
 from rl_mesh import MeshBuilder, Paint
-from rl_shapes import block, gable_roof, lattice, line_road, noise, rock, smoothstep
+from rl_shapes import block, gable_roof, lattice, line_road, noise, rock, scatter, smoothstep
 
 SALT = Paint("#efe2d2")
 SALT_SHADE = Paint("#c9b3a4")
@@ -21,7 +21,7 @@ RED = Paint("#ff3b30", glow=1.0)
 VERGE = "#7a5040"
 GROUND = ("#5c3630", "#c78c6a")
 WATER = False
-FILLER_COUNT = 40
+FILLER_COUNT = 0        # extras scatters its own, on level ground
 
 
 def salt_cone(mb, x, y, r, h):
@@ -98,13 +98,13 @@ def desert_camp():
         a = 0.5 + k * 1.22
         x, y, r = 9 * math.cos(a), 9 * math.sin(a), 3.6 if k % 2 else 4.4
         cloth = CANVAS_RED if k % 2 else CANVAS
-        mb.cylinder_z((x, y, -1), r, 3.0, 8, cloth, top_radius=r * 0.96)
+        mb.cylinder_z((x, y, -3), r, 5.0, 8, cloth, top_radius=r * 0.96)
         mb.cylinder_z((x, y, 2.0), r * 1.12, 2.9, 8, cloth, top_radius=0.15)
         mb.box((x, y, 5.1), (0.14, 0.14, 1.0), STEEL_DARK)
-    mb.cylinder_z((0, 0, -0.5), 1.5, 0.9, 8, ROCK, top=STEEL_DARK)
+    mb.cylinder_z((0, 0, -2.5), 1.5, 2.9, 8, ROCK, top=STEEL_DARK)
     mb.cylinder_z((0, 0, 0.4), 0.9, 1.9, 6, EMBER, top_radius=0.1)
     for x, y in ((3, 2), (-3, 1), (1, -3)):
-        mb.box((x, y, 0.3), (2.2, 0.7, 0.7), RUST)
+        mb.box((x, y, -0.6), (2.2, 0.7, 2.5), RUST)
     return mb
 
 
@@ -130,7 +130,7 @@ def salt_crust():
             turns = [math.pi / 6 + k * math.pi / 3 for k in range(n)]
             ids = [mb.vert(x + r * math.cos(a), y + r * math.sin(a), 0.55) for a in turns]
             mb.face(ids, SALT if rng.random() < 0.5 else SALT_SHADE)
-            low = [mb.vert(mb.verts[v][0], mb.verts[v][1], -0.6) for v in ids]
+            low = [mb.vert(mb.verts[v][0], mb.verts[v][1], -3.0) for v in ids]
             mb.bridge(low, ids, SALT_SHADE)
     return mb
 
@@ -141,7 +141,6 @@ PIECES = {
 }
 LIT = ("salt_works", "desert_camp", "brine_pans")
 LANDMARKS = {"Salt works": "salt_works", "Signal mast": "signal_mast"}
-FILLER = [("red_rocks", 4), ("desert_camp", 2), ("brine_pans", 3), ("salt_crust", 4)]
 
 
 def ground_height(b, x, z, clear, h):
@@ -160,3 +159,4 @@ def extras(b):
     """Salt crust, rocks and camps beside the road."""
     line_road(b, [("salt_crust", 40, 34, 3), ("red_rocks", 24, 22, 2), ("desert_camp", 26, 26, 1),
                   ("brine_pans", 46, 32, 2)], skip=0.3, space=8)
+    scatter(b, [("red_rocks", 4), ("desert_camp", 2), ("brine_pans", 3), ("salt_crust", 4)], 40, limit=1.8)
