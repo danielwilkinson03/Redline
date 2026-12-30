@@ -6,9 +6,10 @@ func get_data() -> Dictionary:
 	var career: Career = app.game.session.career
 	var team: TeamWorld = app.game.session.team
 	var mine := team.team(app.game.team_id())
-	var race := career.next_race()
+	var special := SpecialEvents.find(career.event.get("id", ""))
+	var race := career.next_race() if special.is_empty() else career.event
 	var track: Dictionary = app.game.track(race.get("track_id", ""))
-	var weeks: int = race.get("week", career.week) - career.week
+	var weeks: int = int(career.next_race().get("week", career.week)) - career.week
 	var rounds: int = career.calendar[career.player_series()].size()
 	var racing := career.phase == Career.RACE
 	var letters: int = Mailbox.items(app.game).size()
@@ -23,7 +24,7 @@ func get_data() -> Dictionary:
 			{"title": "Mail", "count": letters, "screen": "mail"},
 			{"title": "Sponsors", "screen": "sponsors"},
 		],
-		"next": "Round %d of %d, %s%s" % [race.get("round", 0), rounds, track.get("name", ""),
+		"next": "Special event: %s" % special.title if not special.is_empty() else "Round %d of %d, %s%s" % [race.get("round", 0), rounds, track.get("name", ""),
 			"" if racing else " in 1 week" if weeks == 1 else " in %d weeks" % weeks],
 		"next_step": {"title": "Go to %s" % track.get("name", "") if racing else "Next week"},
 	}

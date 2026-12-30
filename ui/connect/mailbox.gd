@@ -26,6 +26,12 @@ static func items(game: UiGame) -> Array:
 	if not career.news.is_empty():
 		var lines: Array = game.latest_news().map(func(n: Dictionary) -> String: return n.text)
 		letters.append({"id": "news", "title": "News", "text": "\n".join(lines), "options": []})
+	var offer := career.open_event()
+	if not offer.is_empty() and _later.get(offer.race_id) != _this_week(career):
+		var event := SpecialEvents.find(offer.id)
+		letters.append({"id": offer.race_id, "title": "Special event: %s" % event.title,
+			"text": "%s, at %s. This week only, and yours to take or leave." % [event.twist, game.track(offer.track_id).get("name", "")],
+			"options": [{"id": "event", "title": "See the event"}, {"id": "later", "title": "Not now"}]})
 	for job: Dictionary in team.to_do(career.player_team_id):
 		var id := "%s %s" % [job.type, job.id]
 		if _later.get(id) == _this_week(career):
@@ -36,9 +42,10 @@ static func items(game: UiGame) -> Array:
 	return letters
 
 
-## True when something has happened to the player's own team that they should not miss.
+## True when there is something the player should not miss: their own team's news, or an
+## invitation that lasts only this week.
 static func has_news(game: UiGame) -> bool:
-	return not game.notices.is_empty() or game.session.career.news.any(func(n: Dictionary) -> bool: return n.team_id == game.team_id())
+	return not game.notices.is_empty() or not game.session.career.open_event().is_empty() or game.session.career.news.any(func(n: Dictionary) -> bool: return n.team_id == game.team_id())
 
 
 static func answer(game: UiGame, id: String, option: String) -> void:

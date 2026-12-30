@@ -6,7 +6,7 @@ const LABELS := {
 	"race_prizes": "Race prizes", "repairs": "Repairs", "final_prize": "Season prize", "promotion_grant": "Promotion grant",
 	"relegation_support": "Relegation support", "owner_help": "Help from the owner", "development": "Building parts",
 	"testing": "Test lab", "building": "Expanding the base", "sponsors": "Sponsors", "sponsor_bonuses": "Sponsor bonuses",
-	"payoffs": "Ending contracts", "transfer_fees": "Driver transfers",
+	"payoffs": "Ending contracts", "event_fees": "Special event fees", "event_prizes": "Special event prizes", "transfer_fees": "Driver transfers",
 }
 
 

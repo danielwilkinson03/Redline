@@ -33,7 +33,7 @@ func test_a_whole_weekend_from_preparation_to_results() -> void:
 	check_equal(RaceWeekend.screen_for(_game.session), "prep")
 	_app.go("prep")
 	check_equal(_app.screen.data.track.name, career.race_setup(_game.session.team)["track"]["name"])
-	for button: String in ["Set up the cars", "Straights", "Steady", "Make the plan", "Go to qualifying"]:
+	for button: String in ["Set up the cars", "Straights", "Hard", "Make the plan", "Go to qualifying"]:
 		await _press(button)
 	var me: String = _app.screen.data.cars[0].car_id
 	check_equal(career.weekend["cars"][me]["setup"], 0.6)
@@ -64,7 +64,7 @@ func test_commands_reach_the_real_race() -> void:
 	var sim: RaceSim = _game.session.live
 	_run(20.0)
 	var car := RaceForecast.car_of(sim, _app.screen.car)
-	await _press("Attack")
+	await _press("Push")
 	check_equal(car.pace, 2)
 	await _press("Pit stop")
 	await _press("Wet")

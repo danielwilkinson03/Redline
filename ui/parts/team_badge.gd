@@ -1,12 +1,12 @@
 class_name TeamBadge
 extends Control
-## A team's badge: one of a few shapes and emblems in the team's color.
+## A team's badge: one of a few shapes and marks in the team's color.
 
-const EMBLEMS := ["peak", "wing", "bolt", "star", "wave", "gear"]
+const MARKS := ["peak", "wing", "bolt", "star", "wave", "gear"]
 const SHAPES := ["round", "shield", "hexagon"]
 
 var shape := "round"
-var emblem := "peak"
+var mark := "peak"
 var color := Look.CREAM
 
 
@@ -14,13 +14,13 @@ var color := Look.CREAM
 static func look_for(team_id: String) -> Dictionary:
 	var n := absi(team_id.hash())
 	@warning_ignore("integer_division")
-	return {"shape": SHAPES[n % SHAPES.size()], "emblem": EMBLEMS[(n / 7) % EMBLEMS.size()]}
+	return {"shape": SHAPES[n % SHAPES.size()], "mark": MARKS[(n / 7) % MARKS.size()]}
 
 
 static func make(look: Dictionary, team_color: Color, px := 200) -> TeamBadge:
 	var b := TeamBadge.new()
 	b.shape = look.get("shape", "round")
-	b.emblem = look.get("emblem", "peak")
+	b.mark = look.get("mark", "peak")
 	b.color = Look.lit(team_color)
 	b.custom_minimum_size = Vector2(px, px)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -34,7 +34,7 @@ func _draw() -> void:
 	draw_set_transform(size / 2.0, 0.0, Vector2(s, s))
 	for ring: Array in [[1.0, Look.CREAM], [0.93, color], [0.84, Look.DEEP]]:
 		draw_colored_polygon(_outline(48.0 * ring[0]), ring[1])
-	match emblem:
+	match mark:
 		"wing":
 			for i in 3:
 				var y := -14.0 + i * 13.0

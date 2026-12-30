@@ -24,4 +24,6 @@ func build() -> void:
 		(line.get_child(1) as VBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 		result.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		p.add_child(Ui.panel(line, Look.RAISED, 24, 16) if now else Ui.pad(line, 24, 16, 24, 16))
+		if r.get("open", false):
+			p.add_child(Ui.pad(Tap.words("See the event").then(func() -> void: go("event")), 24, 0, 24, 24))
 		p.add_child(Ui.rule())

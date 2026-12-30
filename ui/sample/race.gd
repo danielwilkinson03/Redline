@@ -16,7 +16,7 @@ static func get_data() -> Dictionary:
 		at -= gap * 52.0
 		running.append({"car_id": ORDER[i], "position": i + 1, "lap": 7, "lap_m": fposmod(at, 4000.0), "status": "racing",
 			"tire": ["sprint", "steady", "steady"][i % 3] if not mine else ("sprint" if i == 4 else "steady"),
-			"pace": "attack" if i == 4 else "steady", "gap_ahead_s": gap,
+			"tire_wear": 0.7 if i == 4 else 0.35, "pace": "attack" if i == 4 else "steady", "gap_ahead_s": gap,
 			"fuel_laps": 10.6 if i == 4 else 9.7, "tire_laps_low": 2.0 if i == 4 else 4.2, "tire_laps_high": 4.0 if i == 4 else 6.8})
 	return {
 		"state": {"t": 520.0, "lap": 7, "laps": 16, "phase": "racing", "rain": 0.0, "wetness": 0.0, "cars": running},

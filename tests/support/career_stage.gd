@@ -6,6 +6,8 @@ extends Control
 ## Play this many weeks first. Races are decided from the ratings.
 @export var weeks := 0
 @export var press := ""
+## Play on to the week of a special event.
+@export var to_event := false
 
 const Game := preload("res://ui/connect/game.gd")
 const ROOT := "user://career_pictures"
@@ -23,6 +25,8 @@ func _ready() -> void:
 	Look.text_scale = 1.0
 	app.game.start_career("copper_finch")
 	var career: Career = app.game.session.career
+	if to_event:
+		weeks = career.planned_events()[0].week
 	while career.week < weeks or (weeks > 0 and career.phase == Career.RACE):
 		if career.phase == Career.RACE:
 			var setup := career.race_setup(app.game.session.team)
