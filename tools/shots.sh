@@ -2,6 +2,7 @@
 # Photographs every scene in tests/screens at Pixel 9 Pro size, into shots/.
 #   tools/shots.sh           every scene
 #   tools/shots.sh garage    only scenes whose name contains "garage"
+#   PART=2/3 tools/shots.sh  the second of three equal parts, to share out the work
 # Needs xvfb and a Vulkan driver: sudo apt-get install -y xvfb mesa-vulkan-drivers
 set -euo pipefail
 cd "$(dirname "$0")/.."
