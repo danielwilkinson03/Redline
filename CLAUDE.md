@@ -6,6 +6,7 @@ Built with Godot 4.7.2 and GDScript. `tools/godot.sh` pins the version and downl
 - Test, before every commit: `tools/test.sh`. Add a word to run only matching files, such as `tools/test.sh race`.
 - See it working: `tools/shots.sh`, then open the pictures in `shots/`. It photographs each scene in `tests/screens` at 1280 x 2856 px. Add a word to take only matching ones. Needs `sudo apt-get install -y xvfb mesa-vulkan-drivers`.
 - Change a track: edit `tools/world/track_specs.py`, then run `python3 tools/world/build_tracks.py`. Never edit `data/tracks` by hand.
+- Check race balance after changing `core/race` numbers or track data: `tools/godot.sh --headless --script res://tools/race/balance.gd -- 10 cinder_quay` (races, then track names; every track if none). Set `ONLY=overview`, `plans` or `calls` for one part.
 - Anything else in Godot: `tools/godot.sh <arguments>`
 
 GitHub runs both on every pull request (`.github/workflows/check.yml`) and keeps the pictures as a download called `pictures`.

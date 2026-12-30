@@ -80,7 +80,8 @@ One per car: `car_id, team_id, team_name, color, is_player, driver, car, crew, h
 | `pace` | `value`: `save`, `steady` or `attack` |
 | `pit` | `tire`: `sprint`, `steady` or `wet`. `crew`: `careful` or `quick` |
 | `cancel_pit` | none |
-| `order` | `value`: `none`, `hold` or `let_by` |
+| `order` | `value`: `none`, `hold` or `let_by`. For `let_by`, `car_id` is the car that gives way |
+| `send` | Qualifying only. Sends the car out. `tire?`: picks the best one if left out |
 
 ### race_state
 What the live race and its screens draw, for one moment: `t, lap, laps, phase, rain, wetness, cars`
@@ -91,12 +92,38 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - `last_lap_s` and `best_lap_s` are 0 until the car has completed a lap.
 - `tire_laps_low` and `tire_laps_high`: the engineer's forecast of laps left. The true number stays inside `core/race`.
 
+- Extra fields for the screens. Race: `safety_car`, `pit_loss_s` (seconds a normal stop costs). Car: `pit_m` (distance along the pit lane, or -1), `pit_call` (tire waiting for the next stop, or empty), `fuel_margin_laps` (below 0 means short), `trouble`, `heat`, `mistake`, `passing_id`.
+
+### qualifying_state
+`t, duration, last_call_s, phase, rain, wetness, track_gain, cars_on_track, cars`
+- `phase`: `qualifying` or `finished`. `last_call_s`: any car still in the garage then is sent out. `track_gain`: 0 to 1, how far the track has improved.
+- `cars`, fastest first: `{car_id, driver_id, team_id, position, phase, on_track, lap_m, lateral, speed, tire, pace, time_s, gap_best_s, lap_clock_s}`. A car's `phase` is `garage`, `out_lap`, `flying`, `in_lap` or `done`. `time_s` is 0 until it has a time.
+
 ### event
-`t, lap, type, car_id, other_id?, reason?, data?`
+`t, lap, type, car_id, other_id?, reason?, data?`. `car_id` is empty for events about the whole race.
+
+| `type` | Meaning, and `reason` or `data` |
+|---|---|
+| `race_start`, `finish` | `finish` is sent once for each car |
+| `overtake` | `car_id` passed `other_id`. Reason: `tires`, `surface` (wet or dry tires), `pace`, `fuel`, `trouble`, `mistake`, `car_and_driver`, `racecraft` or `order` |
+| `mistake` | Data: `seconds` lost. Reason: `pace`, `driver`, `worn_tires`, `wet_track`, `pressure` or `contact` (with `other_id`) |
+| `trouble` | A fault that slows the car and may end its race. Reason: `heat` or `wear_and_tear` |
+| `retired` | Data: `cause`, `crash` or `mechanical`. Reason: as for `mistake` or `trouble` |
+| `tires_worn`, `fuel_short` | Warnings worth slowing the race for |
+| `rain_start`, `rain_stop`, `track_wet`, `track_dry` | Data: `wetness` |
+| `safety_car_out`, `safety_car_in` | Reason: `crash`, `mechanical` or `debris` |
+| `call` | The player's command, in data |
+| `pit_call` | A rival decided to stop. Reason: `tires`, `weather` or `safety_car` |
+| `pit_planned` | A stop from the car's `plan` is due this lap. `cancel_pit` calls it off |
+| `pit_in`, `pit_stop`, `pit_out` | Data: position, tires, seconds stopped, time in the lane. A `pit_stop` with reason `crew_error` went wrong |
+| `order_refused`, `order_held` | A driver ignored `let_by`, or a faster one was held behind a teammate |
+| `sent_out`, `flying_lap`, `lap_set` | Qualifying |
 
 ### race_result
 `race_id, track_id, classification, pole_driver_id, fastest_lap_driver_id, events, lap_log, weather`
 - `classification`, winner first: `{position, car_id, team_id, driver_id, status, laps, time, best_lap, grid, dnf, dnf_cause, orders_against, points?}`
+- `lap_log`: one row per car per lap: `{car_id, lap, t, time, position, tire, tire_age, wear, pace, fuel, wetness, lost}`. `lost` is seconds lost to each cause that lap (`tires, surface, pace, fuel, traffic, mistake, trouble, pit, safety_car, setup`); below 0 is time gained.
+- `weather`: the real weather, `{showers: [{start, end, intensity}], start_wetness, drying_rate}`. Forecasts are made from it by adding honest uncertainty. Never show it before the race is over.
 - `core/race` leaves out `points`. `core/career` adds it before passing the result to `core/team`.
 
 ### save
@@ -106,7 +133,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - `race`: `RaceSim.to_dict()` when the player left mid-race, otherwise null
 
 ## Entry points
-- **Race:** `RaceSim.create(setup)`, `advance(seconds)`, `command(command)`, `state()` (a race_state, smooth between steps), `take_events()` (events since the last call), `is_finished()` and `result()`. `QualifyingSim` is alike and returns the grid.
+- **Race:** `RaceSim.create(setup)`, `advance(seconds)`, `command(command)`, `state()` (a race_state, smooth between steps), `take_events()` (events since the last call), `is_finished()` and `result()`. `QualifyingSim` is alike; its `result()` has `grid` (car ids, pole first) and `classification`, and `apply_grid(setup, result)` fills in the grid places. Pause by not calling `advance()`, and speed up by passing it more seconds. `suggest_plans(car_id)` lists sensible tire plans, quickest first.
 - **Team:** static functions on `TeamWorld` in `core/team/team_world.gd`. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
 - **Career:** builds the race_setup from the calendar's track and `TeamWorld`, then applies the race_result.
 - **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.
