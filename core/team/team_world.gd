@@ -131,6 +131,15 @@ func car_rating(t: Dictionary, car_index: int) -> float:
 	var driver_id: String = t.cars[car_index].driver_id
 	return rating + (DriverRules.overall(state.drivers[driver_id].skills) * 0.45 if driver_id != "" else 0.0)
 
+## car_rating() with the team's best parts fitted, so leaving good ones off never makes a car look weak.
+func best_rating(t: Dictionary, car_index: int) -> float:
+	var fitted := {}
+	for area: String in TeamBalance.AREAS:
+		fitted[area] = CarRules.best_design(t, area).id
+	var parts := CarRules.overall(CarRules.car_ratings({"designs": t.designs, "cars": [{"fitted": fitted}]}, 0)) * 0.55
+	var now := CarRules.overall(CarRules.car_ratings(t, car_index)) * 0.55
+	return car_rating(t, car_index) - now + maxf(parts, now)
+
 func strength(t: Dictionary) -> float:
 	return (car_rating(t, 0) + car_rating(t, 1)) / 2.0
 
@@ -151,7 +160,8 @@ func teams_by_strength() -> Array:
 
 # --- Races ---
 
-## Two `entry` shapes per team (docs/ARCHITECTURE.md), plus `rating` and `driver_id` for quick scoring.
+## Two `entry` shapes per team (docs/ARCHITECTURE.md), plus `rating` and `driver_id` for quick scoring
+## and `best_rating` for special events.
 func race_entries(for_team_ids: Array) -> Array:
 	var entries: Array = []
 	for team_id: String in for_team_ids:
@@ -167,7 +177,7 @@ func race_entries(for_team_ids: Array) -> Array:
 				who.nerve = minf(100.0, who.nerve + 6.0)
 			entries.append({
 				"car_id": t.cars[i].car_id, "team_id": t.id, "team_name": t.name, "color": t.colors.ribbon,
-				"paint": t.colors.primary, "trim": t.colors.secondary, "is_player": t.id == state.player_team_id, "driver_id": d.id, "rating": car_rating(t, i),
+				"paint": t.colors.primary, "trim": t.colors.secondary, "is_player": t.id == state.player_team_id, "driver_id": d.id, "rating": car_rating(t, i), "best_rating": best_rating(t, i),
 				"driver": who, "car": CarRules.car_ratings(t, i),
 				"crew": {
 					"engineer": forecast_skill(staff_skill(t.id, "race_engineer"), BaseRules.level(t, "simulator")),

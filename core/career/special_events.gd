@@ -137,7 +137,9 @@ static func prepare_entries(event: Dictionary, entries: Array, seed_text := "") 
 	if event.has("grid"):
 		var order := entries.duplicate()
 		order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return a["rating"] < b["rating"] if a["rating"] != b["rating"] else a["car_id"] < b["car_id"])
+			var one: float = a.get("best_rating", a["rating"])
+			var two: float = b.get("best_rating", b["rating"])
+			return one < two if one != two else a["car_id"] < b["car_id"])
 		if event["grid"] == "drawn":
 			order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["car_id"] < b["car_id"])
 			order = _mixed(order, seed_text)

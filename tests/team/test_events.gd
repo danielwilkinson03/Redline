@@ -48,6 +48,31 @@ func test_borrowed_cars_cost_no_repairs_and_prove_nothing() -> void:
 	check(mine.designs == parts, "a part changed")
 
 
+func test_a_borrowed_car_breaking_costs_no_trust() -> void:
+	for same_cars: bool in [true, false]:
+		var d: Dictionary = world.driver(mine.cars[1].driver_id)
+		d.trust = 50.0
+		var result := _result({mine.cars[0].driver_id: 3, mine.cars[1].driver_id: 20}, true)
+		result.classification[19].dnf_cause = "mechanical"
+		world.on_event_result(result, _terms({"same_cars": same_cars}))
+		check_equal(d.trust, 50.0 if same_cars else 47.0)
+
+
+func test_taking_good_parts_off_never_wins_a_better_start() -> void:
+	var ids := world.team_ids()
+	var grid := func() -> Array:
+		var entries := world.race_entries(ids)
+		SpecialEvents.prepare_entries(SpecialEvents.find("back_to_front"), entries)
+		return entries.filter(func(e: Dictionary) -> bool: return e.is_player).map(func(e: Dictionary) -> int: return e.grid)
+	var fair: Array = grid.call()
+	for area: String in TeamBalance.AREAS:
+		var worst := CarRules.add_design(world, mine, area, 1.0, 100.0)
+		for car: Dictionary in mine.cars:
+			car.fitted[area] = worst.id
+	check(world.car_rating(mine, 0) < world.best_rating(mine, 0), "the parts were not worse")
+	check_equal(grid.call(), fair)
+
+
 func _terms(changes: Dictionary) -> Dictionary:
 	return {"fee": 0, "prizes": [], "learn": {}, "proving": 0, "same_cars": false}.merged(changes, true)
 

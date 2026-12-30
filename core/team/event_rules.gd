@@ -39,7 +39,10 @@ static func _after_car(w: TeamWorld, team: Dictionary, car: int, row: Dictionary
 	var record: Dictionary = d.record.duplicate()
 	# A car sent to the back is not expected to be at the front by the end.
 	var fair := roundi((expected[row.driver_id] + int(row.get("grid", expected[row.driver_id]))) / 2.0)
-	DriverRules.after_race(d, row.merged({"dnf": dnf}, true), fair, wet)
+	var seen := row.merged({"dnf": dnf}, true)
+	if terms.same_cars:
+		seen.dnf_cause = ""  # Nobody blames the team when a borrowed car breaks.
+	DriverRules.after_race(d, seen, fair, wet)
 	d.record = record
 	if not dnf:
 		for skill: String in terms.learn:
