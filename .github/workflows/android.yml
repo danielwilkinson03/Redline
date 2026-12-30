@@ -1,0 +1,83 @@
+name: Android
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Phone download
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      release: ${{ steps.build.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # The version number is the number of commits
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/redline
+          key: godot-${{ hashFiles('tools/godot.sh', 'android/build_apk.sh') }}
+      # Pull requests are tested by check.yml. A release also has to pass here.
+      - run: tools/test.sh
+        if: github.event_name == 'push'
+      - id: build
+        env:
+          # Only a merge to main ever sees the real key.
+          REDLINE_SIGNING_KEY: ${{ github.event_name == 'push' && secrets.REDLINE_SIGNING_KEY || '' }}
+        run: |
+          android/build_apk.sh
+          if [ -n "$REDLINE_SIGNING_KEY" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "::warning::Nothing was published: the REDLINE_SIGNING_KEY secret is missing."
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.build.outputs.release == 'true'
+        with:
+          name: phone-download
+          path: build/Redline.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the download
+    needs: build
+    if: needs.build.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: phone-download
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="0.1.$(git rev-list --count HEAD)"
+          {
+            echo "On your phone, tap **Redline.apk** below, then open it and tap **Install** or **Update**."
+            echo
+            echo "What changed: $(git log -1 --format=%s)"
+          } > notes.md
+          if gh release view "v$version" >/dev/null 2>&1; then
+            gh release upload "v$version" Redline.apk --clobber
+          else
+            gh release create "v$version" Redline.apk --target "$GITHUB_SHA" --latest \
+              --title "Redline $version" --notes-file notes.md
+          fi
