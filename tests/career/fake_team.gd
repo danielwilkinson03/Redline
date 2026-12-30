@@ -63,6 +63,18 @@ func on_race_result(result: Dictionary, ctx: Dictionary) -> Array:
 	return []
 
 
+func enter_event(id: String, terms: Dictionary) -> Dictionary:
+	if teams[id]["money"] < terms["fee"]:
+		return {"ok": false, "reason": "no money"}
+	teams[id]["money"] -= terms["fee"]
+	return {"ok": true}
+
+
+func on_event_result(result: Dictionary, terms: Dictionary) -> Array:
+	calls.append({"name": "on_event_result", "with": result, "terms": terms})
+	return []
+
+
 func on_season_end(summary: Dictionary) -> Array:
 	calls.append({"name": "on_season_end", "with": summary})
 	for id: String in teams:

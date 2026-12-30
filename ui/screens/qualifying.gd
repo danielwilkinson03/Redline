@@ -6,7 +6,7 @@ var _window := {}
 
 
 func build() -> void:
-	header("Qualifying", true)
+	header(data.get("title", "Qualifying"), true)
 	if data.phase == "results":
 		_results()
 		return

@@ -152,7 +152,7 @@ static func _pit_lap(sim: RaceSim, car: Car) -> int:
 static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dictionary, name: String) -> Dictionary:
 	if kind == "driver":
 		return _put_driver(key, sim, car, state, name)
-	var info := RaceForecast.stop(sim, car.car_id, state)
+	var info := RaceForecast.stop(sim, car.car_id)
 	var tire: String = info["tire"]
 	if kind == "rain" or (kind == "surface" and car.tire != Rules.Tire.WET):
 		tire = "wet"
@@ -218,7 +218,7 @@ static func _put_driver(key: String, sim: RaceSim, car: Car, state: Dictionary, 
 	var trust := record_words(name, sim.radio_record(car.car_id))
 	match car.ask["kind"]:
 		"tires":
-			var info := RaceForecast.stop(sim, car.car_id, state)
+			var info := RaceForecast.stop(sim, car.car_id)
 			text = "These tires are nearly finished. I want to stop."
 			agree["title"] = "Pit %s" % ("this lap" if int(info["lap"]) == car.laps_done + 1 else "next lap")
 			agree["note"] = "Fresh %s tires. Back out %s if no one else stops" % [info["tire"], places_words(info["places"])]

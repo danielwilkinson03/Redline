@@ -208,7 +208,8 @@ func _finish() -> void:
 		if race["race_id"] == race_id:
 			for row: Dictionary in race.get("order", []):
 				points[row["driver_id"]] = int(row["points"])
-	app.game.last_race = {"result": done["result"], "setup": _sim.setup, "earned": earned, "points": points}
+	app.game.last_race = {"result": done["result"], "setup": _sim.setup, "earned": earned, "points": points,
+		"event": _sim.setup.get("event", ""), "tier": SeasonFormat.tier(series)}
 	app.game.news(done["events"])
 	_keep()
 
@@ -364,7 +365,7 @@ func _names_of_mine() -> Dictionary:
 
 
 func _stop(id: String) -> Dictionary:
-	return RaceForecast.stop(_sim, id, _state)
+	return RaceForecast.stop(_sim, id)
 
 
 func _pit(id: String) -> Dictionary:

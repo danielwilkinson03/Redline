@@ -59,7 +59,8 @@ One file from `data/tracks`, used as is by the rules and the 3D view. Its key fi
 Every place on a lap is given in meters past the start line. Anything else the simulation needs, such as speed through a corner or time lost in the pits, `core/race` works out from this.
 
 ### race_setup
-`race_id, series_id, seed, laps, rules, player_team_id, track, entries`
+`race_id, series_id, seed, laps, rules, player_team_id, track, entries, event?`
+- `event`: the id of a special event. Its laps, track, entries and grid places are already changed to suit, so only screens need it.
 - `seed`: 0 to 2^32 - 1. `rules`: this season's rule changes, as a Dictionary.
 - `track`: the whole track, not its id
 - `player_team_id`: empty when no team is the player's, such as in a simulated race
@@ -155,6 +156,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - **What teams learn:** `core/team/rival_rules.gd` reads each watched race for habits on both sides. `TeamWorld.rival_notes(team_id)` is the player's notebook on a rival, and `race_entries()` gives rivals their `reads`.
 - **Drivers on the radio:** `core/race/driver_radio.gd` decides what the player's drivers say. `RaceCalls` turns it into a question.
 - **Career:** `GameSession` in `core/career/game_session.gd` holds the `Career`, the `TeamWorld` and any live race, and is what `ui` talks to. `Career.phase` says what the player can do next. `start_live()` and `finish_live()` run a race weekend; `save()` and `resume()` keep it safe. `GameData.load_all()` reads `data/`.
+- **Special events:** optional races in quiet weeks. `core/career/special_events.gd` lists them, and works out each season's from the seed. `Career.open_event()` is this week's invitation, and `enter_event(team)` pays the fee and makes it the race that is due, so everything after that works as in any race weekend. They score no points. `core/team/event_rules.gd` pays the prizes. What they cost and pay is in `team_balance.gd`.
 - **Quick results:** races the player doesn't watch are decided by `QuickRace` from the `rating` that `TeamWorld.race_entries()` adds to each entry.
 - **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.
 - **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly. `ui/connect/<screen>.gd` joins one screen to the rules; see `docs/UI.md`.
