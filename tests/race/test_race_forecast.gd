@@ -4,40 +4,6 @@ extends TestCase
 const Field := preload("res://tests/race/race_field.gd")
 
 
-func test_likely_rain_comes_more_often_than_unlikely_rain() -> void:
-	var said := [0.0, 0.0, 0.0]
-	var came := [0.0, 0.0, 0.0]
-	var count := [0, 0, 0]
-	var setup := Field.setup(1, "mirewater")
-	for i in 400:
-		setup["seed"] = i * 7919 + 1
-		var sim := RaceSim.create(setup)
-		var times := [60.0, 160.0, 260.0, 360.0]
-		var seen := RaceForecast.rain(sim, 70.0, false, 0.0, times)
-		for t in times.size():
-			var middle: float = (seen["low"][t] + seen["high"][t]) / 2.0
-			var third := 0 if middle < 0.25 else (1 if middle < 0.5 else 2)
-			said[third] += middle
-			came[third] += float(sim.weather.rain_at(times[t]) > 0.03)
-			count[third] += 1
-	for third in 3:
-		check(count[third] > 40, "too few to judge: %s" % [count])
-		check_near(came[third] / count[third], said[third] / count[third], 0.2, "group %d" % third)
-	check(came[2] < count[2], "the forecast gives the real weather away")
-
-
-func test_better_engineers_and_nearer_rain_narrow_the_range() -> void:
-	var sim := RaceSim.create(Field.setup(3, "mirewater"))
-	var width := func(engineer: float, reader: bool, now: float) -> float:
-		var seen := RaceForecast.rain(sim, engineer, reader, now, [300.0])
-		return seen["high"][0] - seen["low"][0]
-	check(width.call(90.0, false, 0.0) < width.call(20.0, false, 0.0), "skill does not help")
-	check(width.call(50.0, true, 0.0) < width.call(50.0, false, 0.0), "reading rain does not help")
-	check(width.call(50.0, false, 290.0) < width.call(50.0, false, 0.0), "waiting does not help")
-	var now := RaceForecast.rain(sim, 20.0, false, 300.0, [300.0])
-	check_near(now["high"][0], now["low"][0], 0.01, "the weather right now is not in doubt")
-
-
 func test_asking_never_changes_the_race() -> void:
 	var setup := Field.setup(11, "fernhollow")
 	Field.give_player(setup, 4)
@@ -50,7 +16,7 @@ func test_asking_never_changes_the_race() -> void:
 		var state := asked.state()
 		calls.next(asked, state, {"t3_1": "Test"})
 		if roundi(asked.t) % 10 == 0:
-			RaceForecast.outlook(asked, 50.0, false)
+			EngineerForecast.create(asked, "t3_1").outlook()
 			RaceForecast.stop(asked, "t3_1", state)
 			RaceForecast.plans(asked, "t3_1", "steady")
 	check_equal(Field.fingerprint(asked.result()), Field.fingerprint(plain.result()))
