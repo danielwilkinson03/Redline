@@ -11,10 +11,11 @@ const RoadModel := preload("res://core/race/track_model.gd")
 const WeatherModel := preload("res://core/race/weather_model.gd")
 const Car := preload("res://core/race/race_car.gd")
 const Rivals := preload("res://core/race/race_rivals.gd")
+const Radio := preload("res://core/race/driver_radio.gd")
 const Doubt := preload("res://core/insight/insight_doubt.gd")
 const TireForecast := preload("res://core/insight/tire_forecast.gd")
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const DT := 0.25
 const LOSS_TICKS := 4  # slow-changing losses are worked out once a second
 const THINK_TICKS := 20
@@ -108,6 +109,7 @@ func _make_car(entry: Dictionary, index: int) -> Car:
 	car.wet = float(driver.get("wet", 50))
 	car.nerve = float(driver.get("nerve", 50))
 	car.trust = float(driver.get("trust", 50))
+	car.honesty = float(driver.get("honesty", 60))
 	car.cooling = float(ratings.get("cooling", 50))
 	car.reliability = float(ratings.get("reliability", 50))
 	car.crew = float(crew.get("pit_crew", 50))
@@ -118,6 +120,12 @@ func _make_car(entry: Dictionary, index: int) -> Car:
 	car.rain_gamble = float(habits.get("rain_gamble", 0.5))
 	car.early_pit = float(habits.get("early_pit", 0.5))
 	car.aggression = float(habits.get("aggression", 0.5))
+	car.team_orders = float(habits.get("team_orders", 0.5))
+	car.style = str(entry.get("style", ""))
+	var reads: Dictionary = entry.get("reads", {})
+	car.read = float(reads.get("sure", 0.0))
+	car.read_stop = float(reads.get("stop", 0.0))
+	car.read_rain = float(reads.get("rain", 0.0))
 	car.grid = int(entry.get("grid", 0))
 	car.setup = clampf(float(entry.get("setup", _usual_setup(index))), -1.0, 1.0)
 	car.rating_loss = Rules.rating_loss(float(driver.get("speed", 50)), float(ratings.get("power", 50)),
@@ -159,7 +167,7 @@ func _line_up() -> void:
 		car.from_lateral = car.lateral
 		car.fuel = _tank
 		for stop: Dictionary in entry.get("plan", []):
-			car.plan.append({"lap": int(stop["lap"]), "tire": str(stop["tire"])})
+			car.plan.append({"lap": int(stop["lap"]), "tire": str(stop["tire"]), "quick": bool(stop.get("quick", false))})
 		car.follow_plan = not car.plan.is_empty()
 		car.tire = Rules.tire_index(str(entry.get("start_tire", "")))
 		if car.tire < 0:
@@ -218,10 +226,15 @@ func command(call_: Dictionary) -> bool:
 			car.pit_tire = tire
 			car.pit_quick = str(call_.get("crew", "careful")) == "quick"
 			car.pit_planned = false
+			Radio.on_pit_call(car, true)
 		"cancel_pit":
 			if car.pit_tire < 0 or car.status != Car.Status.RACING:
 				return false
 			car.pit_tire = -1
+			Radio.on_pit_call(car, false)
+		"answer":
+			if not Radio.answer(self, car, call_):
+				return false
 		"order":
 			if car.mate < 0 or not _give_order(car, value):
 				return false
@@ -272,13 +285,20 @@ func _give_order(car: Car, value: String) -> bool:
 			_holds.erase(car.team_id)
 			var obeys := 0.4 + 0.0065 * car.trust
 			if Rolls.unit(race_seed, Rolls.Stream.ORDERS, car.index, car.laps_done) < obeys:
-				car.yield_to = mate.index
-				car.yield_until = t + track.lap_time * 2.5
+				_yield(car)
 			else:
 				_log("order_refused", car.index, mate.index, "trust", {"trust": car.trust})
+				Radio.set_aside(car)
+				Radio.ask(self, car, "swap", mate.index)
 		_:
 			return false
 	return true
+
+
+## The car starts letting its teammate past.
+func _yield(car: Car) -> void:
+	car.yield_to = car.mate
+	car.yield_until = t + track.lap_time * 2.5
 
 
 # --- One step ---------------------------------------------------------------------------------
@@ -296,9 +316,11 @@ func _step() -> void:
 				_refresh_losses(car)
 				_count_second(car)
 	for car in cars:
-		if not car.is_player and not car.done and car.status == Car.Status.RACING \
-				and (tick + car.index * 3) % THINK_TICKS == 0:
-			Rivals.think(self, car)
+		if not car.done and car.status == Car.Status.RACING and (tick + car.index * 3) % THINK_TICKS == 0:
+			if car.is_player:
+				Radio.think(self, car)
+			else:
+				Rivals.think(self, car)
 	_sort_road()
 	for car in cars:
 		car.from_dist = car.dist
@@ -535,6 +557,8 @@ func _cross_line(car: Car, before: float, after: float) -> void:
 		return
 	if car.status == Car.Status.RACING:
 		_queue_planned_stop(car)
+		if car.is_player:
+			Radio.think(self, car)  # so a driver objects to a planned stop as it comes up
 
 
 ## Lines up the stop planned for the lap that is starting, if there is one.
@@ -544,7 +568,7 @@ func _queue_planned_stop(car: Car) -> void:
 	for stop in car.plan:
 		if stop["lap"] == car.laps_done + 1 and not (car.stops > 0 and _last_pit_lap(car) == stop["lap"]):
 			car.pit_tire = Rules.tire_index(stop["tire"], Rules.Tire.STEADY)
-			car.pit_quick = false
+			car.pit_quick = stop.get("quick", false)
 			car.pit_planned = true
 			_log("pit_planned", car.index, -1, "plan", {"tire": stop["tire"]})
 
@@ -573,6 +597,7 @@ func _finish(car: Car, when: float) -> void:
 	car.done = true
 	car.finish_time = when
 	_end_pass(car)
+	Radio.settle(self, car)
 	_log("finish", car.index)
 
 
@@ -632,6 +657,7 @@ func _retire(car: Car, cause: String, why: String) -> void:
 	car.speed = 0.0
 	car.passing = -1
 	car.pit_tire = -1
+	Radio.settle(self, car)
 	_log("retired", car.index, -1, why, {"cause": cause})
 	var chance := track.safety_car_chance * (1.6 if cause == "crash" else 0.4)
 	if Rolls.unit(race_seed, Rolls.Stream.SAFETY_CAR, car.index) < chance:
@@ -683,6 +709,8 @@ func _try_passing(car: Car, before: float, after: float) -> void:
 			car.order_counted = true
 			car.orders_against += 1
 			_log("order_held", car.index, target.index, "order")
+			if car.ask.is_empty():
+				Radio.ask(self, car, "release", target.index)
 		return
 	var push := edge * 0.9 + (car.racecraft - target.racecraft) * 0.014 + (car.setup - target.setup) * 0.2 \
 		+ (car.aggression - 0.5) * 0.3
@@ -712,7 +740,7 @@ func _end_pass(car: Car) -> void:
 	var why := car.pass_why
 	if target.yield_to == car.index:
 		target.yield_to = -1
-		target.orders_against += 1
+		target.orders_against += int(target.is_player)  # trust in the player is all this is for
 		why = "order"
 	_log("overtake", car.index, target.index, why if why != "" else _why_faster(car, target))
 
@@ -763,8 +791,9 @@ func _enter_pits(car: Car, entry: float, time_left: float) -> void:
 	car.speed = track.pit_limit
 	_end_pass(car)
 	car.held_time = 0.0
-	_log("pit_in", car.index, -1, "plan" if car.pit_planned else "call",
-		{"tire": Rules.TIRES[car.tire], "wear": snappedf(car.wear, 0.01), "position": car.position})
+	car.ask = {}
+	_log("pit_in", car.index, -1, "plan" if car.pit_planned else "call", {"tire": Rules.TIRES[car.tire],
+		"wear": snappedf(car.wear, 0.01), "used": snappedf(life_used(car), 0.01), "position": car.position})
 
 
 func _drive_pit_lane(car: Car) -> void:
@@ -779,6 +808,7 @@ func _drive_pit_lane(car: Car) -> void:
 				car.old_tire = car.tire
 				car.old_wear = car.wear
 				car.old_age = car.tire_age + 1
+			Radio.settle(self, car)
 			car.tire = car.pit_tire
 			car.pit_tire = -1
 			car.wear = 0.0
@@ -957,6 +987,7 @@ func state() -> Dictionary:
 			"fuel_margin_laps": car.fuel - maxf(0.0, laps - car.dist / track.length),
 			"trouble": car.trouble, "heat": car.heat, "mistake": car.delay > 0.0,
 			"passing_id": cars[car.passing].car_id if car.passing >= 0 else "",
+			"radio": Radio.waiting(self, car),
 		})
 		gap_before = gap
 	return {
@@ -974,6 +1005,12 @@ func _smooth_dist(car: Car, part: float) -> float:
 	var s := part * DT
 	var guess := car.from_dist + car.from_speed * s + (car.speed - car.from_speed) * s * s / (2.0 * DT)
 	return clampf(guess, car.from_dist, car.dist)
+
+
+## The share of a normal set's life a car has used, counting only distance. Any team can work this
+## out by watching, unlike the real wear.
+func life_used(car: Car) -> float:
+	return car.tire_m * Rules.wear_per_m(car.tire, track.tire_wear, track.race_m)
 
 
 func _wear_per_lap(car: Car) -> float:
@@ -995,6 +1032,13 @@ func suggest_plans(car_id: String) -> Array[Dictionary]:
 	return RacePlanner.suggest(track, laps, cars[_by_id[car_id]].wear_factor, wetness, pit_loss)
 
 
+## How often a driver has been right on the radio: {right, wrong}, before this race and in it so far.
+func radio_record(car_id: String) -> Dictionary:
+	var car := cars[_by_id[car_id]]
+	var before: Dictionary = setup["entries"][car.index]["driver"].get("radio", {})
+	return {"right": int(before.get("right", 0)) + car.radio_right, "wrong": int(before.get("wrong", 0)) + car.radio_wrong}
+
+
 func result() -> Dictionary:
 	var rows: Array[Dictionary] = []
 	var pole := ""
@@ -1013,6 +1057,8 @@ func result() -> Dictionary:
 			"status": "retired" if out else "finished", "laps": car.laps_done,
 			"time": car.finish_time, "best_lap": car.best_lap, "grid": car.grid,
 			"dnf": out, "dnf_cause": car.dnf_cause, "orders_against": car.orders_against, "stops": car.stops,
+			"radio_right": car.radio_right, "radio_wrong": car.radio_wrong,
+			"trust_change": clampf(car.trust_change, -Radio.TRUST_LIMIT, Radio.TRUST_LIMIT),
 		})
 	return {
 		"race_id": str(setup.get("race_id", "")), "track_id": track.id, "classification": rows,
@@ -1109,6 +1155,11 @@ static func setup_is_sound(value: Variant) -> bool:
 	return true
 
 
-## Brings a race saved by an older version up to date. Version 1 is the first, so nothing yet.
-static func migrate(d: Dictionary, _from_version: int) -> Dictionary:
+## Brings a race saved by an older version up to date, one version at a time.
+static func migrate(d: Dictionary, from_version: int) -> Dictionary:
+	if from_version < 2 and d.get("cars") is Array:
+		d = d.duplicate()
+		d["cars"] = d["cars"].map(func(car: Variant) -> Variant:
+			return car.merged(Car.ADDED_IN_2.duplicate(true)) if car is Dictionary else car)
+		d["version"] = 2
 	return d

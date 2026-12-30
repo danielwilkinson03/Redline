@@ -7,7 +7,7 @@ extends RefCounted
 ## Anything the player can do returns {ok, reason, ...}. Time passing returns a list of events:
 ## {type, team_id, text, data}.
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 ## Fields holding whole numbers, which JSON would otherwise turn into decimals.
 const WHOLE_NUMBERS := {
@@ -16,7 +16,7 @@ const WHOLE_NUMBERS := {
 	"week": true, "season": true, "next_id": true, "tier": true, "age": true, "patience": true,
 	"cooldown": true, "prospect_weeks": true, "races": true, "wins": true, "podiums": true, "hits": true,
 	"place": true, "workshop": true, "simulator": true, "test_lab": true, "academy": true,
-	"min_tier": true, "version": true,
+	"min_tier": true, "version": true, "right": true, "wrong": true, "n": true,
 }
 ## News every player hears about, whichever team it concerns.
 const PUBLIC_NEWS: Array[String] = ["driver_signed", "driver_retired"]
@@ -43,6 +43,7 @@ static func create(world_seed: int, series: Array, world: Dictionary = {}) -> Te
 		"player_team_id": "", "series": {}, "teams": {}, "drivers": {}, "staff": {},
 		"sponsor_book": [], "names": {},
 	}
+	w.state.merge(RivalRules.new_state_fields())
 	for entry: Dictionary in series:
 		w.state.series[entry.id] = {"tier": int(entry.tier), "races": int(entry.get("races", TeamBalance.DEFAULT_RACES[int(entry.tier)]))}
 	WorldSetup.fill(w, series, world)
@@ -157,7 +158,8 @@ func race_entries(for_team_ids: Array) -> Array:
 		var t := team(team_id)
 		for i in t.cars.size():
 			var d: Dictionary = state.drivers[t.cars[i].driver_id]
-			var who := {"id": d.id, "name": d.name, "code": d.code, "trust": d.trust, "honesty": d.honesty}
+			var who := {"id": d.id, "name": d.name, "code": d.code, "trust": d.trust, "honesty": d.honesty,
+				"radio": d.radio.duplicate()}
 			who.merge(d.skills)
 			var engineer := staff_in(t.id, "race_engineer")
 			var chief := staff_in(t.id, "crew_chief")
@@ -172,7 +174,7 @@ func race_entries(for_team_ids: Array) -> Array:
 					"pit_crew": crew_skill(t, staff_skill(t.id, "crew_chief")),
 					"engineer_trait": engineer.get("trait", ""), "chief_trait": chief.get("trait", ""),
 				},
-				"habits": t.habits.duplicate(),
+				"habits": t.habits.duplicate(), "style": RivalRules.STYLES.get(t.id, ""), "reads": RivalRules.reads(self, t),
 			})
 	return entries
 
@@ -215,6 +217,7 @@ func on_race_result(result: Dictionary, ctx: Dictionary = {}) -> Array:
 	for team_id: String in finishes:
 		team(team_id).season_races += 1
 		SponsorRules.after_race(self, team(team_id), finishes)
+	RivalRules.after_race(self, result)
 	return _take_events()
 
 
@@ -426,6 +429,11 @@ func driver_report(team_id: String, driver_id: String) -> Dictionary:
 	return {"overall": DriverRules.overall(d.skills), "potential": DriverRules.potential_range(self, team(team_id), d)}
 
 
+## What the player has noticed about a rival: {races, notes: [text], reads_you: text}.
+func rival_notes(team_id: String) -> Dictionary:
+	return RivalRules.notebook(self, team_id)
+
+
 ## Things worth the player's attention now: [{type, text, id}].
 func to_do(team_id: String) -> Array:
 	var t := team(team_id)
@@ -471,7 +479,20 @@ static func from_dict(saved: Dictionary) -> TeamWorld:
 	return w
 
 
-static func migrate(saved: Dictionary, _from_version: int) -> Dictionary:
+## Brings teams saved by an older version up to date, one version at a time.
+static func migrate(saved: Dictionary, from_version: int) -> Dictionary:
+	if from_version < 2:
+		saved.merge(RivalRules.new_state_fields())
+		for part: String in ["teams", "drivers"]:
+			if not saved.get(part) is Dictionary:
+				return saved  # damaged: validate() says so
+		for t: Variant in saved.teams.values():
+			if t is Dictionary:
+				t.merge(RivalRules.new_team_fields())
+		for d: Variant in saved.drivers.values():
+			if d is Dictionary and d.has_all(["id", "age", "honesty"]):
+				d.radio = RivalRules.past_record(d)
+		saved.version = 2
 	return saved
 
 

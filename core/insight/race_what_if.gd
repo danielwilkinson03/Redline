@@ -184,7 +184,7 @@ func _run(i: int, stops: Array, luck: int) -> int:
 	while not cancelled and not sim.is_finished() and not car.done and car.status != Car.Status.OUT:
 		while next < _rerun.calls.size() and _rerun.calls[next]["t"] <= sim.t:
 			var call_: Dictionary = _rerun.calls[next]["data"]
-			if call_["car_id"] != car.car_id or not call_["type"] in ["pit", "cancel_pit"]:
+			if call_["car_id"] != car.car_id or not _moves_a_stop(call_, car):
 				sim.command(call_)
 			next += 1
 		var lap := car.laps_done + 1
@@ -195,6 +195,13 @@ func _run(i: int, stops: Array, luck: int) -> int:
 					sim.command({"type": "pit", "car_id": car.car_id, "tire": stop["tire"], "crew": stop["crew"]})
 		sim.advance(RaceSim.DT)
 	return car.position
+
+
+## True for calls about when to stop, including the player's answer to a driver who asked about it.
+static func _moves_a_stop(call_: Dictionary, car: Car) -> bool:
+	if call_["type"] == "answer":
+		return not car.ask.get("kind", "") in ["release", "swap"]
+	return call_["type"] in ["pit", "cancel_pit"]
 
 
 static func _car(sim: RaceSim, car_id: String) -> Car:

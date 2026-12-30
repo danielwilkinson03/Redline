@@ -66,12 +66,14 @@ Every place on a lap is given in meters past the start line. Anything else the s
 - `laps`: chosen so a race at normal speed lasts 6 to 8 minutes
 
 ### entry
-One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, driver, car, crew, habits, grid?, start_tire?, setup?, plan?, practice?`
+One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, driver, car, crew, habits, style?, reads?, grid?, start_tire?, setup?, plan?, practice?`
 - `color`: the team's ribbon of light. `paint` and `trim`: the car's two body colors, made from `color` when missing.
-- `driver`: `id, name, code` (3 letters), `speed, tire_care, racecraft, wet, nerve, trust`
+- `driver`: `id, name, code` (3 letters), `speed, tire_care, racecraft, wet, nerve, trust`, and `honesty?` (how well they judge their tires; never shown) and `radio?` (`{right, wrong}`, the record the player sees)
 - `car`: `power, grip, cooling, reliability`
 - `crew`: `engineer` (how narrow the forecasts are), `pit_crew`, and `engineer_trait?` and `chief_trait?` from `data/staff.json`
-- `habits`: `rain_gamble, early_pit, aggression`, all 0 to 1, where 0.5 is neutral
+- `habits`: `rain_gamble, early_pit, aggression, team_orders?`, all 0 to 1, where 0.5 is neutral
+- `style`: a team's signature, such as `late_charge`. `core/race/race_rivals.gd` lists them.
+- `reads`: what a rival has learned about the player, `{sure, stop, rain}`: how sure it is (0 to 1), the share of a tire set the player usually uses, and how the player's rain stops turned out (-1 to 1)
 - `setup`: -1 to 1. `plan`: `[{lap, tire}]`
 - `practice`: practice runs spent on each topic, `{tires, rain, pit}`, up to 3 runs in all. Each run narrows that forecast and changes nothing else in the race.
 
@@ -84,6 +86,7 @@ One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, drive
 | `pit` | `tire`: `sprint`, `steady` or `wet`. `crew`: `careful` or `quick` |
 | `cancel_pit` | none |
 | `order` | `value`: `none`, `hold` or `let_by`. For `let_by`, `car_id` is the car that gives way |
+| `answer` | `value`: `agree` or `refuse`, to what the driver just asked. `tire?` and `crew?` when agreeing to stop |
 | `send` | Qualifying only. Sends the car out. `tire?`: picks the best one if left out |
 
 ### race_state
@@ -95,7 +98,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - `last_lap_s` and `best_lap_s` are 0 until the car has completed a lap.
 - `tire_laps_low` and `tire_laps_high`: the engineer's forecast of laps left. The true number stays inside `core/race`.
 
-- Extra fields for the screens. Race: `safety_car`, `pit_loss_s` (seconds a normal stop costs). Car: `pit_m` (distance along the pit lane, or -1), `pit_call` (tire waiting for the next stop, or empty), `fuel_margin_laps` (below 0 means short), `trouble`, `heat`, `mistake`, `passing_id`.
+- Extra fields for the screens. Race: `safety_car`, `pit_loss_s` (seconds a normal stop costs). Car: `pit_m` (distance along the pit lane, or -1), `pit_call` (tire waiting for the next stop, or empty), `fuel_margin_laps` (below 0 means short), `trouble`, `heat`, `mistake`, `passing_id`, `radio` (what the driver is asking, `{kind, other_id}`, or null. `kind` is as in the `radio` event).
 
 ### qualifying_state
 `t, duration, last_call_s, phase, rain, wetness, track_gain, cars_on_track, cars`
@@ -116,16 +119,19 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 | `rain_start`, `rain_stop`, `track_wet`, `track_dry` | Data: `wetness` |
 | `safety_car_out`, `safety_car_in` | Reason: `crash`, `mechanical` or `debris` |
 | `call` | The player's command, in data |
-| `pit_call` | A rival decided to stop. Reason: `tires`, `weather` or `safety_car` |
+| `pit_call` | A rival decided to stop. Reason: `tires`, `weather`, `safety_car` or `habits` (to stop before the player's car `other_id`, whose usual timing it knows) |
+| `rival_waits` | A rival put off its stop because it expects the player's car `other_id` to stop first |
 | `pit_planned` | A stop from the car's `plan` is due this lap. `cancel_pit` calls it off |
 | `plan_dropped` | A stop the player called replaced one planned for the next lap or two |
 | `pit_in`, `pit_stop`, `pit_out` | Data: position, tires, seconds stopped, time in the lane. A `pit_stop` with reason `crew_error` went wrong |
-| `order_refused`, `order_held` | A driver ignored `let_by`, or a faster one was held behind a teammate |
+| `order_refused`, `order_held`, `order_broken` | A driver ignored `let_by`, a faster one was held behind a teammate, or one stopped obeying `hold` |
+| `radio` | One of the player's drivers asks for something. Reason: `tires` (stop, they are worn), `stay` (not yet), `release` (let me past) or `swap` (why give up the place?) |
+| `radio_checked` | The old tires are off. Reason: `tires`, `stay` or `silent` (never warned). Data: `right`, `agreed`, and `laps` that were left when they spoke |
 | `sent_out`, `flying_lap`, `lap_set` | Qualifying |
 
 ### race_result
 `race_id, track_id, classification, pole_driver_id, fastest_lap_driver_id, events, lap_log, weather, wet?`
-- `classification`, winner first: `{position, car_id, team_id, driver_id, status, laps, time, best_lap, grid, dnf, dnf_cause, orders_against, points?}`
+- `classification`, winner first: `{position, car_id, team_id, driver_id, status, laps, time, best_lap, grid, dnf, dnf_cause, orders_against, radio_right?, radio_wrong?, trust_change?, points?}`
 - `lap_log`: one row per car per lap: `{car_id, lap, t, time, position, tire, tire_age, wear, pace, fuel, wetness, lost}`. `lost` is seconds lost to each cause that lap (`tires, surface, pace, fuel, traffic, mistake, trouble, pit, safety_car, setup`); below 0 is time gained.
 - `weather`: the real weather, `{showers: [{start, end, intensity}], start_wetness, drying_rate}`. Forecasts are made from it by adding honest uncertainty. Never show it before the race is over.
 - `wet`: true if tires had to cope with a wet track. Drivers learn wet driving from it.
@@ -146,6 +152,8 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - **Debrief:** `RaceDebrief.create(setup, result)`, with the exact setup the race started with, then `report()`. Each moment's `places` add up to the grid place minus the finish. "What if" answers re-run the race and take several seconds, so call `what_if.prepare()` and then `what_if.work_out(i)` for each question off the main thread, hand each result to `what_if.put()` on the main thread, and ask for `report()` again. This relies on every pit wall call going through `RaceSim.command()`.
 - **What-if replays:** `RaceReplay.create(setup, result)`, then `put(prepare())`, with `prepare()` off the main thread. If `works` is true, `start(lap)` gives a new `RaceSim` from the start of that lap, with the same weather and luck, and `compare(result)` sets its result beside the real one. `RaceRerun` repeats the player's calls and checks the match, for this and the debrief.
 - **Team:** a `TeamWorld` object from `core/team/team_world.gd`, made with `TeamWorld.create(seed, series, world)`. It holds every team, and every change goes through it. Screens may read the other rule files directly to preview a choice; `WhatIf` works out what one would do to the money and the team. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
+- **What teams learn:** `core/team/rival_rules.gd` reads each watched race for habits on both sides. `TeamWorld.rival_notes(team_id)` is the player's notebook on a rival, and `race_entries()` gives rivals their `reads`.
+- **Drivers on the radio:** `core/race/driver_radio.gd` decides what the player's drivers say. `RaceCalls` turns it into a question.
 - **Career:** `GameSession` in `core/career/game_session.gd` holds the `Career`, the `TeamWorld` and any live race, and is what `ui` talks to. `Career.phase` says what the player can do next. `start_live()` and `finish_live()` run a race weekend; `save()` and `resume()` keep it safe. `GameData.load_all()` reads `data/`.
 - **Quick results:** races the player doesn't watch are decided by `QuickRace` from the `rating` that `TeamWorld.race_entries()` adds to each entry.
 - **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.

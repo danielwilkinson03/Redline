@@ -70,10 +70,16 @@ func _person(d: Dictionary) -> Dictionary:
 	var p := {
 		"id": d.id, "name": d.name, "age": d.age, "summary": _summary(d), "helmet": Helmet.look_for(d.id),
 		"overall": report.overall, "best_high": maxf(report.overall, report.potential.high),
+		"radio_note": _radio_note(d),
 		"best_note": "Your scouts think %d to %d is possible." % [low, high] if high > low else "Your scouts think they are at their best.",
 	}
 	p.merge(d.skills)
 	return p
+
+
+func _radio_note(d: Dictionary) -> String:
+	var all: int = d.radio.right + d.radio.wrong
+	return "No calls yet" if all == 0 else "Right %d of %d times" % [d.radio.right, all]
 
 
 func _summary(d: Dictionary) -> String:
