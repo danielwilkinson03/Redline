@@ -15,10 +15,6 @@ uniform float beside_road = 0.0;
 varying vec3 world;
 varying vec3 facing;
 
-vec3 to_linear(vec3 c) {
-	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThan(c, vec3(0.04045))));
-}
-
 void vertex() {
 	int slot = int(UV.x + 0.5);
 	COLOR.rgb = to_linear(COLOR.rgb);

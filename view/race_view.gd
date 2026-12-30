@@ -25,7 +25,7 @@ const MAX_COVERED := 0.5
 ## within a shot, because resizing it scrambles the streaks.
 const RAIN_BOX := {"high": 160.0, "chase": 28.0, "pit": 28.0, "trackside": 45.0}
 const RAIN_STREAKS := 700
-## From higher than this, such as on the map, falling rain would be out of scale.
+## From higher than this, falling rain would be out of scale.
 const RAIN_VISIBLE_M := 320.0
 const TAP_REACH := 110.0
 const TAP_SLIP := 24.0
@@ -94,6 +94,8 @@ var _clouds := 0.0
 var _wetness := 0.0
 var _touches := {}
 var _tap_from := Vector2.INF
+## The car being tapped right now, while the screen is told about it.
+var _picked := ""
 var _last_tap := Vector2.INF
 var _last_tap_ms := 0
 
@@ -127,6 +129,7 @@ func _ready() -> void:
 
 ## Builds the track and cars for a race_setup. Call again to show a different race.
 func setup(race: Dictionary) -> void:
+	_show_day(false)
 	for old in _world.get_children():
 		_world.remove_child(old)
 		old.queue_free()
@@ -134,7 +137,7 @@ func setup(race: Dictionary) -> void:
 	_plain_track = null
 	_known_time = -1.0
 	_daylight = null
-	_by_day = false
+	_picked = ""
 	_was_whole = true
 	var places := CarPlaces.new(race)
 	_places = places
@@ -237,16 +240,18 @@ func show_events(events: Array) -> void:
 			_camera.look_closer()
 
 
-## In the view from above, this also centers the car if the player has zoomed in. Dragging
-## lets go of it again.
+## In the view from above, once zoomed in, this also keeps the car in the middle if the
+## player just tapped it or the view was already keeping up with a car. Otherwise the
+## player has dragged the view somewhere, and it stays there.
 func follow(car_id: String) -> void:
 	if _fleet != null and _fleet.has_car(car_id):
 		var overhead := _camera.overhead
-		if overhead.zoom > 0.0:
+		if overhead.zoom > 0.0 and (_camera.chasing or car_id == _picked):
 			_camera.chasing = true
 			var spot := _fleet.place_of(car_id).origin
 			overhead.go_to(overhead.zoom, Vector2(spot.x, spot.z))
 		_followed = car_id
+		_picked = ""
 
 
 func followed_car() -> String:
@@ -255,9 +260,10 @@ func followed_car() -> String:
 
 ## "overhead" is the usual view: the whole circuit from above, by day, with the cars as
 ## colored discs. The player can drag it, pinch it and double tap it. The others show the
-## race close up, at night: "auto", "high", "chase", "trackside" or "map".
+## race close up, at night: "auto", "high", "chase" or "trackside". "map", an older name for
+## the whole track, still works.
 func set_camera(mode: String) -> void:
-	_camera.set_mode(mode)
+	_camera.set_mode("overhead" if mode == "map" else mode)
 
 
 ## Zooms the view from above back out.
@@ -482,7 +488,9 @@ func _tap(at: Vector2) -> void:
 		return
 	var car := car_at(at)
 	if car != "":
+		_picked = car
 		car_tapped.emit(car)
+		_picked = ""
 
 
 ## Zooms in on the place, or on a car if one is there. When already zoomed in, zooms out.
@@ -491,10 +499,10 @@ func _double_tap(at: Vector2) -> void:
 	if overhead.zoom > 0.02:
 		show_whole_track()
 		return
-	overhead.go_to(DOUBLE_TAP_ZOOM, overhead.ground_under(at / size))
 	# The first of the two taps already told the screen which car it was.
-	if car_at(at) == _followed:
-		_camera.chasing = true
+	_camera.chasing = car_at(at) == _followed
+	var car := _fleet.place_of(_followed).origin
+	overhead.go_to(DOUBLE_TAP_ZOOM, Vector2(car.x, car.z) if _camera.chasing else overhead.ground_under(at / size))
 
 
 ## The car nearest a point in this view, or "" if none is within a thumb's reach.

@@ -13,6 +13,7 @@ uniform vec3 usual : source_color = vec3(0.2, 0.25, 0.2);
 varying vec3 world;
 
 void vertex() {
+	COLOR.rgb = to_linear(COLOR.rgb);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

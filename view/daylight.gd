@@ -23,6 +23,8 @@ const LIFT_M := 0.1
 const KERB_BEND := 0.004
 const PIECE_SAMPLES := 200
 const FAR_GROUND_M := 9000.0
+## Water wider than this reaches past anything the view can show.
+const SEA_M := 3000.0
 
 ## Two ground colors for each circuit, its kerbs, and its water if it isn't blue.
 const LOOKS := {
@@ -50,6 +52,10 @@ var _model: TrackModel
 var _course := Node3D.new()
 var _looks: Array[ShaderMaterial] = []
 var _water: ShaderMaterial
+## Whether water runs to the horizon, so no far ground is needed.
+var _sea := false
+## The lowest the land goes.
+var _lowest := INF
 ## Night pieces and the material each wears by day, or null for the ones hidden by day.
 var _swaps: Array[Array] = []
 var _shade := SubViewport.new()
@@ -71,10 +77,11 @@ func build(track_id: String, places: CarPlaces, model: TrackModel) -> void:
 	var pit := _look(COURSE_SHADER, shared, {"start_line": 0.0, "road_length": 100000.0})
 	_build_course(road, pit)
 	add_child(_course)
+	for point in places.road.points:
+		_lowest = minf(_lowest, point.y)
 	if model != null:
 		_dress(shared)
-	var has_water := _water != null
-	if not has_water:
+	if not _sea:
 		_build_far_ground(_look(GROUND_SHADER, shared, {"keep_hue": 0.0}))
 	_draw_shade(area)
 	show_day(false)
@@ -126,8 +133,10 @@ func _dress(shared: Dictionary) -> void:
 			if _water == null:
 				_water = _look(WATER_SHADER, shared, {})
 			_swaps.append([piece, _water])
+			_sea = _sea or piece.get_aabb().size.x > SEA_M
 		elif title.begins_with("ground_"):
 			_swaps.append([piece, ground])
+			_lowest = minf(_lowest, (piece.transform * piece.get_aabb()).position.y)
 			var colors: PackedColorArray = (piece as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 			for i in range(0, colors.size(), 50):
 				usual += Vector3(colors[i].r, colors[i].g, colors[i].b)
@@ -208,10 +217,7 @@ func _build_far_ground(look: Material) -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * FAR_GROUND_M
 	var middle := _area().get_center()
-	var low := INF
-	for point in _places.road.points:
-		low = minf(low, point.y)
-	_add_mesh(plane, look).position = Vector3(middle.x, low - 2.5, middle.y)
+	_add_mesh(plane, look).position = Vector3(middle.x, _lowest - 1.0, middle.y)
 
 
 func _area() -> Rect2:

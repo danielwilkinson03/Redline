@@ -13,6 +13,11 @@ uniform float cloud = 0.0;
 
 const vec3 SUN = vec3(-0.48, 0.76, -0.43);
 
+// Vertex colors arrive as they were painted, not as light.
+vec3 to_linear(vec3 c) {
+	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThan(c, vec3(0.04045))));
+}
+
 float shade_at(vec3 world) {
 	vec2 spot = (world.xz - shade_area.xy) / shade_area.zw;
 	vec2 inside = step(vec2(0.0), spot) * step(spot, vec2(1.0));

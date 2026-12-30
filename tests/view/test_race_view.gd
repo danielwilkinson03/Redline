@@ -117,18 +117,6 @@ func test_a_race_can_be_set_up_before_it_is_on_screen() -> void:
 	check(_camera().global_transform.is_finite(), "the camera is broken")
 
 
-func test_the_map_stays_in_view_when_zoomed_out() -> void:
-	for id: String in ["longfall", "swiftwater_mile"]:
-		var race := SampleRace.new(SampleRace.real_track(id))
-		_open(race)
-		_view.covered_top = 330.0
-		_view.set_camera("map")
-		_camera().zoom = RaceCamera.ZOOM_MAX
-		_view.show_state_after(race.state(10.0), FRAME)
-		check(_camera().global_position.y < _camera().far * 0.9, "%s is beyond the camera's reach" % id)
-		_view.free()
-
-
 func test_a_car_stops_at_its_own_garage() -> void:
 	var race := SampleRace.new(SampleRace.real_track("cinder_quay"))
 	var places := CarPlaces.new(race.setup)
@@ -274,6 +262,56 @@ func test_following_from_above_centers_the_car_until_dragged() -> void:
 	_drag(0, Vector2(700, 700))
 	check(not _camera().chasing, "a drag should let go of the car")
 	_touch(0, Vector2(700, 700), false)
+	# The race screen picks a car by itself when a question comes up about it.
+	_view.follow(race.setup["entries"][1]["car_id"])
+	check(not _camera().chasing, "only a tap should move a view the player has dragged")
+	_view.car_tapped.connect(_view.follow)
+	_view.show_state_after(race.state(33.0), FRAME)
+	_view.call("_tap", _on_screen(_fleet().place_of(car).origin))
+	check(_camera().chasing and _view.followed_car() == car, "a tap should follow the car")
+
+
+func test_the_old_map_camera_shows_the_view_from_above() -> void:
+	_open(SampleRace.new())
+	_view.set_camera("chase")
+	_view.set_camera("map")
+	check_equal(_camera().mode(), "overhead")
+
+
+func test_a_double_tap_glides_instead_of_jumping() -> void:
+	var race := SampleRace.new(SampleRace.real_track("cinder_quay"))
+	_open(race)
+	_view.show_state_after(race.state(30.0), FRAME)
+	var spot := _on_screen(_fleet().place_of(_view.followed_car()).origin) + Vector2(60, 60)
+	var before := _camera().overhead.ground_under(Vector2(0.5, 0.5))
+	_view.call("_double_tap", spot)
+	_view.show_state_after(race.state(30.0), 0.0001)
+	var moved := _camera().overhead.ground_under(Vector2(0.5, 0.5)).distance_to(before)
+	check(moved < 2.0, "the picture jumped %.0f m" % moved)
+
+
+func test_nothing_covers_the_low_ground_by_day() -> void:
+	for id: String in ["thimble_ring", "stannick_quarry", "kestrel_downs", "hollin_cut"]:
+		_open(SampleRace.new(SampleRace.real_track(id)))
+		var far: MeshInstance3D = null
+		for piece: MeshInstance3D in (_view.get("_daylight") as Node).find_children("*", "MeshInstance3D", true, false):
+			if piece.mesh is PlaneMesh:
+				far = piece
+		check(far != null, "%s has no ground past its edge" % id)
+		for piece: MeshInstance3D in (_view.get("_made_track") as Node).find_children("ground_*", "MeshInstance3D", true, false):
+			check(far == null or piece.get_aabb().position.y > far.position.y, "%s is buried" % id)
+		_view.free()
+
+
+func test_a_second_race_starts_clean_after_changing_camera() -> void:
+	var race := SampleRace.new(SampleRace.real_track("cinder_quay"))
+	_open(race)
+	_view.show_state_after(race.state(5.0), FRAME)
+	_view.set_camera("chase")
+	_view.setup(race.setup)
+	_view.show_state_after(race.state(5.0), FRAME)
+	check((_view.get("_picture") as TextureRect).material == null, "the miniature blur was left on")
+	check((_view.get("_environment") as Environment).fog_enabled, "the night haze is missing")
 
 
 func test_every_track_has_its_own_daytime_colors() -> void:
