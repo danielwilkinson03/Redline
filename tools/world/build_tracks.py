@@ -20,10 +20,10 @@ from track_specs import TRACKS  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[2] / "data" / "tracks"
 TARGET_SPACING = 8.0
-MIN_RADIUS = 12.0
+MIN_RADIUS = 18.0
 MIN_GAP = 45.0  # nearest two different parts of a track may come, centre to centre
 MAX_SLOPE = 0.12
-PIT_RAMP = 70.0
+PIT_RAMP = 50.0
 GRID_CARS = 20
 
 
@@ -176,6 +176,10 @@ def build(spec):
         zones.append({"start_m": round((entry - before) % length, 1),
                       "end_m": round((entry + after) % length, 1), "ease": how})
 
+    # Landmarks may be placed by share of the lap instead of metres.
+    marks = [{"name": m["name"], "at_m": m.get("at_m") or round(length * m["lap_share"], 1),
+              "side": m["side"], "offset_m": m["offset_m"]} for m in spec["scenery"]["landmarks"]]
+
     track = {"format": 1}
     for key in ("id", "name", "place", "blurb", "strategy", "series_ids", "race_laps"):
         track[key] = spec[key]
@@ -187,7 +191,7 @@ def build(spec):
         "pit_lane": pit_lane(spec, line, dist),
         "demands": spec["demands"], "safety_car_chance": spec["safety_car_chance"],
         "surface": spec["surface"], "weather": spec["weather"],
-        "scenery": spec["scenery"], "points": points})
+        "scenery": dict(spec["scenery"], landmarks=marks), "points": points})
     check(track)
     return track
 
@@ -235,6 +239,8 @@ def pit_lane(spec, line, dist):
 def check(t):
     """Refuse to write a track that would break the race or the 3D model."""
     bad = []
+    if not 24000 <= t["length_m"] * t["race_laps"] <= 29500 or t["race_laps"] < 10:
+        bad.append("race distance should be 24 to 29.5 km over at least 10 laps")
     pts, length, step = t["points"], t["length_m"], t["spacing_m"]
     n = len(pts)
     for c in t["corners"]:
@@ -255,8 +261,8 @@ def check(t):
     if pit["box_first_m"] < PIT_RAMP + 10 or \
             pit["box_first_m"] + 9 * pit["box_gap_m"] > pit["length_m"] - PIT_RAMP - 10:
         bad.append("pit boxes do not fit on the straight part of the pit lane")
-    if pit["length_m"] < 450:
-        bad.append("pit lane is shorter than 450 m")
+    if not 280 <= pit["length_m"] <= 650:
+        bad.append("pit lane should be 280 to 650 m long")
     boxes_s = pit["entry_m"] + pit["box_first_m"] - 20, \
         pit["entry_m"] + pit["box_first_m"] + 9 * pit["box_gap_m"] + 20
     for c in t["corners"]:

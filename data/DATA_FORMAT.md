@@ -2,6 +2,7 @@
 
 JSON files under `data/`, read-only at run time. SI units unless the key says otherwise.
 Ids are lower snake_case strings and never change once merged, because saved games point at them.
+Track files are generated: edit `tools/world/track_specs.py`, then run `python3 tools/world/build_tracks.py`.
 Every file starts `{"format": 1, ...}`. Ratings are integers 0 to 100 (50 = average for the whole game world).
 Season state (points, money, morale, current contracts) is NOT here: it belongs to the save.
 
@@ -32,7 +33,7 @@ Coordinates are Godot's: metres, right-handed, x = east, y = up, z = south. The 
 - `safety_car_chance`: 0..1 per race
 - `surface`: {`grip`, `evolution` (grip gained over a weekend), `wet_grip`, `drying_rate`} multipliers
 - `weather`: {`air_temp_c`: [low, high], `rain_chance` 0..1 per race, `changeability` 0..1, `rain_intensity`: [low, high] 0..1, `forecast_error` multiplier}
-- `race_laps`
+- `race_laps`: races run in real time, so every lap is 1.7 to 2.95 km and every race 24 to 29.5 km, about 6 to 8 minutes
 - `series_ids`: which series can visit. Foundry has 8 tracks, Meridian 10, World Title 12; 16 tracks in all, some shared.
 - `scenery`: {`setting`, `palette`: [hex...], `landmarks`: [{`name`, `at_m`, `side`, `offset_m`}]} hints for the 3D view
 
