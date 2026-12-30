@@ -1,0 +1,223 @@
+class_name Guide
+## Plain explanations of every term and choice, for the "?" button. Help finds the ones to
+## offer by looking for `words` in what is on the screen, so screens need no wiring.
+##
+## Each topic: title, group, text, and words, a pattern that matches whole words in any case.
+## on: the only screens where the words mean this. Left out, they mean it everywhere.
+## Say only what the rules really do. Numbers that can change belong on the screen, not here.
+
+const GROUPS: Array[String] = ["During the race", "Before the race", "The car", "Drivers", "The team", "The season"]
+
+const ABOUT := {
+	"home": "Your team between races: the next track, anything that needs an answer, and how the season is going.",
+	"drivers": "The two people in your cars, and everyone you could hire instead.",
+	"car": "Your car against your rivals'. Build new parts here, and choose which car runs them.",
+	"staff": "Three people who make your forecasts, your parts and your pit stops better.",
+	"base": "Four buildings that pay off slowly, over seasons.",
+	"sponsors": "Companies that pay for space on your car.",
+	"money": "What comes in, what goes out, and where the season is likely to leave you.",
+	"calendar": "Every race this season, and what has changed in the rules.",
+	"standings": "Points so far, for teams and for drivers.",
+	"prep": "Three steps before the race: learn the track, set up each car, and choose when to stop for tires.",
+	"qualifying": "One fast lap for each car decides where it starts the race.",
+	"race": "The pit wall. The cars drive themselves. You choose how hard they push, when they stop, and on which tires.",
+	"debrief": "What won and lost places, so the next race goes better.",
+	"season_end": "Where everyone finished, and what changes next season.",
+	"new_career": "Pick a team to run. A weaker team is a harder start.",
+	"job_offers": "Your team ran out of money. Your career goes on with one of these.",
+	"settings": "Sound, text size and help. Changes are kept straight away.",
+}
+
+const TOPICS := {
+	# --- During the race ---
+	"pace": {"group": "During the race", "title": "Save, Steady or Attack", "on": ["race"], "words": "attack|attacking|save|saving|spare the tires|hold the plan",
+		"text": "How hard the driver pushes. Attack is faster, but wears tires, burns fuel and brings more mistakes and breakdowns. Save is slower and gentler on everything. Steady sits between them. Change it as often as you like."},
+	"tires": {"group": "During the race", "title": "Sprint, Steady and Wet tires", "on": ["prep", "race"], "words": "sprint|tires|tire",
+		"text": "Sprint tires are the fastest when new, but wear out first. Steady tires are slower at first and last about half as long again. Wet tires are for a wet track. On a dry one they are slow and wear out quickly."},
+	"tire_life": {"group": "During the race", "title": "Laps left", "on": ["prep", "race"], "words": "laps? left|worn out|\\d+ to \\d+ laps|\\d+ laps",
+		"text": "Your engineer's guess at how long tires will last. A tire slows a little every lap, then a lot once it is nearly finished. The aim is to stop just before that."},
+	"ticks": {"group": "During the race", "title": "Solid and hollow ticks", "on": ["race", "car", "drivers"], "words": "laps left|hollow ticks|is possible|overall",
+		"text": "Solid ticks are certain. Hollow ticks are a guess: the true answer is somewhere among them. Few hollow ticks means your people are fairly sure."},
+	"fuel": {"group": "During the race", "title": "Fuel", "words": "fuel|fuel use",
+		"text": "In a race, the number is how many laps of fuel you have to spare. Below zero, the car will have to slow down before the end. Driving on Save uses less. There is no refueling at a stop."},
+	"timing": {"group": "During the race", "title": "The list of cars", "on": ["race"], "words": "P\\d+|\\+\\d+\\.\\d|leader|pits",
+		"text": "The cars just ahead of and behind yours, in race order. P5 means 5th place. +1.4 means that car is 1.4 seconds behind the one in front of it. The mark shows which tires it is on."},
+	"pit": {"group": "During the race", "title": "Pit stop", "on": ["race", "prep", "debrief"], "words": "pit|pits|pitted|pit stop|stops?|stopped",
+		"text": "The car leaves the track, gets new tires and comes back. That costs time and usually some places, but fresh tires are faster. Stop too early and they may not last to the end. Too late and you crawl on worn ones."},
+	"rejoin": {"group": "During the race", "title": "Back out in 8th", "on": ["race"], "words": "back out|no one else stops",
+		"text": "Where your car would be after a stop, if no other car stopped. Rivals who still have to stop will drop back later, so losing places now can be worth it."},
+	"pit_crew": {"group": "During the race", "title": "Careful or Quick stop", "on": ["race"], "words": "careful|quick|pit crew",
+		"text": "Quick saves under a second, but goes wrong far more often, and a stop that goes wrong costs much more than it saves. A better crew chief makes both kinds faster and safer."},
+	"orders": {"group": "During the race", "title": "Team orders", "on": ["race", "drivers"], "words": "orders|hold position|race freely|let .+ by|ordering",
+		"text": "Tell your two cars whether to fight each other. Useful when one is faster, or on fresher tires. A driver asked to give up a place may refuse, and drivers held back or moved aside trust you less afterwards."},
+	"safety_car": {"group": "During the race", "title": "Safety car", "words": "safety car",
+		"text": "After a crash or debris, every car slows down and closes up behind the safety car, and nobody may pass. A pit stop costs much less time while it is out."},
+	"rain": {"group": "During the race", "title": "Rain", "on": ["prep", "race", "qualifying", "debrief"], "words": "rain|raining|damp|wet track|dry|shower",
+		"text": "Dry tires slide more and more as the track gets wet, and wet tires suffer as it dries. The forecast is a range because nobody knows for sure. A better race engineer narrows it."},
+	"radio": {"group": "During the race", "title": "Questions on the radio", "on": ["race"], "words": "on the radio",
+		"text": "A moment that needs your decision. The race slows while you think, unless you turned that off in Settings. If you don't answer, the car carries on with whatever was already planned."},
+	"race_buttons": {"group": "During the race", "title": "Speed, pause and camera", "on": ["race"], "words": "[124]x",
+		"text": "1x, 2x and 4x change how fast the race runs. The two bars pause it. The small screen changes the camera. Tap a car on the track to follow it."},
+
+	# --- Before the race ---
+	"passing": {"group": "Before the race", "title": "Passing and traffic", "on": ["prep", "race", "calendar", "home", "debrief"], "words": "passing|traffic|to pass|passed|cars to pass",
+		"text": "A car stuck behind a slower one loses time. Each track has only a few good places to pass. Where passing is hard, a good starting place and staying ahead matter more than fresh tires."},
+	"what_counts": {"group": "Before the race", "title": "What counts", "on": ["prep"], "words": "what counts|power|power and grip",
+		"text": "What this track rewards. Power means long straights, where a strong engine helps. Grip means corners matter more. A setup that matches is faster."},
+	"tire_wear": {"group": "Before the race", "title": "Tire wear", "on": ["prep"], "words": "tire wear",
+		"text": "How quickly this track uses up tires. High wear means shorter runs, so Steady tires or an extra stop look better."},
+	"setup": {"group": "Before the race", "title": "Corners, Balanced or Straights", "on": ["prep"], "words": "setup|corners|balanced|straights",
+		"text": "How the car is adjusted for this track. Look at What counts on the Track page: pick Corners for grip, Straights for power, and Balanced if you are unsure or it may rain. It is fixed after qualifying."},
+	"plan": {"group": "Before the race", "title": "The plan", "on": ["prep"], "words": "plan|plans|one stop|two stops|three stops|no stops|wait for rain",
+		"text": "When the car will stop and which tires it gets. More stops mean fresher tires, but each one costs time and puts slower cars in your way. Nothing is final: you can change or cancel a stop during the race."},
+	"engine_heat": {"group": "Before the race", "title": "Engine heat", "on": ["prep"], "words": "engine heat",
+		"text": "This track runs engines hot. A hot engine is more likely to fail. Better cooling helps, and so does not attacking for the whole race."},
+	"strain": {"group": "Before the race", "title": "Strain on the car", "on": ["prep"], "words": "strain on the car",
+		"text": "This track breaks more cars than most. Reliable, proven parts matter more here."},
+	"grid": {"group": "Before the race", "title": "Qualifying and the grid", "on": ["qualifying", "prep", "debrief"], "words": "qualifying|grid|starts|started",
+		"text": "Before the race, every car tries to set one fast lap. The fastest starts at the front. That starting order is called the grid."},
+	"windows": {"group": "Before the race", "title": "Early, Middle or Late", "on": ["qualifying"], "words": "early|middle|late",
+		"text": "When the car goes out for its fast lap. The track gets quicker as more cars drive on it, so Late is usually best. The risk is rain arriving first. You can split your cars to be safe."},
+
+	# --- The car ---
+	"power": {"group": "The car", "title": "Power", "on": ["car", "new_career", "staff", "base"], "words": "power|engine|engines",
+		"text": "Speed on the straights. It comes from the engine, and counts most on tracks with long straights."},
+	"grip": {"group": "The car", "title": "Grip", "on": ["car", "new_career", "staff"], "words": "grip|wings and floor",
+		"text": "Speed through the corners. It comes from the wings and floor, and counts most on twisty tracks."},
+	"cooling": {"group": "The car", "title": "Cooling", "on": ["car", "new_career", "staff"], "words": "cooling|radiators",
+		"text": "Keeps the engine from overheating, which makes breakdowns less likely. It matters most on hot tracks and when you attack or follow closely."},
+	"reliability": {"group": "The car", "title": "Reliability", "on": ["car", "new_career", "staff"], "words": "reliability|gearbox",
+		"text": "How likely the car is to finish. A breakdown can slow the car or end its race."},
+	"rivals": {"group": "The car", "title": "The number in brackets", "on": ["car"], "words": "in brackets|\\d+ \\(\\d+\\)",
+		"text": "The average of the teams you race against. If yours is lower, you are slower there than most. Out of 100, higher is better."},
+	"way": {"group": "The car", "title": "Careful or Bold", "on": ["car"], "words": "careful|bold",
+		"text": "Careful gives a gain you can count on. Bold costs more and may gain a lot more or rather less, and the part starts out less proven, so it breaks more often at first."},
+	"proven": {"group": "The car", "title": "Proven parts", "on": ["car", "base"], "words": "proven|proved|unproven|proves",
+		"text": "A new part is faster but makes the car less reliable until its faults are found. Racing it proves it, and so does time in the test lab. You can keep an old part on the car until the new one is ready."},
+	"fitting": {"group": "The car", "title": "Fitting parts", "on": ["car"], "words": "parts|spare|on this car|on the other car",
+		"text": "Each car can run different parts, and changing them is free. A new part does nothing until you fit it. You could try one on a single car first."},
+
+	# --- Drivers ---
+	"overall": {"group": "Drivers", "title": "Overall", "on": ["drivers"], "words": "overall",
+		"text": "All five skills in one number, out of 100. Speed counts for the most."},
+	"speed": {"group": "Drivers", "title": "Speed", "on": ["drivers"], "words": "speed|fast",
+		"text": "How quick the driver is over a lap when nothing gets in the way."},
+	"tire_care": {"group": "Drivers", "title": "Tire care", "on": ["drivers", "prep"], "words": "tire care|(easy|hard|gentle) on tires",
+		"text": "How gently the driver treats tires. Good tire care means longer runs, so fewer stops become possible."},
+	"racecraft": {"group": "Drivers", "title": "Racecraft", "on": ["drivers", "prep", "debrief"], "words": "racecraft|hard to pass|good at passing|struggles to pass",
+		"text": "Skill at passing, and at keeping others behind. It matters most when you start further back."},
+	"wet_skill": {"group": "Drivers", "title": "Wet skill", "on": ["drivers", "prep"], "words": "wet skill|in the rain",
+		"text": "How well the driver copes with a wet track: quicker, and with fewer mistakes."},
+	"nerve": {"group": "Drivers", "title": "Nerve", "on": ["drivers", "prep"], "words": "nerve|under pressure|makes mistakes",
+		"text": "Staying calm. A driver with good nerve makes fewer mistakes, above all with a rival close behind."},
+	"trust": {"group": "Drivers", "title": "Trust", "words": "trust",
+		"text": "How much the driver believes in you. Better results than expected raise it. Breakdowns and orders to give way lower it. A driver who trusts you obeys orders more often and asks for less pay."},
+	"training": {"group": "Drivers", "title": "Training", "on": ["drivers", "base"], "words": "training|learn|learns|evenly|work on",
+		"text": "Drivers improve a little every week, young ones fastest. Pick one skill and it grows faster while the others grow a bit slower. It is free, and you can change it any time."},
+	"potential": {"group": "Drivers", "title": "How good they could become", "on": ["drivers"], "words": "scouts|is possible|at their best",
+		"text": "Your scouts' guess at the driver's best ever rating. Young drivers can get close to it with time and racing. Older drivers slowly lose speed."},
+	"talks": {"group": "Drivers", "title": "Contract talks", "on": ["drivers", "home"], "words": "talks|offer|say yes|asks|asked",
+		"text": "Offer what they ask and they accept. Offer less and they may refuse, and after a few refusals they stop talking for some weeks. Opening talks costs nothing."},
+	"contract": {"group": "Drivers", "title": "Contracts", "on": ["drivers", "staff", "home"], "words": "contract|deal|\\d seasons?|more seasons?",
+		"text": "How long someone is yours. When it ends, they can leave for another team. Longer deals keep good people, but ending one early costs money."},
+	"number_one": {"group": "Drivers", "title": "Number one status", "on": ["drivers"], "words": "number one",
+		"text": "A promise that this driver comes first. They accept less pay, but ordering them to let your other car by then hurts their trust twice as much."},
+	"fee": {"group": "Drivers", "title": "Paying their team", "on": ["drivers"], "words": "to their team|takes the seat|paid now to",
+		"text": "A driver under contract must be bought out of it, and so must a driver of yours who loses a seat early. You pay that once, on top of the wages."},
+	"when_start": {"group": "Drivers", "title": "Race now or next season", "on": ["drivers"], "words": "race now|next season|starting",
+		"text": "Race now lists people who can take a seat straight away. Next season is for deals that begin when this season is over."},
+
+	# --- The team ---
+	"money": {"group": "The team", "title": "Your money", "words": "-?\\$[\\d.]+[kM]?",
+		"text": "Wages and bills go out every week. Sponsors and prizes come in when you race. If the team stays deep in debt for six weeks in a row, you lose it."},
+	"effect": {"group": "The team", "title": "Likely at season's end", "words": "season's end|money left after this",
+		"text": "Where your money should be after the last race, with and without the choice you are looking at. It counts typical prizes, so good results leave you better off. Red means you would end in debt."},
+	"loan": {"group": "The team", "title": "Loan", "on": ["money"], "words": "loan|borrow|repay",
+		"text": "Money now, paid back a little each week with interest. Good for something that earns more than the loan costs. Risky if you are already losing money every week."},
+	"sponsor": {"group": "The team", "title": "Steady deals and bonus deals", "on": ["sponsors", "home", "money"], "words": "sponsors?|bonus|steady deal|whatever happens|main|left side|right side",
+		"text": "A steady deal pays the same every race. A bonus deal pays less, plus extra when you reach its target. Take the bonus only if your team can really do it. A deal lasts for the season."},
+	"on_paper": {"group": "The team", "title": "On paper", "words": "on paper|strength",
+		"text": "Where your cars and drivers rank in your series before any racing. Luck and good decisions can beat it."},
+	"race_engineer": {"group": "The team", "title": "Race engineer", "words": "race engineer|forecast skill",
+		"text": "Predicts rain and tire life for you. A better one is more certain, so your decisions in the race are easier."},
+	"designer": {"group": "The team", "title": "Designer", "words": "designer|designs",
+		"text": "Designs new parts. A better one gains more from each part and finishes sooner. Many are strongest in one area of the car."},
+	"crew_chief": {"group": "The team", "title": "Crew chief", "words": "crew chief|pit crew",
+		"text": "Runs the people who change your tires. A better one means faster stops and fewer that go wrong."},
+	"workshop": {"group": "The team", "title": "Workshop", "words": "workshop|parts at once",
+		"text": "Builds parts for the car. A bigger one is faster, gets more out of each part, and in time builds two at once."},
+	"simulator": {"group": "The team", "title": "Simulator", "words": "simulator",
+		"text": "Drivers practice here between races, so they improve faster. It also helps your engineer's forecasts."},
+	"test_lab": {"group": "The team", "title": "Test lab", "words": "test lab|the lab|testing",
+		"text": "Finds a new part's faults without racing it. Put one part in at a time. It costs a little each week."},
+	"academy": {"group": "The team", "title": "Driver academy", "words": "academy|young driver|young drivers",
+		"text": "Finds and trains young drivers. They cost little, learn quickly, and can take a race seat when they are good enough. A patient way to a great driver."},
+	"upkeep": {"group": "The team", "title": "Upkeep", "words": "upkeep|buildings",
+		"text": "What a building costs to keep open, every season, for as long as you have it. Bigger buildings cost more."},
+
+	# --- The season ---
+	"week": {"group": "The season", "title": "Next week", "on": ["home", "car", "base", "calendar"], "words": "next week|race week|weeks?",
+		"text": "Time only moves when you press the button. Each week parts get built, drivers train and bills are paid. In a race week the button takes you to the track."},
+	"series": {"group": "The season", "title": "The three series", "words": "foundry cup|meridian series|world title|series|round \\d+",
+		"text": "You start in the Foundry Cup. Above it is the Meridian Series, and at the top the Redline World Title. Each step up has faster rivals and more money."},
+	"promotion": {"group": "The season", "title": "Moving up and down", "words": "promotion|promoted|moves? up|drops?|title",
+		"text": "At the end of the season the best two teams in a series move up, and the last two move down. Nobody drops out of the lowest series, and in the top one the winner takes the title."},
+	"points": {"group": "The season", "title": "Points", "words": "points?|standings",
+		"text": "The higher a car finishes, the more points it earns. A car that doesn't finish gets none. Both of your cars score for the team."},
+	"rules": {"group": "The season", "title": "Rule changes", "words": "rules?|new rule|this season:",
+		"text": "Every new season changes one rule about the cars, and teams that were strongest in that area lose the most. It is announced during the season before, so you can build for it."},
+	"decided": {"group": "The season", "title": "What decided it", "on": ["debrief"], "words": "what decided it",
+		"text": "The moments that mattered most. +2 means two places won, and a red number means places lost. Look for the ones you could have changed."},
+	"lines": {"group": "The season", "title": "The lines", "on": ["debrief", "home"], "words": "1st",
+		"text": "Your place over time. Higher is better. A sudden drop in a race is often a pit stop, and the line climbs back as the others stop too."},
+	"tips": {"group": "The season", "title": "Tips for new players", "on": ["settings"], "words": "tips for new players",
+		"text": "Short cards that explain your first week and first race while you make the real choices. Turn them off and on here. Turning them on starts them again from the beginning."},
+	"slow": {"group": "The season", "title": "Slow down for decisions", "on": ["settings"], "words": "slow down for decisions",
+		"text": "When your driver asks something, or you open the pit stop panel, the race almost stops so you have time to think. Turn it off for a tougher game."},
+}
+
+static var _patterns := {}
+
+
+## The topics for everything written inside a control, in the order it appears.
+static func find(root: Node, screen_id: String) -> Array[String]:
+	var found: Array[String] = []
+	for words in _written(root):
+		for id in explains(words, screen_id):
+			if id not in found:
+				found.append(id)
+	return found
+
+
+## The topics that explain these words on this screen.
+static func explains(words: String, screen_id: String) -> Array[String]:
+	var found: Array[String] = []
+	for id: String in TOPICS:
+		var topic: Dictionary = TOPICS[id]
+		if topic.has("on") and screen_id not in topic.on:
+			continue
+		if not _patterns.has(id):
+			# (?<!\w) rather than \b, so a pattern may begin with a sign such as $ or +.
+			_patterns[id] = RegEx.create_from_string("(?i)(?<!\\w)(?:%s)(?!\\w)" % topic.words)
+		if _patterns[id].search(words) != null:
+			found.append(id)
+	return found
+
+
+static func in_group(group: String) -> Array[String]:
+	var found: Array[String] = []
+	for id: String in TOPICS:
+		if TOPICS[id].group == group:
+			found.append(id)
+	return found
+
+
+static func _written(node: Node) -> Array[String]:
+	var found: Array[String] = []
+	if node is CanvasItem and not node.is_visible_in_tree():
+		return found
+	if node is Label and node.text != "":
+		found.append(node.text)
+	for child in node.get_children():
+		found.append_array(_written(child))
+	return found
