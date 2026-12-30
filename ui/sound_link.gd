@@ -3,12 +3,17 @@ class_name UiSound
 ## as in tests of a single screen.
 
 
+## How many sounds have been asked for. Lets a button tell whether its press already made one.
+static var asked := 0
+
+
 static func _sound() -> Node:
 	var loop := Engine.get_main_loop() as SceneTree
 	return loop.root.get_node_or_null("Sound") if loop != null else null
 
 
 static func play(effect: String) -> void:
+	asked += 1
 	var s := _sound()
 	if s != null and s.has_method("play"):
 		s.call("play", StringName(effect))
