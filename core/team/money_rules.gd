@@ -3,6 +3,10 @@ extends RefCounted
 ## Paying, earning, borrowing and going broke.
 
 
+## How often a bold sponsor's target is counted on, in the middle forecast.
+const BONUS_ODDS := 0.45
+
+
 static func book(team: Dictionary, amount: int, category: String) -> void:
 	team.money += amount
 	team.ledger[category] = team.ledger.get(category, 0) + amount
@@ -65,14 +69,29 @@ static func is_broke(team: Dictionary) -> bool:
 	return team.debt_weeks >= TeamBalance.DEBT_WEEKS
 
 
+## What a new loan would bring and cost: {amount, owed, weekly}.
+static func loan_terms(w: TeamWorld, team: Dictionary) -> Dictionary:
+	var amount := TeamBalance.money(TeamBalance.LOAN_SIZE, team.tier)
+	var owed := int(round(amount * (1.0 + TeamBalance.LOAN_INTEREST)))
+	return {"amount": amount, "owed": owed, "weekly": int(ceil(owed / float(w.season_weeks())))}
+
+
 static func take_loan(w: TeamWorld, team: Dictionary) -> Dictionary:
 	if team.loan > 0:
 		return w.refuse("Pay off the current loan first.")
-	var amount := TeamBalance.money(TeamBalance.LOAN_SIZE, team.tier)
-	team.loan = int(round(amount * (1.0 + TeamBalance.LOAN_INTEREST)))
-	team.loan_weekly = int(ceil(team.loan / float(w.season_weeks())))
-	book(team, amount, "loan")
-	return {"ok": true, "amount": amount, "owed": team.loan, "weekly": team.loan_weekly}
+	var terms := loan_terms(w, team)
+	team.loan = terms.owed
+	team.loan_weekly = terms.weekly
+	book(team, terms.amount, "loan")
+	return {"ok": true, "amount": terms.amount, "owed": terms.owed, "weekly": terms.weekly}
+
+
+## What is still to pay this season to finish testing a design. 0 for "".
+static func testing_bill(w: TeamWorld, team: Dictionary, design_id: String) -> int:
+	if not team.designs.has(design_id):
+		return 0
+	var test := CarRules.testing(team, team.designs[design_id])
+	return test.weekly * mini(test.weeks, maxi(0, w.season_weeks() - w.week()))
 
 
 ## What the balance is likely to be when the season ends, before final prize money.
@@ -97,11 +116,11 @@ static func forecast(w: TeamWorld, team: Dictionary) -> Dictionary:
 			# Season targets pay at the end, so they can't be counted on before then.
 			if deal.target.get("kind", "") != "season_position":
 				bonus += deal.bonus
-	var base: int = team.money - (weekly - bills.loan) * weeks_left - loan_left + int((purse + flat) * races_left)
+	var base: int = team.money - (weekly - bills.loan) * weeks_left - loan_left - testing_bill(w, team, team.testing) + int((purse + flat) * races_left)
 	return {
 		"weekly_costs": weekly,
 		"low": base,
-		"expected": base + int(bonus * races_left * 0.45),
+		"expected": base + int(bonus * races_left * BONUS_ODDS),
 		"high": base + bonus * races_left,
 	}
 

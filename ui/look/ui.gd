@@ -103,6 +103,13 @@ static func fact(label: String, value: String, value_color := Look.CREAM) -> HBo
 	return row([text(label, "body", Look.MUTED), v])
 
 
+## What a choice changes: "48 to 62". better: above 0 for good news, below 0 for bad.
+static func shift(label: String, before: String, after: String, better := 0.0) -> HBoxContainer:
+	if before == after:
+		return fact(label, after)
+	return fact(label, "%s to %s" % [before, after], Look.GAIN if better > 0 else (Look.LIMIT if better < 0 else Look.CREAM))
+
+
 ## A stat out of 100 with its gauge.
 static func stat(label: String, value: float, change := 0.0) -> VBoxContainer:
 	var number := text(str(roundi(value)), "num", Look.CREAM, false)
