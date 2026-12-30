@@ -39,6 +39,7 @@ var _label_timer := 0.0
 var _gpu_ms_sum := 0.0
 var _gpu_ms_count := 0
 var _last_frame_usec := 0
+var _old_msaa := Viewport.MSAA_DISABLED
 
 var _fps_label := Label.new()
 var _status_label := Label.new()
@@ -49,6 +50,7 @@ var _choices := HBoxContainer.new()
 
 
 func _ready() -> void:
+	_old_msaa = get_viewport().msaa_3d
 	_build_track_curve()
 	_car_mesh = _make_car_mesh()
 	_wheel_mesh = _make_wheel_mesh()
@@ -58,6 +60,12 @@ func _ready() -> void:
 	_build_screen()
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	_start(field_size)
+
+
+## These belong to the whole game's window, so put them back when leaving.
+func _exit_tree() -> void:
+	get_viewport().msaa_3d = _old_msaa
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
 
 
 # --- Running the test ---------------------------------------------------------
@@ -122,7 +130,7 @@ func _finish() -> void:
 		"%d cars for %d seconds" % [field_size, roundi(test_seconds)],
 		"Average: %.0f frames per second" % _recorder.average_fps(),
 		"Slowest 1%%: %.0f frames per second" % _recorder.low_fps(),
-		"Frames on time for 60: %.1f%%" % (_recorder.on_time_share(TARGET_FPS) * 100.0),
+		"Held 60 for %.1f%% of the time" % (_recorder.on_time_share(TARGET_FPS) * 100.0),
 		"Drawing time per frame: " + gpu_text,
 		"Screen: %d x %d%s" % [get_window().size.x, get_window().size.y, refresh_text],
 	])

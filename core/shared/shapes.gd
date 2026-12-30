@@ -4,7 +4,7 @@ extends RefCounted
 ## each field. Change both together.
 
 ## Field types: text, number, whole, flag, dict, list, any, rating (0 to 100),
-## fraction (0 to 1), color, "a|b|c" (one of these words), "[shape]" (a list of a shape),
+## fraction (0 to 1), signed (-1 to 1), color, "a|b|c" (one of these words), "[shape]" (a list of a shape),
 ## or a shape's name. A "?" after a field's name makes it optional, and after a type
 ## allows null.
 const SHAPES := {
@@ -20,7 +20,7 @@ const SHAPES := {
 		"car_id": "text", "team_id": "text", "team_name": "text", "color": "color",
 		"is_player": "flag", "driver": "driver", "car": "car", "crew": "crew",
 		"habits": "habits", "grid?": "whole", "start_tire?": "sprint|steady|wet",
-		"setup?": "number", "plan?": "[planned_stop]",
+		"setup?": "signed", "plan?": "[planned_stop]",
 	},
 	"pit_lane": {"entry_m": "number", "exit_m": "number", "points": "list"},
 	"track": {
@@ -38,7 +38,7 @@ const SHAPES := {
 	},
 	"car_state": {
 		"car_id": "text", "driver_id": "text", "team_id": "text", "position": "whole",
-		"lap": "whole", "lap_m": "number", "lateral": "number", "speed": "number",
+		"lap": "whole", "lap_m": "number", "lateral": "signed", "speed": "number",
 		"status": "racing|pit_lane|pit_box|finished|out", "tire": "sprint|steady|wet",
 		"tire_wear": "fraction", "tire_age": "number", "fuel_laps": "number",
 		"pace": "save|steady|attack", "stops": "whole", "gap_leader_s": "number",
@@ -71,6 +71,8 @@ const SHAPES := {
 }
 
 const MAX_SEED := 4294967295
+## JSON holds numbers as floats, which lose whole numbers past this.
+const MAX_WHOLE := 9007199254740992
 
 
 ## Returns what is wrong with a value, or an empty list if it is good.
@@ -134,9 +136,10 @@ static func _is_type(type: String, value: Variant) -> bool:
 			return _is_number(value) and value >= 0 and value <= 100
 		"fraction":
 			return _is_number(value) and value >= 0 and value <= 1
+		"signed":
+			return _is_number(value) and value >= -1 and value <= 1
 		"color":
-			return value is String and value.length() == 7 and value.begins_with("#") \
-					and value.substr(1).is_valid_hex_number()
+			return value is String and RegEx.create_from_string("^#[0-9a-fA-F]{6}$").search(value) != null
 	return "|" in type and value is String and value in type.split("|")
 
 
@@ -147,8 +150,11 @@ static func _is_number(value: Variant) -> bool:
 ## Everything must survive being saved as JSON.
 static func _check_plain(value: Variant, path: String, problems: Array[String]) -> void:
 	match typeof(value):
-		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_STRING:
+		TYPE_NIL, TYPE_BOOL, TYPE_STRING:
 			pass
+		TYPE_INT:
+			if value > MAX_WHOLE or value < -MAX_WHOLE:
+				problems.append("%s is too big for JSON, so store it as text" % _name(path))
 		TYPE_FLOAT:
 			if not is_finite(value):
 				problems.append("%s is not a finite number" % _name(path))
@@ -178,14 +184,21 @@ static func _check_sense(shape: String, value: Dictionary, problems: Array[Strin
 			if value.entries.is_empty():
 				problems.append("entries is empty")
 			_check_unique(value.entries, "car_id", "entries", problems)
+			_check_unique(value.entries.map(func(entry: Dictionary) -> Dictionary: return entry.driver),
+					"id", "entries' drivers", problems)
+			if value.player_team_id and not value.entries.any(func(entry: Dictionary) -> bool: return entry.is_player):
+				problems.append("no entry belongs to the player, but player_team_id is set")
 			var slots := []
 			for entry: Dictionary in value.entries:
 				if entry.has("grid"):
 					if int(entry.grid) in slots or entry.grid < 1 or entry.grid > value.entries.size():
 						problems.append("grid place %d is repeated or out of range" % int(entry.grid))
 					slots.append(int(entry.grid))
-				if absf(entry.get("setup", 0.0)) > 1.0:
-					problems.append("%s setup should be -1 to 1" % entry.car_id)
+				if entry.is_player != (entry.team_id == value.player_team_id):
+					problems.append("%s is_player does not match player_team_id" % entry.car_id)
+				for stop: Dictionary in entry.get("plan", []):
+					if stop.lap < 1 or stop.lap > value.laps:
+						problems.append("%s plans a stop on lap %d of %d" % [entry.car_id, int(stop.lap), int(value.laps)])
 		"race_state":
 			_check_order(value.cars, "cars", problems)
 		"race_result":
@@ -202,6 +215,13 @@ static func _check_track(track: Dictionary, path: String, problems: Array[String
 		if not _is_point(points[i], 5):
 			problems.append("%s[%d] should be [x, y, z, width_m, bank_deg]" % [_join(path, "points"), i])
 			return
+		if points[i][3] <= 0:
+			problems.append("%s[%d] should have a width above 0" % [_join(path, "points"), i])
+			return
+	if track.race_laps < 1:
+		problems.append("%s should be at least 1" % _join(path, "race_laps"))
+	if track.pit_lane.points.size() < 2:
+		problems.append("%s needs at least 2" % _join(path, "pit_lane.points"))
 	for i in track.pit_lane.points.size():
 		if not _is_point(track.pit_lane.points[i], 3):
 			problems.append("%s[%d] should be [x, y, z]" % [_join(path, "pit_lane.points"), i])

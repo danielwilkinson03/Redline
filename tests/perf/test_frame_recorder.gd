@@ -23,6 +23,16 @@ func test_stutters_fail_even_when_the_average_is_high() -> void:
 	check(not recorder.is_smooth(60.0), "regular stutters should fail")
 
 
+func test_one_long_freeze_fails() -> void:
+	var recorder := _record({1.0 / 120.0: 6960, 2.0: 1})
+	check(recorder.average_fps() > 60.0, "this case needs a good average")
+	check(not recorder.is_smooth(60.0), "a two second freeze should fail")
+
+
+func test_a_few_dropped_frames_are_fine() -> void:
+	check(_record({1.0 / 120.0: 7000, 1.0 / 30.0: 10}).is_smooth(60.0), "ten dropped frames should pass")
+
+
 func test_nothing_recorded_is_not_smooth() -> void:
 	var recorder := FrameRecorder.new()
 	check_equal(recorder.average_fps(), 0.0)

@@ -92,7 +92,7 @@ sed -i -e "s|^version/code=.*|version/code=$code|" -e "s|^version/name=.*|versio
 mkdir -p build
 touch build/.gdignore
 rm -f build/Redline.apk
-tools/godot.sh --headless --import --quiet >"$work/import.log" 2>&1 || { cat "$work/import.log"; exit 1; }
+tools/import.sh
 tools/godot.sh --headless --export-release Android build/Redline.apk >"$work/export.log" 2>&1 || {
   cat "$work/export.log"
   exit 1
