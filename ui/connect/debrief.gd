@@ -3,7 +3,7 @@ extends UiConnector
 ## RaceDebrief explains the race at once. The "what if" answers re-run it in the background and
 ## appear as they are ready.
 
-const EARNED := {"race_prizes": "Prize money", "sponsors": "Sponsors", "sponsor_bonuses": "Sponsor bonuses", "event_prizes": "Event prize", "repairs": "Repairs"}
+const EARNED := {"race_prizes": "Prize money", "sponsor_bonuses": "Sponsors' goals", "event_prizes": "Event prize", "repairs": "Repairs"}
 
 var _debrief: RaceDebrief
 var _tasks: Array[int] = []

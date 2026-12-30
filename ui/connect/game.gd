@@ -5,8 +5,9 @@ const SLOT := "career"
 ## Holds a new career until the one it replaces is gone.
 const NEXT_SLOT := "career_next"
 const NEWS_AT_ONCE := 6
-## Season news the season end and job offers screens already tell.
-const TOLD_ELSEWHERE: Array[String] = ["season_over", "season_started", "team_lost", "team_taken_over", "final_prize"]
+## News that the season end, job offers, mail and money screens already tell.
+const TOLD_ELSEWHERE: Array[String] = ["season_over", "season_started", "team_lost", "team_taken_over", "final_prize",
+	"dilemma", "dilemma_settled", "month_end"]
 const NOTICES := {
 	"older_save_used": "The newest save could not be read, so your career carries on from the one before it.",
 	"damaged_save_found": "One of your recent saves was damaged. The last few moments may be missing.",
@@ -210,10 +211,7 @@ func color() -> Color:
 
 
 func money_a_month() -> int:
-	var f: Dictionary = session.team.money_forecast(team_id())
-	var weeks := maxi(1, session.team.season_weeks() - session.team.week())
-	return roundi((f.expected - session.team.team(team_id()).money) * 4.0 / weeks)
-
+	return session.team.money_month(team_id()).profit
 
 func series_name() -> String:
 	return SeasonFormat.SERIES_NAMES[session.career.player_series()]

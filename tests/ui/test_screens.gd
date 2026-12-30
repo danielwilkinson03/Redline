@@ -171,7 +171,7 @@ func test_fuel_does_not_run_short_during_a_lap() -> void:
 
 
 func test_paying_twice_is_not_possible() -> void:
-	for step: Array in [["car", "cooling", "Start building"], ["base", "simulator", "Expand for $700k"], ["sponsors", "voltane", "Sign for this season"]]:
+	for step: Array in [["base", "simulator", "Expand for $700k"], ["sponsors", "voltane", "Sign for this season"]]:
 		var s := await _open(step[0], "get_data")
 		var sent := []
 		s.action.connect(func(n: String, _p: Dictionary) -> void: sent.append(n))
@@ -247,7 +247,7 @@ func test_very_long_names_still_fit() -> void:
 
 
 func test_empty_lists_do_not_break() -> void:
-	for change: Array in [["mail", "items"], ["drivers", "drivers"], ["drivers", "market"], ["car", "parts"], ["car", "projects"],
+	for change: Array in [["mail", "items"], ["drivers", "drivers"], ["drivers", "market"], ["car", "departments"],
 			["staff", "staff"], ["base", "buildings"], ["sponsors", "offers"], ["sponsors", "deals"], ["calendar", "rounds"], ["debrief", "moments"], ["debrief", "learned"]]:
 		var d := _sample(change[0], "get_data")
 		d[change[1]] = [] if d[change[1]] is Array else ""
@@ -349,7 +349,6 @@ func test_a_drag_scrolls_and_does_not_press() -> void:
 	await tree.process_frame
 	Input.emulate_touch_from_mouse = false
 	check(s._scroll.scroll_vertical > 200, "scrolled only %d" % s._scroll.scroll_vertical)
-	check_equal(s._pick, "")
 	check_equal(pressed, [])
 
 

@@ -1,7 +1,7 @@
 extends TeamConnector
 ## Home base: what each building does now, and what one more level would change.
 
-const ICONS := {"workshop": "wrench", "simulator": "monitor", "test_lab": "lab", "academy": "academy"}
+const ICONS := {"wind_tunnel": "grip", "design_studio": "power", "factory": "wrench", "simulator": "monitor", "academy": "academy"}
 
 
 func get_data() -> Dictionary:
@@ -38,7 +38,7 @@ func _building(t: Dictionary, id: String) -> Dictionary:
 	var bigger := t.duplicate()
 	bigger.base = t.base.duplicate()
 	bigger.base[id] += 1
-	b.changes = _changes(t, bigger, id)
+	b.changes = _changes(t, id)
 	var upkeep := BaseRules.upkeep(bigger) - BaseRules.upkeep(t)
 	b.changes.append(["Upkeep a season", Look.money(BaseRules.upkeep(t)), Look.money(BaseRules.upkeep(bigger)), 0])
 	b.effect = effect({"cost": b.cost, "season_pay": upkeep, "pay_from": weeks})
@@ -48,31 +48,28 @@ func _building(t: Dictionary, id: String) -> Dictionary:
 func _now(t: Dictionary, id: String) -> String:
 	var level := BaseRules.level(t, id)
 	match id:
-		"workshop":
-			return "Builds %s at a time. Each takes %s." % [count(CarRules.project_slots(t), "part"), count(CarRules.project_weeks(world(), t), "week")]
+		"wind_tunnel":
+			return "Where aerodynamics looks for grip."
+		"design_studio":
+			return "Where design looks for power."
+		"factory":
+			return "Where manufacturing makes the car cooler and tougher."
 		"simulator":
 			return "Drivers learn %d%% faster." % _percent(DriverRules.SIMULATOR_BOOST * level) if level > 0 else "Not built yet. Drivers learn faster with one."
-		"test_lab":
-			return "Proves %d%% of a new part each week." % roundi(CarRules.test_rate(t))
 	return "%s for young drivers." % count(TeamBalance.ACADEMY_SLOTS[level], "place") if level > 0 else "Not built yet. It finds and trains young drivers."
 
 
-func _changes(t: Dictionary, bigger: Dictionary, id: String) -> Array:
+func _changes(t: Dictionary, id: String) -> Array:
 	var level := BaseRules.level(t, id)
+	for department: String in TeamBalance.DEPARTMENTS:
+		if TeamBalance.DEPARTMENT_BUILDING[department] == id:
+			return gain_rows(department, {}, level + 1)
 	var rows := []
 	match id:
-		"workshop":
-			rows.append(["Parts at once", str(CarRules.project_slots(t)), str(CarRules.project_slots(bigger)), 1])
-			rows.append(["Weeks to build a part", str(CarRules.project_weeks(world(), t)), str(CarRules.project_weeks(world(), bigger)), 1])
-			var now := CarRules.project_range(world(), t, "power", false)
-			var then := CarRules.project_range(world(), bigger, "power", false)
-			rows.append(["A new engine adds up to", "%.1f" % now.high, "%.1f" % then.high, 1])
 		"simulator":
 			rows.append(["Drivers learn faster by", "%d%%" % _percent(DriverRules.SIMULATOR_BOOST * level), "%d%%" % _percent(DriverRules.SIMULATOR_BOOST * (level + 1)), 1])
 			var skill := world().staff_skill(t.id, "race_engineer")
 			rows.append(["Forecast skill in a race", str(roundi(world().forecast_skill(skill, level))), str(roundi(world().forecast_skill(skill, level + 1))), 1])
-		"test_lab":
-			rows.append(["Proved each week", "%d%%" % roundi(CarRules.test_rate(t)), "%d%%" % roundi(CarRules.test_rate(bigger)), 1])
 		"academy":
 			rows.append(["Places for young drivers", str(TeamBalance.ACADEMY_SLOTS[level]), str(TeamBalance.ACADEMY_SLOTS[level + 1]), 1])
 			rows.append(["They learn faster by", "%d%%" % _percent(DriverRules.ACADEMY_BOOST * level), "%d%%" % _percent(DriverRules.ACADEMY_BOOST * (level + 1)), 1])

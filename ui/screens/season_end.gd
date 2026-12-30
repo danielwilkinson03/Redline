@@ -7,6 +7,13 @@ func build() -> void:
 	var p := page()
 	var color := Look.GAIN if data.good else Look.LIMIT if data.bad else Look.CREAM
 	p.add_child(Ui.col([Ui.text(data.headline, "hero" if data.headline.length() < 10 else "title", color), Ui.text(data.text)], 16))
+	if data.get("invitation") != null:
+		var answer := Choice.make([
+			{"id": "yes", "title": "Join them", "note": "Faster rivals, and more money"},
+			{"id": "no", "title": "Stay here", "note": "Another season to get ready"},
+		], "yes" if data.invitation.accepted else "no")
+		answer.picked.connect(func(id: String) -> void: act("answer_invitation", {"accept": id == "yes"}))
+		p.add_child(Ui.col([Ui.text("The %s invites you" % data.invitation.series, "head"), answer], 16))
 	var table := Ui.col([], 0)
 	for r: Dictionary in data.table:
 		table.add_child(TimingRow.make(r.merged({"gap": "%d" % r.points})))
