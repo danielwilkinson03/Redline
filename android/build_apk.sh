@@ -4,7 +4,7 @@
 #   REDLINE_SIGNING_KEY=... android/build_apk.sh
 #                                       signed with the real key, so it installs over the last one
 # REDLINE_SIGNING_KEY is one line: the key's password, a colon, then the PKCS12 key in base64.
-# Needs Java 17 or later. Downloads the Android tools if ANDROID_HOME isn't set.
+# Needs Java 17 or later. Downloads the Android tools on first use.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,21 +27,21 @@ if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
 fi
 
 # --- Android tools ---
-if [ -z "${ANDROID_HOME:-}" ]; then
-  export ANDROID_HOME="$cache/android-sdk"
-  if [ ! -d "$ANDROID_HOME/build-tools/36.1.0" ]; then
-    site="https://dl.google.com/android/repository"
-    curl -fsSL --retry 4 -o "$work/build-tools.zip" "$site/build-tools_r36.1_linux.zip"
-    curl -fsSL --retry 4 -o "$work/platform-tools.zip" "$site/platform-tools_r37.0.4-linux.zip"
-    echo "936a0d6bd5ae3e2118a7567dddbc95ff67ed46e9  $work/build-tools.zip" | sha1sum --check --quiet
-    echo "ea47cb02c83c6194957d618fe62c3d68bccd7f38  $work/platform-tools.zip" | sha1sum --check --quiet
-    mkdir -p "$ANDROID_HOME/build-tools"
-    unzip -qo "$work/platform-tools.zip" -d "$ANDROID_HOME"
-    unzip -q "$work/build-tools.zip" -d "$work/build-tools"
-    mv "$work/build-tools/"* "$ANDROID_HOME/build-tools/36.1.0"
-  fi
+# Always the same version, even where another is installed: newer ones word their answers
+# differently, which the checks at the end depend on.
+export ANDROID_HOME="$cache/android-sdk"
+tools="$ANDROID_HOME/build-tools/36.1.0"
+if [ ! -d "$tools" ]; then
+  site="https://dl.google.com/android/repository"
+  curl -fsSL --retry 4 -o "$work/build-tools.zip" "$site/build-tools_r36.1_linux.zip"
+  curl -fsSL --retry 4 -o "$work/platform-tools.zip" "$site/platform-tools_r37.0.4-linux.zip"
+  echo "936a0d6bd5ae3e2118a7567dddbc95ff67ed46e9  $work/build-tools.zip" | sha1sum --check --quiet
+  echo "ea47cb02c83c6194957d618fe62c3d68bccd7f38  $work/platform-tools.zip" | sha1sum --check --quiet
+  mkdir -p "$ANDROID_HOME/build-tools"
+  unzip -qo "$work/platform-tools.zip" -d "$ANDROID_HOME"
+  unzip -q "$work/build-tools.zip" -d "$work/build-tools"
+  mv "$work/build-tools/"* "$tools"
 fi
-tools="$(ls -d "$ANDROID_HOME"/build-tools/* | grep -v -- '-rc' | sort -V | tail -1)"
 
 # --- Godot's Android template and settings, kept apart from any personal Godot setup ---
 export XDG_DATA_HOME="$cache/android-data" XDG_CONFIG_HOME="$work/config"
@@ -100,7 +100,7 @@ tools/godot.sh --headless --export-release Android build/Redline.apk >"$work/exp
 if [ ! -f build/Redline.apk ]; then cat "$work/export.log"; exit 1; fi
 
 # --- Check ---
-certificate="$("$tools/apksigner" verify --print-certs build/Redline.apk 2>/dev/null |
+certificate="$("$tools/apksigner" verify --print-certs build/Redline.apk |
   sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
 if [ -z "$certificate" ]; then echo "The download is not signed."; exit 1; fi
 if [ -n "${REDLINE_SIGNING_KEY:-}" ] && [ "$certificate" != "$REAL_CERTIFICATE" ]; then
