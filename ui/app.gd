@@ -18,6 +18,8 @@ const SCREENS := {
 	"qualifying": "",
 	"race": "",
 	"debrief": "",
+	"what_if": "",
+	"replay": "",
 	"settings": "",
 	"new_career": "",
 	"season_end": "",
@@ -25,7 +27,7 @@ const SCREENS := {
 }
 
 ## The music for each screen; see assets/audio/sound.gd.
-const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "debrief": "", "season_end": ""}
+const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "replay": "race", "debrief": "", "what_if": "", "season_end": ""}
 
 ## Sounds for decisions that spend money or start work, in place of the button's own.
 const ACTION_SOUNDS := {

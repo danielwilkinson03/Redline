@@ -1,7 +1,7 @@
 extends Control
 ## Shows a real race weekend, stopped at one moment, for a picture.
 
-@export_enum("prep", "practice", "cars", "plan", "qualifying", "grid", "race", "call", "debrief") var moment := "prep"
+@export_enum("prep", "practice", "cars", "plan", "qualifying", "grid", "race", "call", "debrief", "what_if", "replay", "compare") var moment := "prep"
 ## Which made-up career to use, so a picture can be of a race worth seeing.
 @export var career_seed := 5
 ## Race seconds to run before the picture.
@@ -47,6 +47,9 @@ func _ready() -> void:
 			_app.screen.act("call", {"id": call_.id, "option": call_.options[0].id, "car_id": call_.car_id})
 		if _app.screen.data.state.phase == "finished":
 			break
+	if moment in ["what_if", "replay", "compare"]:
+		_replay(game)
+		return
 	if moment == "debrief":
 		_app.screen.act("race_done")
 		_app.go("debrief")
@@ -62,6 +65,34 @@ func _ready() -> void:
 	_app.connector._open_view()
 	if is_instance_valid(_app.screen._pause_sheet):
 		_app.screen._pause_sheet.close()
+
+
+## Finishes the race, then replays it from partway with an early stop for the first car.
+func _replay(game: WeekendGame) -> void:
+	_app.screen.act("race_done")
+	_app.go("debrief")
+	_app.go("what_if")
+	# The picture is taken at once, so stop the background work and rebuild the race here.
+	_app.connector.closing()
+	var race: Dictionary = game.last_race
+	var replay := RaceReplay.create(race["setup"], race["result"])
+	replay.put(replay.prepare())
+	race["replay"] = replay
+	_app.connector._replay = replay
+	_app.refresh()
+	if moment == "what_if":
+		return
+	_app.screen.act("start_replay", {"lap": 6})
+	if moment == "replay":
+		_app.connector.away_ms = 1 << 40
+		_app.connector._open_view()
+		return
+	_app.connector.step(0.1)
+	_app.screen.act("command", {"type": "pit", "car_id": _app.screen.car, "tire": "sprint", "crew": "careful"})
+	_app.screen.act("skip")
+	while _app.screen.data.state.phase != "finished":
+		_app.connector.step(0.1)
+	_app.screen._done()
 
 
 func _exit_tree() -> void:
