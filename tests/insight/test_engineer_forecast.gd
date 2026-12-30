@@ -179,6 +179,60 @@ func test_only_a_teammate_ahead_makes_a_queue() -> void:
 		check_near(f.pit_stop(false)["loss_high"] - alone, 3.0 * i, 0.001, "car %d of the pair" % i)
 
 
+func test_a_stop_costs_less_when_the_field_laps_slowly() -> void:
+	var sim := RaceSim.create(Field.setup(8))
+	sim.advance(sim.track.lap_time * 4.0)
+	var f := EngineerForecast.create(sim, sim.cars[4].car_id)
+	var losses := []
+	for pace: float in [1.05, 1.3]:
+		for car in sim.cars:
+			car.last_lap = sim.track.lap_time * pace
+			car.lap_started = sim.t
+		losses.append(f.pit_stop(false)["loss_high"])
+	check(losses[1] < losses[0] - 2.0, "%s" % [losses])
+
+
+func test_the_time_a_stop_costs_is_mostly_inside_the_range() -> void:
+	# The best engineer gives the narrowest range, so it is the easiest to get wrong.
+	var right := 0
+	var stops := 0
+	for i in 12:
+		var ids := Field.track_ids()
+		var setup := Field.setup(500 + i, ids[i % ids.size()])
+		for entry: Dictionary in setup["entries"]:
+			entry.merge({"is_player": true, "start_tire": "steady", "practice": {"pit": 3}}, true)
+			entry["crew"]["engineer"] = 95
+		Field.set_weather(setup, 0.0)
+		var sim := RaceSim.create(setup)
+		sim.advance(sim.track.lap_time * (2.5 + i % 4))
+		var car: RefCounted = sim.cars[(i * 7) % 20]
+		if not sim.command({"type": "pit", "car_id": car.car_id, "tire": "steady", "crew": "careful"}):
+			continue
+		var said := EngineerForecast.create(sim, car.car_id).pit_stop(false)
+		var before: Array = sim.cars.map(func(c: RefCounted) -> float: return sim.track.clock_at(c.dist))
+		var out := false
+		var spoiled := false
+		sim.take_events()
+		while not out and not spoiled and not sim.is_finished():
+			sim.advance(0.25)
+			for event in sim.take_events():
+				spoiled = spoiled or event["type"] in ["safety_car_out", "retired"] or event.get("reason", "") == "crew_error"
+				out = out or (event["type"] == "pit_out" and event["car_id"] == car.car_id)
+		if spoiled or not out:
+			continue
+		var covered: Array = []
+		for other in sim.cars:
+			if other != car:
+				covered.append(sim.track.clock_at(other.dist) - before[other.index])
+		covered.sort()
+		var lost: float = covered[covered.size() / 2] - (sim.track.clock_at(car.dist) - before[car.index])
+		stops += 1
+		if lost >= said["loss_low"] and lost <= said["loss_high"]:
+			right += 1
+	check(stops >= 6, "only %d clean stops" % stops)
+	check(right >= stops * 0.7, "right for %d of %d" % [right, stops])
+
+
 func test_a_track_without_rain_says_so() -> void:
 	var setup := Field.setup(4)
 	Field.set_weather(setup, 0.0)

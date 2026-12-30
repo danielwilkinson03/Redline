@@ -15,6 +15,8 @@ const Tires := preload("res://core/insight/tire_forecast.gd")
 const Doubt := preload("res://core/insight/insight_doubt.gd")
 
 const LAP_SPREAD := 1.04  # a normal race lap against the track's ideal one
+const USUAL_PACE := 1.06  # the same for the whole field, before there are laps to go by
+const SETTLING_S := 2.0  # lost slowing for the pits and getting back up to speed, set from many races
 
 var _sim: RaceSim
 var _car: Car
@@ -130,16 +132,11 @@ func pit_stop(quick: bool) -> Dictionary:
 	var error := Rules.stop_error_chance(quick, _car.crew) * (0.55 if trait_name == "steady_hands" else 1.0)
 	var stop_low := stop - 0.3 - 0.4 * doubt
 	var stop_high := stop + 0.3 + 0.4 * doubt
-	# Slightly less than the lane alone, since the car rejoins on fresh tires. Set from many races.
-	var lane := _sim.track.pit_lane_loss() - 0.6
-	if _sim.safety_car:
-		lane *= 0.6  # the field is slow, so standing still costs less
 	var queue := 3.0 if _mate_stops_first() else 0.0
-	# Gaps go on changing until the car reaches the pits.
-	var wait := fposmod(_sim.track.pit_entry - _car.dist, _sim.track.length) / _sim.track.length
-	var room := 1.5 + 1.0 * doubt + 1.5 * wait
-	var loss_low := lane + stop_low - room
-	var loss_high := lane + stop_high + queue + room
+	# Checked over many races with tools/insight/check_forecasts.gd: it holds at least 85% of the time.
+	var room := 1.4 + 1.8 * doubt
+	var loss_low := _loss(stop_low) - room
+	var loss_high := _loss(stop_high) + queue + room
 	return {
 		"stop_low": maxf(0.5, stop_low), "stop_high": stop_high,
 		"error_low": error * (1.0 - 0.5 * doubt), "error_high": minf(1.0, error * (1.0 + 0.5 * doubt)),
@@ -147,6 +144,32 @@ func pit_stop(quick: bool) -> Dictionary:
 		"loss_low": loss_low, "loss_high": loss_high,
 		"rejoin_low": _rejoin(loss_low), "rejoin_high": _rejoin(loss_high),
 	}
+
+
+## Seconds lost to the rest of the field by a stop of this length. The slower the field laps, on worn
+## tires or a wet track, the less road it covers while the car is in the pits.
+func _loss(stop: float) -> float:
+	if _sim.safety_car:
+		return _sim.track.pit_lane_loss() * 0.6 + stop  # the field is slow, so standing still costs less
+	var lane := _sim.track.pit_length / _sim.track.pit_limit
+	return (lane + stop) / _field_pace() - (lane - _sim.track.pit_lane_loss()) + SETTLING_S
+
+
+## A typical car's last lap against the track's ideal one, as the timing screen shows it to everyone.
+func _field_pace() -> float:
+	var racing_since := 0.0
+	for event in _sim.events:
+		if event["type"] == "safety_car_in":
+			racing_since = event["t"]
+	var times: Array[float] = []
+	for car in _sim.cars:
+		# Skip lap 1, with its standing start, and laps behind the safety car.
+		if car.status == Car.Status.RACING and car.laps_done >= 2 and car.lap_started - car.last_lap >= racing_since:
+			times.append(car.last_lap)
+	if times.size() < 3:
+		return USUAL_PACE
+	times.sort()
+	return clampf(times[times.size() / 2] / _sim.track.lap_time, 1.0, 1.6)
 
 
 func _rejoin(loss: float) -> int:
