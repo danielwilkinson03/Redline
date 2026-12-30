@@ -17,6 +17,12 @@ func build() -> void:
 			_tire[c.car_id] = c.start_tire
 			_plan[c.car_id] = c.plan
 		_car = data.cars[0].car_id
+		if data.get("setup_locked", false):
+			_step = "cars"  # Only tires and the plan are left to change.
+	# New starting tires can bring new plans.
+	for c: Dictionary in data.cars:
+		if not data.plans[c.car_id].any(func(p: Dictionary) -> bool: return p.id == _plan[c.car_id]):
+			_plan[c.car_id] = c.plan
 	header(data.track.name, true)
 	var t := Tabs.make(STEPS, _step)
 	t.picked.connect(_to)
@@ -80,12 +86,15 @@ func _pick_car() -> CarTabs:
 func _cars() -> void:
 	var p := page()
 	p.add_child(_pick_car())
-	var s := Choice.make(data.setups, _setup[_car], true)
-	s.picked.connect(func(id: String) -> void:
-		_setup[_car] = id
-		act("setup", {"car_id": _car, "setup": id}))
-	p.add_child(Ui.col([Ui.text("Setup", "head"), s], 20))
-	var t := Choice.make(data.tires, _tire[_car])
+	if data.get("setup_locked", false):
+		p.add_child(Ui.text("Setup is fixed once qualifying is over. Tires and plans can still change.", "body", Look.MUTED))
+	else:
+		var s := Choice.make(data.setups, _setup[_car], true)
+		s.picked.connect(func(id: String) -> void:
+			_setup[_car] = id
+			act("setup", {"car_id": _car, "setup": id}))
+		p.add_child(Ui.col([Ui.text("Setup", "head"), s], 20))
+	var t := Choice.make(data.tires[_car], _tire[_car])
 	t.picked.connect(func(id: String) -> void:
 		_tire[_car] = id
 		act("start_tire", {"car_id": _car, "tire": id}))
@@ -109,7 +118,7 @@ func _plans() -> void:
 				refresh()),
 			StintBar.make(plan.stints),
 		], 24))
-	p.add_child(Ui.text("The plans you leave become your backups. You can switch at any time in the race.", "small", Look.MUTED))
-	footer([Tap.words("Go to qualifying", "main").then(func() -> void:
+	p.add_child(Ui.text("Stops in the plan are booked for you, and you can change or cancel any of them during the race.", "small", Look.MUTED))
+	footer([Tap.words("Back to the grid" if data.get("setup_locked", false) else "Go to qualifying", "main").then(func() -> void:
 		act("ready", {"setup": _setup, "start_tire": _tire, "plan": _plan})
 		go("qualifying"))])

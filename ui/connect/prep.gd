@@ -1,0 +1,210 @@
+extends UiConnector
+## Race preparation: the real track, forecast, tires and plans. Every choice is kept in the career
+## as it is made. After qualifying the player may come back to change tires and plan, but not setup.
+
+const FORECAST_POINTS := 9
+## Rain has to be at least this likely before "wait for rain" is worth offering.
+const RAIN_PLAN_CHANCE := 0.3
+
+var _sim: RaceSim
+var _setup: Dictionary
+
+
+func get_data() -> Dictionary:
+	var career := app.game.session.career
+	if _setup.is_empty():
+		_ask_again()
+		if _setup.is_empty():
+			app.go.call_deferred("home")
+			return app.sample("prep")
+		_fill_choices()
+	var track: Dictionary = _setup["track"]
+	var cars := []
+	var tires := {}
+	var plans := {}
+	for entry: Dictionary in RaceWeekend.mine(_setup):
+		var id: String = entry["car_id"]
+		var chosen: Dictionary = career.weekend["cars"][id]
+		tires[id] = RaceWeekend.tire_choices(_sim, id)
+		plans[id] = _plans(id, chosen["start_tire"]).map(func(p: Dictionary) -> Dictionary:
+			return {"id": p["id"], "title": p["title"], "note": p["note"], "stints": p["stints"]})
+		cars.append({"car_id": id, "driver": RaceWeekend.surname(entry["driver"]["name"]), "color": entry["color"],
+			"note": _driver_note(entry["driver"]), "setup": chosen["setup_id"], "start_tire": chosen["start_tire"],
+			"plan": chosen["plan_id"]})
+	return {
+		"track": {"name": track["name"], "points": track["points"], "laps": _setup["laps"]},
+		"problem": {"title": track.get("strategy", {}).get("title", track["name"]), "text": track.get("strategy", {}).get("problem", "")},
+		"demands": _demands(track),
+		"forecast": _forecast(),
+		"cars": cars,
+		"setups": [
+			{"id": "corners", "title": "Corners", "note": "Faster in turns and kinder to the tires, slower on the straight"},
+			{"id": "balanced", "title": "Balanced", "note": "No strong side, no weak side"},
+			{"id": "straights", "title": "Straights", "note": "Easier passing, harder on the tires"},
+		],
+		"tires": tires,
+		"plans": plans,
+		"setup_locked": career.weekend.has("grid"),
+	}
+
+
+func on_action(name: String, payload: Dictionary) -> bool:
+	var session := app.game.session
+	match name:
+		"setup":
+			RaceWeekend.choose(session, payload["car_id"], {"setup_id": payload["setup"], "setup": RaceWeekend.SETUPS[payload["setup"]]})
+			# Setup changes how fast tires wear, so the plans have to be worked out again.
+			_ask_again()
+			_use_tire(payload["car_id"], session.career.weekend["cars"][payload["car_id"]]["start_tire"])
+			app.refresh.call_deferred()
+		"start_tire":
+			_use_tire(payload["car_id"], payload["tire"])
+			app.refresh.call_deferred()
+		"plan":
+			_use_plan(payload["car_id"], payload["plan"])
+		"ready":
+			app.game.save()
+		_:
+			return false
+	return true
+
+
+func closing() -> void:
+	app.game.save()
+
+
+func _ask_again() -> void:
+	_setup = app.game.session.career.race_setup(app.game.session.team)
+	# Never run: it only answers questions about this track and these cars.
+	_sim = RaceSim.create(_setup) if not _setup.is_empty() else null
+
+
+## Sensible choices for anything the player hasn't touched, so nothing has to be filled in.
+func _fill_choices() -> void:
+	var session := app.game.session
+	for entry: Dictionary in RaceWeekend.mine(_setup):
+		var id: String = entry["car_id"]
+		if session.career.weekend.get("cars", {}).get(id, {}).has("plan_id"):
+			continue
+		RaceWeekend.choose(session, id, {"setup_id": "balanced", "setup": 0.0})
+		var quickest := "steady"
+		var least := INF
+		for suggestion: Dictionary in _sim.suggest_plans(id):
+			if suggestion["cost"] < least:
+				least = suggestion["cost"]
+				quickest = suggestion["start_tire"]
+		_use_tire(id, quickest)
+
+
+func _use_tire(car_id: String, tire: String) -> void:
+	RaceWeekend.choose(app.game.session, car_id, {"start_tire": tire})
+	var plans := _plans(car_id, tire)
+	var before: String = app.game.session.career.weekend["cars"][car_id].get("plan_id", "")
+	var kept := plans.any(func(p: Dictionary) -> bool: return p["id"] == before)
+	_use_plan(car_id, before if kept else plans[0]["id"])
+
+
+func _use_plan(car_id: String, plan_id: String) -> void:
+	var tire: String = app.game.session.career.weekend["cars"][car_id]["start_tire"]
+	for plan: Dictionary in _plans(car_id, tire):
+		if plan["id"] == plan_id:
+			RaceWeekend.choose(app.game.session, car_id, {"plan_id": plan_id, "plan": plan["stops"]})
+
+
+## The best plan for each number of stops, and one that leaves room for rain when it may come.
+func _plans(car_id: String, start_tire: String) -> Array:
+	var laps: int = _setup["laps"]
+	var found := []
+	var options := RaceForecast.plans(_sim, car_id, start_tire)
+	for i in options.size():
+		var plan := options[i]
+		var count: int = plan["stops"].size()
+		var note := "The quickest on paper."
+		if i == 0 and _sim.wetness > 0.15:
+			note = "The quickest if the track stays as wet as it is now."
+		elif i > 0:
+			var slower := maxi(1, roundi(plan["cost"]))
+			note = "About %d %s slower on paper. " % [slower, "second" if slower == 1 else "seconds"] \
+				+ ("Fresher tires, but more cars to pass." if count > options[0]["stops"].size() else "Keeps your place on track, on older tires.")
+		found.append({"id": "stops_%d" % count, "title": RaceWeekend.PLAN_NAMES[count], "note": note,
+			"stops": plan["stops"], "stints": RaceWeekend.stints(start_tire, plan["stops"], laps)})
+	if start_tire != "wet" and _forecast()["high"].max() >= RAIN_PLAN_CHANCE and not options[0]["stops"].is_empty():
+		var life := RaceForecast.tire_life(_sim, car_id, start_tire)
+		var lap := mini(int(life["high"]), laps - 1)
+		if lap > int(options[0]["stops"][0]["lap"]):
+			var stops := [{"lap": lap, "tire": "steady"}]
+			found.append({"id": "rain", "title": "Wait for rain",
+				"note": "Make the first tires last. If the rain comes in time, one stop for wet tires does it all.",
+				"stops": stops, "stints": RaceWeekend.stints(start_tire, stops, laps)})
+	return found
+
+
+func _forecast() -> Dictionary:
+	var laps: int = _setup["laps"]
+	var times := []
+	for i in FORECAST_POINTS:
+		times.append(_sim.track.lap_time * laps * i / (FORECAST_POINTS - 1.0))
+	var helper := RaceWeekend.engineer(app.game.session)
+	var seen := RaceForecast.rain(_sim, _my_engineer(), helper["reader"], 0.0, times)
+	var middle := floori(laps / 2.0) + 1
+	seen["marks"] = [{"x": 0, "text": "Start"}, {"x": 4, "text": "Lap %d" % middle}, {"x": 8, "text": "Finish"}]
+	seen["words"] = _rain_words(seen, helper["name"], laps)
+	return seen
+
+
+func _my_engineer() -> float:
+	return RaceForecast.car_of(_sim, RaceWeekend.mine(_setup)[0]["car_id"]).engineer
+
+
+static func _rain_words(seen: Dictionary, who: String, laps: int) -> String:
+	var high: float = seen["high"].max()
+	var peak: int = seen["high"].find(high)
+	var lap := clampi(roundi(peak / (FORECAST_POINTS - 1.0) * laps) + 1, 1, laps)
+	if float(seen["low"][0]) >= 0.5:
+		return "It is wet at the start. " + ("%s expects more rain later." % who if float(seen["high"].slice(3).max()) >= 0.5
+			else "%s expects the track to dry." % who)
+	if high < 0.12:
+		return "%s expects a dry race." % who
+	if high < 0.35:
+		return "%s thinks it will probably stay dry." % who
+	if float(seen["low"].max()) >= 0.5:
+		return "%s expects rain, most likely around lap %d." % [who, lap]
+	return "%s thinks rain is possible, most likely around lap %d, but is not sure." % [who, lap]
+
+
+func _demands(track: Dictionary) -> Array:
+	var demands: Dictionary = track["demands"]
+	var ease := 0.0
+	for zone: Dictionary in track["overtaking_zones"]:
+		ease = maxf(ease, zone["ease"])
+	ease = clampf(ease - (float(demands["dirty_air"]) - 1.0) * 0.4, 0.05, 1.0)
+	var found := [
+		_level("Tire wear", (float(demands["tire_wear"]) - 0.6) / 1.1, ["Low", "Medium", "High"]),
+		{"title": "What counts", "word": "Power" if demands["power"] > 0.55 else ("Grip" if demands["power"] < 0.45 else "Power and grip"), "value": demands["power"]},
+		_level("Passing", ease, ["Hard", "Possible", "Easy"]),
+	]
+	# Only worth a line when this track is unusual.
+	for extra: Array in [["fuel_use", "Fuel use"], ["cooling", "Engine heat"], ["reliability", "Strain on the car"]]:
+		if float(demands[extra[0]]) >= 1.15:
+			found.append(_level(extra[1], clampf(float(demands[extra[0]]) - 0.4, 0.0, 1.0), ["High", "High", "Very high"]))
+	return found
+
+
+static func _level(title: String, value: float, words: Array) -> Dictionary:
+	value = clampf(value, 0.05, 1.0)
+	return {"title": title, "word": words[0 if value < 0.36 else (1 if value < 0.62 else 2)], "value": value}
+
+
+## The one thing that sets this driver apart from their own average.
+static func _driver_note(driver: Dictionary) -> String:
+	var words := {"speed": ["Quick over a lap", "Not the quickest"], "tire_care": ["Easy on tires", "Hard on tires"],
+		"racecraft": ["Good at passing", "Struggles to pass"], "wet": ["Strong in the rain", "Weak in the rain"],
+		"nerve": ["Calm under pressure", "Makes mistakes"]}
+	var mean := 0.0
+	for skill: String in words:
+		mean += float(driver[skill]) / words.size()
+	var most := ""
+	for skill: String in words:
+		if most == "" or absf(driver[skill] - mean) > absf(driver[most] - mean):
+			most = skill
+	return words[most][0 if driver[most] >= mean else 1]
