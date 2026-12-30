@@ -21,7 +21,7 @@ const SCREENS := {
 }
 
 ## The music for each screen; see assets/audio/sound.gd.
-const MUSIC := {"menu": "menu", "settings": "", "race": "race", "debrief": "result"}
+const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "debrief": "result"}
 
 var game: UiGame
 var current := ""
@@ -79,6 +79,9 @@ func go(id: String) -> void:
 		_history.assign(["menu"] if id == "home" else ["menu", "home"])
 	elif id == "menu":
 		_history.clear()
+	elif id == "debrief":
+		# The race is over, so back must not reopen it.
+		_history.assign(["menu"])
 	elif current != "":
 		_history.append(current)
 	_open(id)
@@ -111,7 +114,7 @@ func _open(id: String) -> void:
 	if next.above_nav:
 		_nav.put(SCREENS[id])
 	_host.add_child(next)
-	var piece: String = MUSIC.get(id, "weekend")
+	var piece: String = MUSIC.get(id, "menu")
 	if piece != "":
 		UiSound.music(piece)
 	var path := "res://ui/connect/%s.gd" % id
@@ -151,7 +154,14 @@ func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> voi
 			# Only reached while qualifying shows sample data.
 			screen.show_data.call_deferred(load("res://ui/sample/qualifying.gd").get_results())
 		"smoothness_test":
+			_save()
 			get_tree().change_scene_to_file("res://perf/smoothness_test.tscn")
+
+
+func _exit_tree() -> void:
+	# Whatever follows, such as the smoothness test, gets the normal back button.
+	get_tree().quit_on_go_back = true
+	get_tree().auto_accept_quit = true
 
 
 func _process(delta: float) -> void:

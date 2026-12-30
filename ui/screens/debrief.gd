@@ -40,7 +40,18 @@ func build() -> void:
 	for e: Dictionary in data.earned:
 		earned.add_child(Ui.fact(e.title, e.value))
 	p.add_child(earned)
-	footer([Tap.words("Back to the team", "main").then(func() -> void: act("debrief_done"); go("home"))])
+	footer([Tap.words("Back to the team", "main").then(_done)])
+
+
+func _done() -> void:
+	act("debrief_done")
+	go("home")
+
+
+func handle_back() -> bool:
+	if not super():
+		_done()
+	return true
 
 
 func _ribbon(color: Variant) -> ColorRect:

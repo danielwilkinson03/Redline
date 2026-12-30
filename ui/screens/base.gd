@@ -35,4 +35,11 @@ func build() -> void:
 	var busy: bool = data.get("building") != null
 	var word := "Builders are busy" if busy else ("Choose a building" if _pick == "" else "Expand")
 	var ready_to: bool = _pick != "" and not busy
-	footer([Tap.words(word, "main" if ready_to else "plain").set_enabled(ready_to).then(func() -> void: act("expand_building", {"id": _pick}))])
+	footer([Tap.words(word, "main" if ready_to else "plain").set_enabled(ready_to).then(_expand)])
+
+
+func _expand() -> void:
+	var id := _pick
+	_pick = ""  # So a second tap cannot pay twice.
+	act("expand_building", {"id": id})
+	refresh()

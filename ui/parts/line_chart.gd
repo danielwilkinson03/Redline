@@ -12,7 +12,6 @@ var top_value := 1.0       ## value at the top edge; may be below bottom_value
 var bottom_value := 0.0    ## (positions run 1 at the top to 12 at the bottom)
 var top_label := ""
 var bottom_label := ""
-var label_room := 150.0
 
 
 static func make(chart_lines: Array, top: float, bottom: float, tall := 380) -> LineChart:
@@ -39,7 +38,12 @@ func _draw() -> void:
 	for t: String in [top_label, bottom_label]:
 		if t != "":
 			left = maxf(left, f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 20.0)
-	var right := label_room if lines.any(func(l: Dictionary) -> bool: return l.get("name", "") != "") else 8.0
+	# Room for the longest name, up to a third of the chart.
+	var right := 14.0
+	for l: Dictionary in lines:
+		if l.get("name", "") != "":
+			right = maxf(right, f.get_string_size(l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 28.0)
+	right = minf(right, size.x / 3.0)
 	var foot := fs * 1.5 if not marks.is_empty() else 8.0
 	var area := Rect2(left, fs * 0.5, size.x - left - right, size.y - foot - fs * 0.5)
 	for y: float in [area.position.y, area.end.y]:
@@ -81,4 +85,12 @@ func _draw() -> void:
 				if absf(u - y) < fs:
 					y = u + fs * (1.0 if y >= u else -1.0)
 			used.append(y)
-			draw_string(f, Vector2(pts[-1].x + 24, y), l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Look.CREAM)
+			draw_string(f, Vector2(pts[-1].x + 24, y), _fit(l.name, f, fs, size.x - pts[-1].x - 24), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Look.CREAM)
+
+
+func _fit(words: String, f: Font, fs: int, room: float) -> String:
+	if f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= room:
+		return words
+	while words.length() > 1 and f.get_string_size(words + "...", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		words = words.left(-1)
+	return words.strip_edges() + "..."

@@ -33,18 +33,19 @@ func build() -> void:
 		], 16)
 		var answers := Choice.make(item.options, "", item.options.size() > 2)
 		answers.picked.connect(func(id: String) -> void: act("answer", {"id": item.id, "option": id}))
-		if not item.options.is_empty():
+		if item.options.is_empty():
+			inside.add_child(Tap.words("OK").then(func() -> void: act("answer", {"id": item.id, "option": ""})))
+		else:
 			inside.add_child(answers)
 		if more > 0:
 			inside.add_child(Ui.text("%d more after this" % more, "small", Look.MUTED))
 		p.add_child(Ui.panel(inside))
 
 	var s: Dictionary = data.season
-	var chart := LineChart.make([{"name": Look.ordinal(s.places[-1]), "color": data.color, "values": s.places, "span": race.rounds}], 1, s.teams, 300)
-	chart.top_label = "1st"
-	chart.bottom_label = Look.ordinal(s.teams)
-	p.add_child(Ui.col([Ui.text(s.headline, "head"), chart], 24))
-
+	if s.places.is_empty():
+		p.add_child(Ui.text(s.headline, "head"))
+	else:
+		p.add_child(_season(s, race.rounds))
 	var goal: Dictionary = data.goal
 	p.add_child(Ui.col([
 		Ui.fact(goal.title, goal.now),
@@ -53,3 +54,10 @@ func build() -> void:
 	], 12))
 
 	footer([Tap.words("Go to %s" % race.name, "main", "season").then(func() -> void: go("prep"))])
+
+
+func _season(s: Dictionary, rounds: int) -> Control:
+	var chart := LineChart.make([{"name": Look.ordinal(s.places[-1]), "color": data.color, "values": s.places, "span": rounds}], 1, s.teams, 300)
+	chart.top_label = "1st"
+	chart.bottom_label = Look.ordinal(s.teams)
+	return Ui.col([Ui.text(s.headline, "head"), chart], 24)

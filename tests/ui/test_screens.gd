@@ -141,6 +141,75 @@ func test_leaving_a_race_needs_a_choice() -> void:
 	check_equal(sent[-1], ["go", {"screen": "debrief"}])
 
 
+func test_back_closes_a_sheet_before_leaving_a_finished_race() -> void:
+	var s := await _open("race", "get_data")
+	var sent := []
+	s._open_pit()
+	var over := _sample("race", "get_data")
+	over.state.phase = "finished"
+	s.show_data(over)
+	s.action.connect(func(n: String, _p: Dictionary) -> void: sent.append(n))
+	s.handle_back()
+	check_equal(sent, [])
+	await tree.process_frame
+	s.handle_back()
+	check_equal(sent, ["race_done", "go"])
+
+
+func test_fuel_does_not_run_short_during_a_lap() -> void:
+	var s := await _open("race", "get_data")
+	var d := _sample("race", "get_data")
+	var me: Dictionary = d.state.cars[4]
+	d.state.lap = 1
+	me.lap = 1
+	me.lap_m = 3800.0
+	me.fuel_laps = 15.05
+	s.show_data(d)
+	check_equal(s._fuel_words.text, "Fuel +0.0")
+
+
+func test_paying_twice_is_not_possible() -> void:
+	for step: Array in [["car", "ducts", "Start building"], ["base", "simulator", "Expand"], ["sponsors", "voltane", "Sign the deal"]]:
+		var s := await _open(step[0], "get_data")
+		var sent := []
+		s.action.connect(func(n: String, _p: Dictionary) -> void: sent.append(n))
+		s._pick = step[1]
+		s.refresh()
+		await tree.process_frame
+		_press(s, step[2])
+		await tree.process_frame
+		for b in _buttons(s):
+			if b.accessibility_name == step[2]:
+				check(b.disabled, "%s can be pressed again" % step[2])
+		check_equal(sent.size(), 1)
+
+
+func test_a_new_season_and_a_plain_message_on_the_home_screen() -> void:
+	var d := _sample("home", "get_data")
+	d.season.places = []
+	d.inbox.pop_front()
+	var s := UiApp.new_screen("home")
+	_frame.add_child(s)
+	s.show_data(d)
+	await tree.process_frame
+	var sent := []
+	s.action.connect(func(n: String, p: Dictionary) -> void: sent.append([n, p]))
+	_press(s, "OK")
+	check_equal(sent, [["answer", {"id": "part", "option": ""}]])
+	_press(s, "Go to")
+
+
+func test_back_from_the_debrief_goes_home() -> void:
+	var app := UiApp.new()
+	_frame.add_child(app)
+	await tree.process_frame
+	for id: String in ["home", "race", "debrief"]:
+		app.go(id)
+	app.back()
+	check_equal(app.current, "home")
+	app.queue_free()
+
+
 func test_very_long_names_still_fit() -> void:
 	for id: String in UiApp.SCREENS:
 		for sample: String in VARIANTS.get(id, ["get_data"]):

@@ -8,6 +8,8 @@ var _pick := ""
 
 func build() -> void:
 	header("Car", false, Ui.text(Look.money(data.money), "num", Look.CREAM, false))
+	if _pick != "" and _project(_pick).get("cost", INF) > data.money:
+		_pick = ""
 	var p := page()
 	var area := "" if _pick == "" else str(_project(_pick).area)
 	var plan := CarPlan.make(Look.col(data.color), area, 460)
@@ -44,7 +46,14 @@ func build() -> void:
 		], 12))
 	var go_button := Tap.words("Start building" if _pick != "" else "Choose a part to build", "main" if _pick != "" else "plain")
 	go_button.set_enabled(_pick != "")
-	footer([go_button.then(func() -> void: act("build_part", {"id": _pick}))])
+	footer([go_button.then(_build)])
+
+
+func _build() -> void:
+	var id := _pick
+	_pick = ""  # So a second tap cannot order it twice.
+	act("build_part", {"id": id})
+	refresh()
 
 
 func _stat(label: String, s: Dictionary, gain: float) -> Control:

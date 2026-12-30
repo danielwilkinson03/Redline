@@ -11,6 +11,8 @@ func build() -> void:
 	var t := Tabs.make(TEAM_TABS, "sponsors")
 	t.picked.connect(go)
 	fixed(t)
+	if not data.offers.any(func(o: Dictionary) -> bool: return o.id == _pick):
+		_pick = ""
 	var p := page()
 	for d: Dictionary in data.deals:
 		p.add_child(Ui.col([
@@ -36,4 +38,11 @@ func build() -> void:
 		if o.id == _pick:
 			p.add_child(Ui.text(o.advice, "body", Look.MUTED))
 	footer([Tap.words("Sign the deal" if _pick != "" else "Choose an offer", "main" if _pick != "" else "plain")
-		.set_enabled(_pick != "").then(func() -> void: act("sign_sponsor", {"id": _pick}))])
+		.set_enabled(_pick != "").then(_sign)])
+
+
+func _sign() -> void:
+	var id := _pick
+	_pick = ""  # So a second tap cannot sign twice.
+	act("sign_sponsor", {"id": id})
+	refresh()

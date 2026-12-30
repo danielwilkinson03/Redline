@@ -228,7 +228,8 @@ func _update() -> void:
 		var high := ceili(me.tire_laps_high)
 		_tire_words.text = "Tires worn out" if high <= 0 else ("%d laps left" % low if low == high else "%d to %d laps left" % [low, high])
 		# The gauge covers the race that is left, so a full gauge means "to the end".
-		var span := maxf(state.laps - state.lap + 1, 1.0)
+		var run: float = me.lap - 1 + clampf(me.lap_m / data.track_length_m, 0.0, 1.0)
+		var span := maxf(state.laps - run, 0.05)
 		_tire_gauge.put(me.tire_laps_low / span, me.tire_laps_high / span)
 		var spare: float = me.fuel_laps - span
 		_fuel_words.text = "Fuel %+.1f" % spare
@@ -285,11 +286,13 @@ func _update_call() -> void:
 func handle_back() -> bool:
 	if is_instance_valid(_pause_sheet) and not _pause_sheet.is_queued_for_deletion():
 		_pause_sheet.close()
-	elif not super() and not _over:
-		_open_pause()
+	elif super():
+		pass
 	elif _over:
 		act("race_done")
 		go("debrief")
+	else:
+		_open_pause()
 	return true
 
 
