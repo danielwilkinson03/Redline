@@ -79,13 +79,13 @@ const BUDGET_MOST := 2.5
 const BUDGET_START := 0.4
 ## Share of a series' whole car range a department covers in a season with usual money, people and
 ## buildings, when its part of the car is at the bottom of that range. It slows down nearer the top.
-const DEVELOPMENT_PACE := 0.48
+const DEVELOPMENT_PACE := 0.33
 ## How much each point of an engineer's scores, and each building level, adds.
-const TECHNICAL_GAIN := 0.012
+const TECHNICAL_GAIN := 0.03
 const LEADERSHIP_ROOM := 0.012
-const BUILDING_GAIN := 0.05
+const BUILDING_GAIN := 0.08
 const BUILDING_ROOM := 0.06
-const SEASON_CATCH_UP := 0.35
+const SEASON_CATCH_UP := 0.30
 
 const FACILITY_MAX := 5
 const FACILITY_COST := 0.35

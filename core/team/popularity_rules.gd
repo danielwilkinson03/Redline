@@ -11,7 +11,10 @@ const WIN := 2.0
 const PODIUM := 1.0
 const BOTH_OUT := -1.5
 ## Weekly pull back toward 50, so old glory fades.
-const FADE := 0.008
+const FADE := 0.015
+## The place the public hopes for sits halfway between what the car deserves and this one, mid-field in a
+## grid of 20, so a team can't stay loved only for being less bad than feared.
+const MIDDLE_PLACE := 10.0
 ## How far the final table moves a team toward what its place deserves.
 const SEASON_PULL := 0.25
 
@@ -56,7 +59,7 @@ static func advance(team: Dictionary) -> void:
 static func after_race(w: TeamWorld, team: Dictionary, places: Array, expected: int, driver_name: String) -> void:
 	var amount := BOTH_OUT
 	if not places.is_empty():
-		amount = clampf((expected - places[0]) * 0.35, -1.5, 2.0)
+		amount = clampf(((expected + MIDDLE_PLACE) / 2.0 - places[0]) * 0.35, -1.5, 2.0)
 		amount += WIN if places[0] == 1 else PODIUM if places[0] <= 3 else 0.0
 	change(team, amount)
 	if team.id != w.player_team_id():

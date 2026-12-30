@@ -71,7 +71,7 @@ static func weekly_gains(w: TeamWorld, team: Dictionary, department: String, mon
 	var gains := {}
 	for area: String in TeamBalance.DEPARTMENT_AREAS[department]:
 		var span := TeamBalance.CAR_CEILING[team.tier] - TeamBalance.CAR_FLOOR[team.tier]
-		gains[area] = TeamBalance.DEVELOPMENT_PACE * span * CarRules.headroom(team, area) * output / w.season_weeks()
+		gains[area] = TeamBalance.DEVELOPMENT_PACE * span * pow(CarRules.headroom(team, area), 0.5) * output / w.season_weeks()
 	return gains
 
 
