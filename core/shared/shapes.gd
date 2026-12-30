@@ -33,7 +33,7 @@ const SHAPES := {
 		"rules": "dict", "player_team_id": "text", "track": "track", "entries": "[entry]",
 	},
 	"command": {
-		"type": "pace|pit|cancel_pit|order", "car_id": "text", "value?": "text",
+		"type": "pace|pit|cancel_pit|order|send", "car_id": "text", "value?": "text",
 		"tire?": "sprint|steady|wet", "crew?": "careful|quick",
 	},
 	"car_state": {
@@ -49,6 +49,17 @@ const SHAPES := {
 		"t": "number", "lap": "whole", "laps": "whole", "phase": "grid|racing|finished",
 		"rain": "fraction", "wetness": "fraction", "cars": "[car_state]",
 	},
+	"qualifying_car": {
+		"car_id": "text", "driver_id": "text", "team_id": "text", "position": "whole",
+		"phase": "garage|out_lap|flying|in_lap|done", "on_track": "flag", "lap_m": "number",
+		"lateral": "signed", "speed": "number", "tire": "text", "pace": "save|steady|attack",
+		"time_s": "number", "gap_best_s": "number", "lap_clock_s": "number",
+	},
+	"qualifying_state": {
+		"t": "number", "duration": "number", "last_call_s": "number", "phase": "qualifying|finished",
+		"rain": "fraction", "wetness": "fraction", "track_gain": "fraction", "cars_on_track": "whole",
+		"cars": "[qualifying_car]",
+	},
 	"event": {
 		"t": "number", "lap": "whole", "type": "text", "car_id": "text", "other_id?": "text",
 		"reason?": "text", "data?": "dict",
@@ -62,7 +73,7 @@ const SHAPES := {
 	"race_result": {
 		"race_id": "text", "track_id": "text", "classification": "[result_row]",
 		"pole_driver_id": "text", "fastest_lap_driver_id": "text", "events": "[event]",
-		"lap_log": "any", "weather": "any", "wet?": "bool",
+		"lap_log": "any", "weather": "any", "wet?": "flag",
 	},
 	"save": {
 		"format": "whole", "app_version": "text", "saved_at": "number", "about": "dict",
