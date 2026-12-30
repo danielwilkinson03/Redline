@@ -139,8 +139,9 @@ func test_a_failed_background_save_is_reported_by_the_next() -> void:
 	DirAccess.make_dir_absolute(target)
 	session.save(2, "1.0", true)
 	check(session.save(3, "1.0", true) != OK, "the failure was hidden")
-	store.wait()
 	DirAccess.remove_absolute(target)
+	check_equal(session.save(4, "1.0"), OK)
+	check_equal(session.save(5, "1.0", true), OK, "an old failure was told again")
 
 
 func test_a_flipped_bit_is_noticed() -> void:

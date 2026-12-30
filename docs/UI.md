@@ -48,7 +48,7 @@ func on_action(name: String, payload: Dictionary) -> bool:
 - `tick(delta)` runs every frame while the screen shows. `closing()` runs before it goes.
 - `app.game` is `ui/connect/game.gd`, shared by every connector. `app.game.session.career` and `.team` hold the rules, and `app.game.track(id)` finds a track.
 - Call `app.game.save()` after each decision and each lap. During a race it writes in the background, so the picture stays smooth. The app also calls it when Android hides the game, and on back or close.
-- `app.game.is_quick()` is true during a quick race from the menu: a throwaway career that is never saved.
+- `app.game.is_quick()` is true during a quick race from the menu: a throwaway career that is never saved. Pass it to the race screen as `data.quick`.
 - Pass events from the rules to `app.game.news(events)` to show them on the home screen.
 - `app.go("home")` is right after any step: it opens the season end or job offers instead when one is due.
 - If the rules turn the player down, such as when money is short, set `refused = true` in `on_action`, so the player hears the "not allowed" sound.

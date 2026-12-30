@@ -123,10 +123,10 @@ func _route(id: String) -> String:
 
 func _open(asked: String) -> void:
 	var id := _route(asked)
-	if game != null:
-		game.entering(id)
 	if connector != null:
 		connector.closing()
+	if game != null:
+		game.entering(id)
 	var old := screen
 	current = id
 	connector = null

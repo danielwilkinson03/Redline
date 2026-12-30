@@ -79,12 +79,14 @@ func write_later(slot: String, kind: String, content: Dictionary) -> void:
 	_task = WorkerThreadPool.add_task(func() -> void: _late_error = _write(slot, kind, content))
 
 
-## Finishes any background write. Returns how the last one went.
+## Finishes any background write. Returns how it went, once: a failure is not told again.
 func wait() -> Error:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
-	return _late_error
+	var error := _late_error
+	_late_error = OK
+	return error
 
 
 func _write(slot: String, kind: String, content: Dictionary) -> Error:
