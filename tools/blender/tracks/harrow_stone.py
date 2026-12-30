@@ -43,7 +43,7 @@ def cairn():
         mb.box((0, 9.8 - k * 0.9, k * 0.8 - 0.4), (3.0, 1.1, 1.6), STONES[1])
     for k in range(8):
         a = 2 * math.pi * k / 8 + 0.39
-        mb.box((15 * math.cos(a), 15 * math.sin(a), 0.6), (1.2, 0.8, 3.6), rng.choice(STONES), turn=a, taper=(0.7, 0.6))
+        mb.box((15 * math.cos(a), 15 * math.sin(a), -0.7), (1.2, 0.8, 6.2), rng.choice(STONES), turn=a, taper=(0.7, 0.6))
     mb.bake_occlusion(strength=0.55, rays=20, reach=3.5)
     return mb
 
@@ -60,7 +60,7 @@ def sheepfold():
                 continue
             fallen = rng.random() < 0.18
             h = rng.uniform(0.7, 1.3) if fallen else rng.uniform(2.0, 2.7)
-            mb.box((cx + r * math.cos(a), cy + r * math.sin(a), h / 2 - 0.7), (1.1, 2 * math.pi * r / n * 1.04, h + 1.4),
+            mb.box((cx + r * math.cos(a), cy + r * math.sin(a), h / 2 - 1.1), (1.1, 2 * math.pi * r / n * 1.04, h + 2.2),
                    rng.choice(STONES), turn=a, taper=(0.75, 1.0))
     # What is left of the shepherd's bothy: two gables and a lit doorway
     mb.box((-2, -7, 1.4), (9, 0.9, 4.8), STONES[1])
@@ -155,7 +155,7 @@ def heather():
 
 PIECES = {
     "cairn": (cairn, 17), "sheepfold": (sheepfold, 25), "flock": (flock, 6), "standing_stone": (standing_stone, 1.8),
-    "croft": (croft, 8.5), "thorn": (thorn, 3.6), "gorse": (gorse, 2.6), "rocks": (rocks, 3.2), "heather": (heather, 2.0),
+    "croft": (croft, 8.5), "thorn": (thorn, 3.6), "gorse": (gorse, 2.6), "rocks": (rocks, 3.2), "heather": (heather, 3.0),
 }
 
 
@@ -168,7 +168,7 @@ def ground_height(b, x, z, clear, h):
     # The cairn stands on its own hill
     cx, cz, r = b.landmark_spots[0]
     d = math.hypot(x - cx, z - cz)
-    return h + 9 * (1 - parts.ramp(r * 0.5, r + 34, d)) * parts.ramp(1, 16, clear)
+    return h + 9 * (1 - parts.ramp(r, r + 40, d)) * parts.ramp(1, 16, clear)
 
 
 def ground_colour(b, x, z, colour):
@@ -186,7 +186,7 @@ def extras(b):
         if b.clear(x, z, 1.8, 4):
             b.put("standing_stone", x, z, facing=(cx - x, 0, cz - z), scale=1.0 + 0.25 * (k % 3))
     spun = lambda x, z: parts.facing_road(b, x, z)
-    parts.scatter(b, ["croft"], 9, 41, near=(5, 60), scale=(0.95, 1.1), turn=spun)
+    parts.scatter(b, ["croft"], 9, 41, flat=2.5, near=(5, 60), scale=(0.95, 1.1), turn=spun)
     # Field walls: long lines over the moor, a little crooked and broken in places
     lo, hi = t.xz.min(0) - 170, t.xz.max(0) + 170
     rng = random.Random(3)
@@ -203,7 +203,7 @@ def extras(b):
     for k, line in enumerate(lines):
         parts.wall_line(b, mb, line, STONES[k % 3], width=1.0, height=1.5, gaps=0.07, seed=k)
     b.finish(mb, "field_walls", "rl_prop")
-    parts.scatter(b, ["flock"], 26, 42, near=(3, 60))
-    parts.scatter(b, ["thorn"], 60, 43, near=(2, 60), turn=lambda x, z: 0.5, scale=(0.8, 1.7))
-    parts.scatter(b, ["gorse", "heather", "heather", "rocks"], 230, 44, near=(1.2, 50), scale=(0.8, 1.7))
-    parts.spread(b, ["rocks", "standing_stone", "thorn"], 60, 45, scale=(1.2, 2.4), gap=30)
+    parts.scatter(b, ["flock"], 26, 42, flat=1.2, near=(3, 60))
+    parts.scatter(b, ["thorn"], 60, 43, near=(2, 60), settle=True, turn=lambda x, z: 0.5, scale=(0.8, 1.7))
+    parts.scatter(b, ["gorse", "heather", "heather", "rocks"], 230, 44, near=(1.2, 50), scale=(0.8, 1.7), settle=True)
+    parts.spread(b, ["rocks", "standing_stone", "thorn"], 60, 45, scale=(1.2, 2.4), gap=30, settle=True)

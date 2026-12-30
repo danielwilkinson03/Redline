@@ -230,11 +230,23 @@ def facing_road(builder, x, z):
     return math.atan2(-d[0], -d[1])
 
 
-def scatter(builder, kinds, count, seed, near=(2.0, 60.0), gap=2.0, scale=(0.85, 1.2), where=None, turn=None):
+def footing(builder, x, z, r):
+    """Lowest and highest ground under a round piece."""
+    spots = [builder.ground_at(x, z)]
+    for reach in (0.5, 0.95):
+        spots += [builder.ground_at(x + r * reach * math.cos(k * math.pi / 4), z + r * reach * math.sin(k * math.pi / 4))
+                  for k in range(8)]
+    return min(spots), max(spots)
+
+
+def scatter(builder, kinds, count, seed, near=(2.0, 60.0), scale=(0.85, 1.2), where=None, turn=None, flat=None,
+            settle=False):
     """Drop pieces at random beside the road, thickest close to it.
 
     `near` is how many metres past the barrier they may stand, measured from
-    the piece's own edge. `where(x, z)` can refuse a spot.
+    the piece's own edge. `where(x, z)` can refuse a spot. `flat` is the most
+    the ground may rise or fall under the piece. `settle` stands it on the
+    lowest ground under it, for heaps and rocks that may sit into a slope.
     """
     t, rng = builder.t, random.Random(seed)
     placed = 0
@@ -250,13 +262,18 @@ def scatter(builder, kinds, count, seed, near=(2.0, 60.0), gap=2.0, scale=(0.85,
         x, z = float(p[0]), float(p[2])
         if (where and not where(x, z)) or not builder.clear(x, z, r, near[0]):
             continue
-        put(builder, kind, x, z, turn(x, z) if turn else rng.uniform(0, 6.28), size)
+        low, high = footing(builder, x, z, r)
+        if flat is not None and high - low > flat:
+            continue
+        put(builder, kind, x, z, turn(x, z) if turn else rng.uniform(0, 6.28), size,
+            builder.ground_at(x, z) - low if settle else 0.0)
         placed += 1
     return placed
 
 
-def spread(builder, kinds, count, seed, reach=150.0, gap=3.0, scale=(0.85, 1.2), where=None, turn=None):
-    """Drop pieces evenly over the whole map, for places far from the road."""
+def spread(builder, kinds, count, seed, reach=150.0, gap=3.0, scale=(0.85, 1.2), where=None, turn=None, flat=None,
+           settle=False):
+    """Drop pieces evenly over the whole map, for places far from the road. Options as in scatter()."""
     t, rng = builder.t, random.Random(seed)
     lo, hi = t.xz.min(0) - reach, t.xz.max(0) + reach
     placed = 0
@@ -267,7 +284,11 @@ def spread(builder, kinds, count, seed, reach=150.0, gap=3.0, scale=(0.85, 1.2),
         x, z = rng.uniform(lo[0], hi[0]), rng.uniform(lo[1], hi[1])
         if (where and not where(x, z)) or not builder.clear(x, z, builder.radius[kind] * size, gap):
             continue
-        put(builder, kind, x, z, turn(x, z) if turn else rng.uniform(0, 6.28), size)
+        low, high = footing(builder, x, z, builder.radius[kind] * size)
+        if flat is not None and high - low > flat:
+            continue
+        put(builder, kind, x, z, turn(x, z) if turn else rng.uniform(0, 6.28), size,
+            builder.ground_at(x, z) - low if settle else 0.0)
         placed += 1
     return placed
 

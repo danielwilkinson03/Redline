@@ -231,7 +231,7 @@ def ground_colour(b, x, z, colour):
 def extras(b):
     t = b.t
     spun = lambda x, z: parts.facing_road(b, x, z)
-    parts.scatter(b, ["market"], 3, 70, near=(4, 25), turn=spun, scale=(1.0, 1.0))
+    parts.scatter(b, ["market"], 3, 70, flat=1.0, near=(4, 25), turn=spun, scale=(1.0, 1.0))
     # Fields in blocks that share one direction, like land split between families
     lo, hi = t.xz.min(0) - 150, t.xz.max(0) + 150
     crops = ("field_saffron", "field_violet", "field_paprika")
@@ -256,8 +256,8 @@ def extras(b):
             [round(float(q), 3) for q in (x, b.ground_at(x, z) - 0.05, z, -0.45, 1.0)])
         count += 1
     b.taken += [(x + a * c, z + a * s, 10.5) for x, z in b.fields for a in (-7, 7)]
-    parts.scatter(b, ["mud_house", "mud_house", "mud_tower"], 44, 71, near=(2.5, 60), scale=(0.9, 1.15), turn=spun)
-    parts.scatter(b, ["well"], 12, 72, near=(2, 30))
+    parts.scatter(b, ["mud_house", "mud_house", "mud_tower"], 44, 71, flat=1.8, near=(2.5, 60), scale=(0.9, 1.15), turn=spun)
+    parts.scatter(b, ["well"], 12, 72, flat=1.2, near=(2, 30))
     parts.scatter(b, ["palm"], 110, 73, near=(1.5, 60), scale=(0.8, 1.3))
     parts.scatter(b, ["lantern"], 40, 74, near=(1.2, 6))
 

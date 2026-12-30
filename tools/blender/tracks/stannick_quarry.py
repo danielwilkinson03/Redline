@@ -220,7 +220,7 @@ def site_office():
 
 PIECES = {
     "rock_crusher": (rock_crusher, 34), "excavator": (excavator, 45), "dump_truck": (dump_truck, 7.5),
-    "light_tower": (light_tower, 2.2), "spoil_heap": (spoil_heap, 12), "rock_pile": (rock_pile, 4.2),
+    "light_tower": (light_tower, 2.2), "spoil_heap": (spoil_heap, 12), "rock_pile": (rock_pile, 5.4),
     "boulder": (boulder, 5), "rock_face": (rock_face, 12), "site_office": (site_office, 11),
 }
 
@@ -253,10 +253,10 @@ def extras(b):
     spun = lambda x, z: parts.facing_road(b, x, z)
     level = lambda x, z: max(b.ground_at(x + u, z + v) for u, v in ((8, 0), (-8, 0), (0, 8), (0, -8))) - min(
         b.ground_at(x + u, z + v) for u, v in ((8, 0), (-8, 0), (0, 8), (0, -8))) < 1.6
-    parts.scatter(b, ["site_office"], 5, 81, near=(3, 40), where=level, turn=spun)
-    parts.scatter(b, ["dump_truck"], 22, 82, near=(2.5, 70), where=level, scale=(1.0, 1.0))
-    parts.scatter(b, ["spoil_heap"], 34, 83, near=(3, 80), where=level, scale=(0.7, 1.4))
-    parts.scatter(b, ["rock_face"], 46, 84, near=(4, 70), scale=(0.8, 1.4), turn=spun)
-    parts.scatter(b, ["light_tower"], 40, 85, near=(2, 60), scale=(1.0, 1.2))
-    parts.scatter(b, ["rock_pile", "boulder"], 200, 86, near=(1, 60), scale=(0.5, 1.3))
-    parts.spread(b, ["rock_face", "spoil_heap", "boulder"], 60, 87, gap=50, scale=(1.0, 1.8))
+    parts.scatter(b, ["site_office"], 5, 81, flat=1.0, near=(3, 40), where=level, turn=spun)
+    parts.scatter(b, ["dump_truck"], 22, 82, flat=0.9, near=(2.5, 70), where=level, scale=(1.0, 1.0))
+    parts.scatter(b, ["spoil_heap"], 34, 83, settle=True, near=(3, 80), where=level, scale=(0.7, 1.4))
+    parts.scatter(b, ["rock_face"], 46, 84, flat=6.0, settle=True, near=(4, 70), scale=(0.8, 1.4), turn=spun)
+    parts.scatter(b, ["light_tower"], 40, 85, flat=0.9, near=(2, 60), scale=(1.0, 1.2))
+    parts.scatter(b, ["rock_pile", "boulder"], 200, 86, settle=True, near=(1, 60), scale=(0.5, 1.3))
+    parts.spread(b, ["rock_face", "spoil_heap", "boulder"], 60, 87, gap=50, flat=6.0, settle=True, scale=(1.0, 1.8))

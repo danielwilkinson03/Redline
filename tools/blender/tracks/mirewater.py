@@ -206,7 +206,23 @@ def ground_height(b, x, z, clear, h):
     for lx, lz, r in b.landmark_spots:
         under *= parts.ramp(r - 4, r + 20, math.hypot(x - lx, z - lz))
     level = float(b.t.pos[:, 1].min())
-    return h * (1 - under) + (level - 7.5) * under
+    h = h * (1 - under) + (level - 7.5) * under
+    # The boathouse stands just above the lake, with water under its docks at one side and the back
+    lx, lz, r = b.landmark_spots[0]
+    side, front = boathouse_axes(b, lx, lz, x, z)
+    near = 1 - parts.ramp(r, r + 22, math.hypot(x - lx, z - lz))
+    wet = parts.ramp(0, 9, max(side - 13, -front - 8))
+    shelf = lake(b) + 0.95 - 3.6 * wet
+    near *= parts.ramp(2, 16, clear)
+    return h * (1 - near) + min(h, shelf) * near
+
+
+def boathouse_axes(b, lx, lz, x, z):
+    """How far a spot is to the boathouse's right and in front of it, as modelled."""
+    i = b.t.at(next(m["at_m"] for m in b.data["scenery"]["landmarks"] if m["name"] == "Old boathouse"))
+    front = b.t.right[i][[0, 2]] * (-1 if (lx - b.t.xz[i, 0]) * b.t.right[i, 0] + (lz - b.t.xz[i, 1]) * b.t.right[i, 2] > 0 else 1)
+    dx, dz = x - lx, z - lz
+    return -front[1] * dx + front[0] * dz, front[0] * dx + front[1] * dz
 
 
 def ground_colour(b, x, z, colour):
@@ -240,6 +256,6 @@ def extras(b):
     afloat(["stilt_hut"], 15, 62, (6, 70), lambda x, z: -3.5 < b.ground_at(x, z) - level < 0, turn=spun)
     afloat(["lantern_boat"], 34, 63, (4, 90), deep, scale=(1.1, 1.5))
     afloat(["lilies"], 60, 64, (2, 60), lambda x, z: -5 < b.ground_at(x, z) - level < -0.7, scale=(1.0, 1.8))
-    parts.scatter(b, ["willow", "alder", "alder"], 110, 65, near=(1.5, 50), where=dry, scale=(0.8, 1.3))
+    parts.scatter(b, ["willow", "alder", "alder"], 110, 65, flat=3.0, near=(1.5, 50), where=dry, scale=(0.8, 1.3))
     parts.spread(b, ["alder"], 60, 66, where=dry, gap=25, scale=(0.9, 1.4))
     afloat(["reeds"], 400, 67, (2.5, 60), lambda x, z: -1.8 < b.ground_at(x, z) - level < 0.4, scale=(1.0, 1.9))

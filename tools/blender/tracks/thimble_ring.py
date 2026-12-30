@@ -2,6 +2,8 @@
 import math
 import random
 
+import numpy as np
+
 from build_scenery import WARM, WARM_DIM, windows
 from rl_mesh import MeshBuilder, Paint
 from tracks import parts
@@ -142,7 +144,7 @@ def inn():
     mb.box((0, 8.1, 1.3), (1.8, 0.2, 2.6), WARM_DIM)
     for x in (-8, 8):
         parts.chimney(mb, (x * 0.8, -1, 10.5), 4.0, Paint(BRICK), 1.2)
-        mb.box((x, 14, 1.8), (0.2, 0.2, 5.4), Paint("#3a2a20"))
+        mb.box((x, 14, 1.4), (0.2, 0.2, 6.2), Paint("#3a2a20"))
     for k in range(9):
         x = -7 + k * 1.75
         parts.glow_dot(mb, (x, 14, 4.3 - 0.9 * (1 - ((k - 4) / 4) ** 2)), 0.34, parts.LANTERN)
@@ -262,4 +264,14 @@ def row_fits(b, x, z, kind, i):
     """Long houses are checked at both ends, so a row can stand close to the barrier."""
     d = b.t.fwd[i][[0, 2]]
     half, deep = {"terrace": (10.5, 4.6), "inn": (6, 8)}.get(kind, (2.5, 5.2))
-    return all(b.clear(x + d[0] * a, z + d[1] * a, deep, 1.5) for a in (-half, 0, half))
+    ahead = (-1 if (np.array([x, z]) - b.t.xz[i]) @ b.t.right[i][[0, 2]] > 0 else 1) * b.t.right[i][[0, 2]]
+    reach = 14 if kind == "inn" else 4
+    here = b.ground_at(x, z)
+    for a in (-half, 0, half):
+        if not b.clear(x + d[0] * a, z + d[1] * a, deep, 1.5):
+            return False
+        # Foundations go 2 m down, the inn's yard less
+        for f, limit in ((0, 1.6), (-4, 1.6), (reach, 1.0 if kind == "inn" else 1.6)):
+            if here - b.ground_at(x + d[0] * a + ahead[0] * f, z + d[1] * a + ahead[1] * f) > limit:
+                return False
+    return True

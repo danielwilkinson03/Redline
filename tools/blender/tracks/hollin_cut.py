@@ -147,7 +147,7 @@ def bush():
 
 PIECES = {
     "rope_bridge": (rope_bridge, 30), "waterfall": (waterfall, 26), "cliff_house": (cliff_house, 9), "pine": (pine, 3.8),
-    "pine_slim": (pine_slim, 2.8), "crag": (crag, 11), "rocks": (rocks, 3.4), "bush": (bush, 1.9),
+    "pine_slim": (pine_slim, 2.8), "crag": (crag, 11), "rocks": (rocks, 4.4), "bush": (bush, 2.6),
 }
 
 
@@ -213,8 +213,8 @@ def extras(b):
     turn = lambda x, z: parts.facing_road(b, x, z)
     # Keep big rocks out of the view of the landmarks
     open_view = lambda x, z: dry(x, z) and all(math.hypot(x - p, z - q) > 65 for p, q, _ in b.landmark_spots)
-    parts.scatter(b, ["cliff_house"], 16, 51, near=(2, 40), scale=(0.9, 1.1), where=dry, turn=turn)
-    parts.scatter(b, ["crag"], 46, 52, near=(3, 70), scale=(0.7, 1.3), where=open_view, turn=turn)
+    parts.scatter(b, ["cliff_house"], 16, 51, flat=5.0, near=(2, 40), scale=(0.9, 1.1), where=dry, turn=turn)
+    parts.scatter(b, ["crag"], 46, 52, flat=9.0, settle=True, near=(3, 70), scale=(0.7, 1.3), where=open_view, turn=turn)
     parts.scatter(b, ["pine", "pine_slim"], 330, 53, near=(1.5, 75), scale=(0.7, 1.3), where=dry)
     parts.spread(b, ["pine"], 130, 54, gap=60, scale=(0.9, 1.5), where=dry)
-    parts.scatter(b, ["rocks", "bush", "bush"], 170, 55, near=(1, 30), scale=(0.7, 1.5), where=dry)
+    parts.scatter(b, ["rocks", "bush", "bush"], 170, 55, settle=True, near=(1, 30), scale=(0.7, 1.5), where=dry)

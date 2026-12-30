@@ -175,7 +175,7 @@ def ground_colour(b, x, z, colour):
 
 def extras(b):
     parts.scatter(b, ["forest_lamp"], 34, 31, near=(1.5, 5))
-    parts.scatter(b, ["glowcaps"], 20, 32, near=(2, 20))
+    parts.scatter(b, ["glowcaps"], 20, 32, flat=0.8, near=(2, 20))
     parts.scatter(b, ["giant_a", "giant_b", "giant_a", "pine", "pine"], 295, 33, near=(1.5, 34), scale=(0.7, 1.15))
     parts.spread(b, ["grove"], 46, 34, reach=190, gap=30, scale=(0.8, 1.2))
     parts.scatter(b, ["fern"], 200, 35, near=(1.0, 14), scale=(0.8, 1.5))
