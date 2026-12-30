@@ -100,17 +100,20 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - `core/race` leaves out `points`. `core/career` adds it before passing the result to `core/team`.
 
 ### save
-`format, app_version, saved_at, career, race`
+`format, app_version, saved_at, about, career, team, race`
 - `format`: a whole number, raised on each change to the saved format, with a migration and a test that loads the previous version
 - `saved_at`: supplied by the caller, since rules code never reads the clock
-- `race`: `RaceSim.to_dict()` when the player left mid-race, otherwise null
+- `about`: what the "continue" screen shows
+- `career`, `team` and `race` are each `{version, data}`: the part's own `SAVE_VERSION` and `to_dict()`. A part that changes what it saves raises its own version and handles it in `migrate()`.
+- `race`: the live race or qualifying when the player left partway, otherwise null. It also has `race_id`.
 
 ## Entry points
 - **Race:** `RaceSim.create(setup)`, `advance(seconds)`, `command(command)`, `state()` (a race_state, smooth between steps), `take_events()` (events since the last call), `is_finished()` and `result()`. `QualifyingSim` is alike and returns the grid.
 - **Team:** static functions on `TeamWorld` in `core/team/team_world.gd`. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
-- **Career:** builds the race_setup from the calendar's track and `TeamWorld`, then applies the race_result.
+- **Career:** `GameSession` in `core/career/game_session.gd` holds the `Career`, the `TeamWorld` and any live race, and is what `ui` talks to. `Career.phase` says what the player can do next. `start_live()` and `finish_live()` run a race weekend; `save()` and `resume()` keep it safe. `GameData.load_all()` reads `data/`.
+- **Quick results:** races the player doesn't watch are decided by `QuickRace` from the `rating` that `TeamWorld.race_entries()` adds to each entry.
 - **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.
-- **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly.
+- **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly. `ui/connect/<screen>.gd` joins one screen to the rules; see `docs/UI.md`.
 - **Sound:** the `Sound` autoload in `assets/audio/sound.gd`. Only `ui` and `view` call it.
 
 ## Tests

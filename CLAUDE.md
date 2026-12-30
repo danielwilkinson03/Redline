@@ -16,6 +16,7 @@ GitHub runs the tests and pictures on every pull request (`.github/workflows/che
 ## Layout
 - `docs/ARCHITECTURE.md`: folders, who owns what, and the data that passes between them. Read before writing code.
 - `assets/models/README.md`: the 3D models, how to use them, and how they stay fast. Read before changing or adding a model.
+- `docs/UI.md`: the visual style, the shared pieces and how to connect a screen to the rules. Read before touching `ui/`.
 - `data/`: the starting world (teams, drivers, staff, sponsors, tracks). Fields are listed in `data/DATA_FORMAT.md`.
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
 - `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
@@ -36,6 +37,7 @@ GitHub runs the tests and pictures on every pull request (`.github/workflows/che
 
 ### Saved games
 - Saved games survive every update. A change to the saved format ships with a migration and a test that loads a save from the previous version.
+- `tests/career/saves` holds a save from every released version. Add to it; never replace or delete one. `test_saves.gd` says how when the format changes.
 
 ### Content
 - This repo is public. Tests, examples, screenshots and commit messages use made-up data, never Daniel's personal details.
