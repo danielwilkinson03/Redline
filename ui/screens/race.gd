@@ -14,6 +14,9 @@ const PACES := [
 ]
 
 var car := ""
+## The button once the race is over, and the screen it opens.
+var done_words := "See what decided it"
+var done_screen := "debrief"
 
 var _view: Control
 var _map: TrackMap
@@ -326,7 +329,7 @@ func _update_call() -> void:
 			_call_box.visible = true
 			Ui.clear(_call_box)
 			_call_box.add_child(Ui.text(data.get("finish", "The race is over"), "title"))
-			_call_box.add_child(Tap.words("See what decided it", "main").then(func() -> void: act("race_done"); go("debrief")))
+			_call_box.add_child(Tap.words(done_words, "main").then(_done))
 		return
 	var call: Variant = data.get("call")
 	var id: String = "" if call == null else str(call.id)
@@ -356,15 +359,24 @@ func handle_back() -> bool:
 	elif super():
 		pass
 	elif _over:
-		act("race_done")
-		go("debrief")
+		_done()
 	else:
 		_open_pause()
 	return true
 
 
+func _done() -> void:
+	act("race_done")
+	go(done_screen)
+
+
 func _open_pause() -> void:
 	act("pause", {"on": true})
+	_pause_sheet = open_sheet(_pause_panel())
+	_pause_sheet.closed.connect(func() -> void: act("pause", {"on": false}))
+
+
+func _pause_panel() -> Control:
 	var body := Ui.col([Ui.text("Paused", "title"),
 		Tap.words("Back to the race", "main", "play").then(func() -> void: _pause_sheet.close()),
 		Tap.words("End this race" if data.get("quick", false) else "Leave for now", "plain", "",
@@ -374,8 +386,7 @@ func _open_pause() -> void:
 	], 28)
 	if data.get("sample", false):
 		body.add_child(Tap.words("Preview the debrief", "bare").then(func() -> void: go("debrief")))
-	_pause_sheet = open_sheet(body)
-	_pause_sheet.closed.connect(func() -> void: act("pause", {"on": false}))
+	return body
 
 
 func _open_pit() -> void:

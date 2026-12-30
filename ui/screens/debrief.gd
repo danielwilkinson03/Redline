@@ -40,7 +40,7 @@ func build() -> void:
 	for e: Dictionary in data.earned:
 		earned.add_child(Ui.fact(e.title, e.value))
 	p.add_child(earned)
-	footer([Tap.words("Back to the team", "main").then(_done)])
+	footer([Tap.words("Replay with a different call").then(func() -> void: go("what_if")), Tap.words("Back to the team", "main").then(_done)])
 
 
 func _done() -> void:

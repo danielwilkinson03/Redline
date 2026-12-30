@@ -7,6 +7,8 @@ const EARNED := {"race_prizes": "Prize money", "sponsors": "Sponsors", "sponsor_
 
 var _debrief: RaceDebrief
 var _tasks: Array[int] = []
+## Answers still being worked out.
+var _left := 0
 
 
 func get_data() -> Dictionary:
@@ -15,8 +17,11 @@ func get_data() -> Dictionary:
 		app.go.call_deferred("home")
 		return app.sample("debrief")
 	if _debrief == null:
-		_debrief = RaceDebrief.create(race["setup"], race["result"])
-		_ask()
+		# Kept with the race, so coming back from a replay doesn't work out every answer again.
+		_debrief = race.get("debrief")
+		if _debrief == null:
+			_debrief = RaceDebrief.create(race["setup"], race["result"])
+			_ask()
 	var data := _debrief.report()
 	var points := 0
 	for entry: Dictionary in RaceWeekend.mine(race["setup"]):
@@ -53,6 +58,7 @@ func _stop() -> void:
 func _ask() -> void:
 	var what_if := _debrief.what_if
 	if what_if.questions.is_empty():
+		_all_answered()
 		return
 	app.tree_exiting.connect(_stop)
 	what_if.waiting = true
@@ -66,8 +72,10 @@ func _prepared(worked: bool) -> void:
 		return
 	if not worked:
 		what_if.waiting = false
+		_all_answered()
 		app.refresh()
 		return
+	_left = what_if.questions.size()
 	for i in what_if.questions.size():
 		_tasks.append(WorkerThreadPool.add_task(func() -> void:
 			_answered.call_deferred(i, what_if.work_out(i))))
@@ -76,4 +84,11 @@ func _prepared(worked: bool) -> void:
 func _answered(i: int, found: Dictionary) -> void:
 	if not _debrief.what_if.cancelled:
 		_debrief.what_if.put(i, found)
+		_left -= 1
+		if _left == 0:
+			_all_answered()
 		app.refresh()
+
+
+func _all_answered() -> void:
+	app.game.last_race["debrief"] = _debrief

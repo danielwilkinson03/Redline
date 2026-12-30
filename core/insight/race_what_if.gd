@@ -27,8 +27,7 @@ var waiting := false
 var questions: Array[Dictionary] = []
 
 var _setup: Dictionary
-var _result: Dictionary
-var _calls: Array[Dictionary] = []
+var _rerun: RaceRerun
 var _answers: Array[Dictionary] = []
 ## Where each question re-runs from: [{race, calls_done}]. Only the background work touches it, since the
 ## screen reads `questions` meanwhile.
@@ -39,10 +38,7 @@ var _starts: Array[Dictionary] = []
 static func create(setup: Dictionary, result: Dictionary, asked: Array[Dictionary]) -> RaceWhatIf:
 	var w := RaceWhatIf.new()
 	w._setup = setup
-	w._result = result
-	for event: Dictionary in result["events"]:
-		if event["type"] == "call":
-			w._calls.append(event)
+	w._rerun = RaceRerun.create(setup, result)
 	for question in asked:
 		var item := question.duplicate()
 		item["stops"] = RaceDebrief.stops_of(result, question["car_id"])
@@ -68,12 +64,10 @@ func prepare() -> bool:
 		for i in questions.size():
 			if starts[i].is_empty() and _car(sim, questions[i]["car_id"]).laps_done >= questions[i]["first_lap"] - 1:
 				starts[i] = {"race": _keep(sim), "calls_done": next}
-		while next < _calls.size() and _calls[next]["t"] <= sim.t:
-			sim.command(_calls[next]["data"])
-			next += 1
+		next = _rerun.make_calls(sim, next)
 		sim.advance(RaceSim.DT)
 	_starts = starts
-	return not cancelled and _same_race(sim)
+	return not cancelled and _rerun.matches(sim)
 
 
 ## Works out one answer, or {} if cancelled. Changes nothing, so it can run beside others.
@@ -188,8 +182,8 @@ func _run(i: int, stops: Array, luck: int) -> int:
 	var next: int = _starts[i]["calls_done"]
 	var told := 0  # the last lap on which a stop was called
 	while not cancelled and not sim.is_finished() and not car.done and car.status != Car.Status.OUT:
-		while next < _calls.size() and _calls[next]["t"] <= sim.t:
-			var call_: Dictionary = _calls[next]["data"]
+		while next < _rerun.calls.size() and _rerun.calls[next]["t"] <= sim.t:
+			var call_: Dictionary = _rerun.calls[next]["data"]
 			if call_["car_id"] != car.car_id or not _moves_a_stop(call_, car):
 				sim.command(call_)
 			next += 1
@@ -208,16 +202,6 @@ static func _moves_a_stop(call_: Dictionary, car: Car) -> bool:
 	if call_["type"] == "answer":
 		return not car.ask.get("kind", "") in ["release", "swap"]
 	return call_["type"] in ["pit", "cancel_pit"]
-
-
-func _same_race(sim: RaceSim) -> bool:
-	var real: Array = _result["lap_log"]
-	if sim.lap_log.size() != real.size():
-		return false
-	for i in real.size():
-		if real[i]["car_id"] != sim.lap_log[i]["car_id"] or absf(real[i]["t"] - sim.lap_log[i]["t"]) > 0.001:
-			return false
-	return true
 
 
 static func _car(sim: RaceSim, car_id: String) -> Car:

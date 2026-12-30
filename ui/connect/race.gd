@@ -67,7 +67,7 @@ func on_action(name: String, payload: Dictionary) -> bool:
 			_paused = payload["on"]
 			_set_pace()
 			if _paused:
-				app.game.save()
+				_keep()
 		"speed":
 			_speed = int(payload["value"])
 			_set_pace()
@@ -80,7 +80,7 @@ func on_action(name: String, payload: Dictionary) -> bool:
 				_view.set_camera(_camera)
 			_say("Camera: %s" % CAMERAS[_camera].to_lower())
 		"leave_race":
-			app.game.save()
+			_keep()
 		"race_done":
 			_finish()
 		_:
@@ -126,7 +126,7 @@ func step(delta: float) -> void:
 			screen.choose_car(_call["car_id"])
 	if int(_state["lap"]) != _saved_lap:
 		_saved_lap = int(_state["lap"])
-		app.game.save()
+		_keep()
 	_words_wait -= delta
 	if _words_wait <= 0.0 or not events.is_empty():
 		_show()
@@ -138,12 +138,21 @@ func closing() -> void:
 
 # --- Starting and finishing ---------------------------------------------------------------------
 
-func _begin() -> bool:
+## The race to run: the one under way, a new one if it is due, or null.
+func _race() -> RaceSim:
 	var session := app.game.session
 	if session.live is RaceSim:
-		_sim = session.live
-	elif session.career.weekend.has("grid"):
-		_sim = session.start_live("race")
+		return session.live
+	return session.start_live("race") if session.career.weekend.has("grid") else null
+
+
+## Called whenever the race should be safe from being closed.
+func _keep() -> void:
+	app.game.save()
+
+
+func _begin() -> bool:
+	_sim = _race()
 	if _sim == null:
 		return false
 	_slows = UiSettings.get_all()["slow_for_calls"]
@@ -201,7 +210,7 @@ func _finish() -> void:
 				points[row["driver_id"]] = int(row["points"])
 	app.game.last_race = {"result": done["result"], "setup": _sim.setup, "earned": earned, "points": points}
 	app.game.news(done["events"])
-	app.game.save()
+	_keep()
 
 
 # --- Decisions ----------------------------------------------------------------------------------
@@ -212,7 +221,7 @@ func _command(call_: Dictionary) -> void:
 	elif call_["type"] == "pit" or (call_["type"] == "answer" and call_.has("tire")):
 		_say("%s will stop at the end of lap %d." % [_names[call_["car_id"]], _stop(call_["car_id"])["lap"]])
 	_advice_t = -INF
-	app.game.save()
+	_keep()
 
 
 func _answer(option: String) -> void:
