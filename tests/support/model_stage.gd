@@ -3,11 +3,12 @@ extends Node3D
 
 enum View { CAR, PIT, GRID, TRACK }
 
-const TRACK_ID := "cinder_quay"
 const PAINT := ["#ff5a1f", "#1fb5a8", "#6b3df0", "#e8e8ea", "#f0c93a", "#3f8cff", "#e0338a", "#7bd44a", "#c23b2e",
 		"#9fb4c8"]
 
 @export var view := View.CAR
+@export var track_id := "cinder_quay"
+@export_range(0.0, 1.0) var wetness := 0.0
 
 
 func _ready() -> void:
@@ -25,11 +26,12 @@ func _ready() -> void:
 			car.rotation.y = 0.6
 		camera.look_at_from_position(Vector3(-9.0, 26.0, 22.0), Vector3.ZERO)
 		return
-	var world := TrackModel.create(TRACK_ID)
+	var world := TrackModel.create(track_id)
 	add_child(world)
+	world.set_wetness(wetness)
 	for garage in 10:
 		world.set_team(garage, Color(PAINT[garage]), _trim(garage), Color(PAINT[garage]).lightened(0.2))
-	var track: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/%s.json" % TRACK_ID))
+	var track: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/%s.json" % track_id))
 	var points: Array = track["points"]
 	for i in 20:
 		var at := posmod(-2 - i, points.size())
