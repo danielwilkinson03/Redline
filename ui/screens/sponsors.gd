@@ -1,48 +1,64 @@
 extends UiScreen
-## Sponsors: steady money against money you have to earn.
-
-const TEAM_TABS := [{"id": "staff", "title": "Staff"}, {"id": "base", "title": "Home base"}, {"id": "sponsors", "title": "Sponsors"}]
+## Sponsors: steady money against money you have to earn. Three spaces on the car.
 
 var _pick := ""
+var _slot := ""
 
 
 func build() -> void:
-	header("Team", false, Ui.text(Look.money(data.money), "num", Look.CREAM, false))
-	var t := Tabs.make(TEAM_TABS, "sponsors")
-	t.picked.connect(go)
-	fixed(t)
-	if not data.offers.any(func(o: Dictionary) -> bool: return o.id == _pick):
-		_pick = ""
+	team_header("sponsors")
 	var p := page()
 	for d: Dictionary in data.deals:
 		p.add_child(Ui.col([
 			Ui.fact(d.name, "%s a race" % Look.money(d.pays)),
-			TickGauge.make(d.progress),
 			Ui.text(d.note, "small", Look.MUTED),
-		], 12))
+		], 4))
 	if data.offers.is_empty():
-		p.add_child(Ui.text("No offers this week. Better results bring more.", "body", Look.MUTED))
+		p.add_child(Ui.text(data.none_note, "body", Look.MUTED))
 		return
-	p.add_child(Ui.rule())
+	if not data.deals.is_empty():
+		p.add_child(Ui.rule())
+	var open: Array = data.spaces.filter(func(s: Dictionary) -> bool:
+		return data.offers.any(func(o: Dictionary) -> bool: return o.slot == s.id))
+	if not open.any(func(s: Dictionary) -> bool: return s.id == _slot):
+		_slot = open[0].id
 	p.add_child(Ui.text(data.offers_title, "head"))
-	var options: Array = data.offers.map(func(o: Dictionary) -> Dictionary:
-		return {"id": o.id, "title": o.name, "icon": "check" if o.kind == "safe" else "chart",
-			"note": ("Pays %s every race, whatever happens." % Look.money(o.pays)) if o.kind == "safe"
-				else "Pays %s a race, but only if you %s." % [Look.money(o.pays), o.target]})
-	var c := Choice.make(options, _pick, true)
+	if open.size() > 1:
+		var t := Tabs.make(open, _slot)
+		t.picked.connect(func(id: String) -> void:
+			_slot = id
+			_pick = ""
+			refresh())
+		p.add_child(t)
+	var here: Array = data.offers.filter(func(o: Dictionary) -> bool: return o.slot == _slot)
+	if not here.any(func(o: Dictionary) -> bool: return o.id == _pick):
+		_pick = ""
+	var c := Choice.make(here.map(_option), _pick, true)
 	c.picked.connect(func(id: String) -> void:
 		_pick = id
 		refresh())
 	p.add_child(c)
-	for o: Dictionary in data.offers:
+	p.add_child(Ui.text(data.standing, "small", Look.MUTED))
+	var under: Array = []
+	for o: Dictionary in here:
 		if o.id == _pick:
-			p.add_child(Ui.text(o.advice, "body", Look.MUTED))
-	footer([Tap.words("Sign the deal" if _pick != "" else "Choose an offer", "main" if _pick != "" else "plain")
-		.set_enabled(_pick != "").then(_sign)])
+			under.append(Ui.fact("This season it pays", Look.money(o.low) if o.low == o.high else "%s to %s" % [Look.money(o.low), Look.money(o.high)]))
+			if o.advice != "":
+				under.append(Ui.text(o.advice, "body", Look.MUTED))
+	under.append(Tap.words("Sign for this season" if _pick != "" else "Choose an offer", "main" if _pick != "" else "plain")
+		.set_enabled(_pick != "").then(_sign))
+	footer(under)
+
+
+func _option(o: Dictionary) -> Dictionary:
+	var note := "Pays %s every race, whatever happens." % Look.money(o.pays)
+	if o.kind != "safe":
+		note = "Pays %s every race, and %s more %s if you %s." % [Look.money(o.pays), Look.money(o.bonus),
+			"for each race at the end" if o.at_end else "each time", o.target]
+	return {"id": o.id, "title": o.name, "icon": "check" if o.kind == "safe" else "chart", "note": note}
 
 
 func _sign() -> void:
 	var id := _pick
 	_pick = ""  # So a second tap cannot sign twice.
-	act("sign_sponsor", {"id": id})
-	refresh()
+	decide("sign_sponsor", {"id": id})

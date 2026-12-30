@@ -111,6 +111,8 @@ func _make_car(entry: Dictionary, index: int) -> Car:
 	car.cooling = float(ratings.get("cooling", 50))
 	car.reliability = float(ratings.get("reliability", 50))
 	car.crew = float(crew.get("pit_crew", 50))
+	car.engineer = float(crew.get("engineer", 50))
+	car.engineer_trait = str(crew.get("engineer_trait", ""))
 	car.tire_doubt = Doubt.of_entry(entry, "tires")
 	car.chief_trait = str(crew.get("chief_trait", ""))
 	car.rain_gamble = float(habits.get("rain_gamble", 0.5))

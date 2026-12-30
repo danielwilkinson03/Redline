@@ -180,8 +180,12 @@ func show_state_after(state: Dictionary, delta: float) -> void:
 	_tags.show_cars(cars, _followed, _camera, _fleet, size.x / maxf(_screen.size.x, 1.0))
 
 
-## Lets "auto" react to what just happened.
+## Lets "auto" and the sound react to what just happened.
 func show_events(events: Array) -> void:
+	if _sound == null:
+		push_error("Call setup() before show_events()")
+		return
+	_sound.hear(events, _followed)
 	for event: Dictionary in events:
 		if event["car_id"] == _followed and event["type"] in CLOSE_EVENTS:
 			_camera.look_closer()

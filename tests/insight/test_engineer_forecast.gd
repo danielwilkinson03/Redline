@@ -59,11 +59,11 @@ func test_doubt_shrinks_with_skill_trait_and_practice() -> void:
 	check(Doubt.of(100.0, "rain_reader", "rain", 3) > 0.0, "nobody is ever certain")
 
 
-func _forecast(engineer: int, practice := {}) -> RaceForecast:
+func _forecast(engineer: int, practice := {}) -> EngineerForecast:
 	var setup := Field.setup(3)
 	setup["entries"][5]["crew"]["engineer"] = engineer
 	setup["entries"][5]["practice"] = practice
-	return RaceForecast.create(RaceSim.create(setup), "t3_2")
+	return EngineerForecast.create(RaceSim.create(setup), "t3_2")
 
 
 func _width(view: Dictionary, what: String) -> float:
@@ -90,7 +90,7 @@ func test_tires_last_about_as_long_as_forecast() -> void:
 		var sim := RaceSim.create(setup)
 		var said := {}
 		for car in sim.cars:
-			said[car.index] = RaceForecast.create(sim, car.car_id).tires_left()
+			said[car.index] = EngineerForecast.create(sim, car.car_id).tires_left()
 		while sim.t < 260.0:
 			sim.advance(1.0)
 			for car in sim.cars:
@@ -107,7 +107,7 @@ func test_the_live_race_shows_the_same_tire_range() -> void:
 	var sim := RaceSim.create(Field.setup(8))
 	sim.advance(70.0)
 	for row: Dictionary in sim.state()["cars"]:
-		var said := RaceForecast.create(sim, row["car_id"]).tires_left()
+		var said := EngineerForecast.create(sim, row["car_id"]).tires_left()
 		check_near(row["tire_laps_low"], said["low"], 0.0001)
 		check_near(row["tire_laps_high"], said["high"], 0.0001)
 
@@ -115,7 +115,7 @@ func test_the_live_race_shows_the_same_tire_range() -> void:
 func test_the_stop_forecast_ignores_hidden_luck() -> void:
 	var sim := RaceSim.create(Field.setup(8))
 	sim.advance(90.0)
-	var f := RaceForecast.create(sim, "t3_2")
+	var f := EngineerForecast.create(sim, "t3_2")
 	var before := [f.pit_stop(true), f.pit_stop(false)]
 	sim.race_seed = 999  # every coming mistake, pit error and failure changes
 	check_equal([f.pit_stop(true), f.pit_stop(false)], before)
@@ -138,7 +138,7 @@ func test_rain_has_one_range_for_each_lap_left() -> void:
 	var setup := Field.setup(4)
 	Field.set_weather(setup, 0.6)
 	var sim := RaceSim.create(setup)
-	var f := RaceForecast.create(sim, "t3_2")
+	var f := EngineerForecast.create(sim, "t3_2")
 	var view := f.rain(true)
 	check_equal(view["first_lap"], 1)
 	check_equal(view["low"].size(), sim.laps)
@@ -155,7 +155,7 @@ func test_rain_has_one_range_for_each_lap_left() -> void:
 func test_a_track_without_rain_says_so() -> void:
 	var setup := Field.setup(4)
 	Field.set_weather(setup, 0.0)
-	var view := RaceForecast.create(RaceSim.create(setup), "t3_2").rain(true)
+	var view := EngineerForecast.create(RaceSim.create(setup), "t3_2").rain(true)
 	check_equal(view["words"], "No rain expected.")
 	check_equal(view["high"].max(), 0.0)
-	check_equal(RaceForecast.create(RaceSim.create(setup), "nobody"), null)
+	check_equal(EngineerForecast.create(RaceSim.create(setup), "nobody"), null)

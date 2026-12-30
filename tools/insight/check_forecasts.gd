@@ -93,7 +93,7 @@ func _stops_and_tires(races: int, first: int, engineer: int) -> void:
 		var forecasts := {}
 		var fresh := {}
 		for car in sim.cars:
-			fresh[car.car_id] = RaceForecast.create(sim, car.car_id).tires_left()
+			fresh[car.car_id] = EngineerForecast.create(sim, car.car_id).tires_left()
 		while not sim.is_finished():
 			sim.advance(0.25)
 			for car in sim.cars:
@@ -129,7 +129,7 @@ func _lone_stops(setup: Dictionary, tally: Callable, i: int) -> void:
 			var car: RefCounted = sim.cars[(told.size() * 7 + i) % 20]
 			told[told.size()] = true
 			if sim.command({"type": "pit", "car_id": car.car_id, "tire": "steady", "crew": "careful"}):
-				said = RaceForecast.create(sim, car.car_id).pit_stop(false)
+				said = EngineerForecast.create(sim, car.car_id).pit_stop(false)
 				said["car"] = car
 				said["t"] = sim.t
 				said["clocks"] = sim.cars.map(func(c: RefCounted) -> float: return sim.track.clock_at(c.dist))

@@ -1,4 +1,4 @@
-class_name RaceForecast
+class_name EngineerForecast
 extends RefCounted
 ## What a car's engineer can honestly say about the rest of the race, always as a range.
 ##
@@ -24,11 +24,11 @@ var _rain: Rain
 
 ## Null if the car isn't in the race. Make one for each of the player's cars and keep it.
 ## Before the race, make it from RaceSim.create(setup) and call rain(true).
-static func create(sim: RaceSim, car_id: String) -> RaceForecast:
+static func create(sim: RaceSim, car_id: String) -> EngineerForecast:
 	for car in sim.cars:
 		if car.car_id != car_id:
 			continue
-		var f := RaceForecast.new()
+		var f := EngineerForecast.new()
 		f._sim = sim
 		f._car = car
 		for topic in Doubt.TOPICS:
