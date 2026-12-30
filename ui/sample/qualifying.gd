@@ -14,8 +14,8 @@ static func get_data() -> Dictionary:
 		],
 		"windows": [
 			{"id": "early", "title": "Early", "note": "Clear track, but slow"},
-			{"id": "middle", "title": "Middle", "note": "Safe. Expect 6 to 8 cars out with you"},
-			{"id": "late", "title": "Late", "note": "Fastest if it stays dry"},
+			{"id": "middle", "title": "Middle", "note": "In between: some grip, some traffic"},
+			{"id": "late", "title": "Late", "note": "Usually the fastest track, but the busiest"},
 		],
 	}
 
