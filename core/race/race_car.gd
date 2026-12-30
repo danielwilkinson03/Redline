@@ -31,8 +31,7 @@ var trust: float
 var cooling: float
 var reliability: float
 var crew: float
-var engineer: float
-var engineer_trait: String
+var tire_doubt: float  # how unsure the engineer is about tires
 var chief_trait: String
 var rain_gamble: float
 var early_pit: float

@@ -21,6 +21,7 @@ data/  ->  core/  ->  view/ and ui/
 | Folder | Holds |
 |---|---|
 | `core/race` | Race and qualifying simulation |
+| `core/insight` | Forecasts before and during a race, and the debrief after it |
 | `core/team` | Drivers, car development, staff, sponsors, money, home base |
 | `core/career` | Calendar, points, promotion, rule changes, saved games |
 | `core/shared` | The shapes below, as checks (`shapes.gd`) |
@@ -65,13 +66,14 @@ Every place on a lap is given in meters past the start line. Anything else the s
 - `laps`: chosen so a race at normal speed lasts 6 to 8 minutes
 
 ### entry
-One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, driver, car, crew, habits, grid?, start_tire?, setup?, plan?`
+One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, driver, car, crew, habits, grid?, start_tire?, setup?, plan?, practice?`
 - `color`: the team's ribbon of light. `paint` and `trim`: the car's two body colors, made from `color` when missing.
 - `driver`: `id, name, code` (3 letters), `speed, tire_care, racecraft, wet, nerve, trust`
 - `car`: `power, grip, cooling, reliability`
 - `crew`: `engineer` (how narrow the forecasts are), `pit_crew`, and `engineer_trait?` and `chief_trait?` from `data/staff.json`
 - `habits`: `rain_gamble, early_pit, aggression`, all 0 to 1, where 0.5 is neutral
 - `setup`: -1 to 1. `plan`: `[{lap, tire}]`
+- `practice`: practice runs spent on each topic, `{tires, rain, pit}`, up to 3 runs in all. Each run narrows that forecast and changes nothing else in the race.
 
 ### command
 `type, car_id, value?, tire?, crew?`
@@ -139,6 +141,8 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 
 ## Entry points
 - **Race:** `RaceSim.create(setup)`, `advance(seconds)`, `command(command)`, `state()` (a race_state, smooth between steps), `take_events()` (events since the last call), `is_finished()` and `result()`. `QualifyingSim` is alike; its `result()` has `grid` (car ids, pole first) and `classification`, and `apply_grid(setup, result)` fills in the grid places. Pause by not calling `advance()`, and speed up by passing it more seconds. `suggest_plans(car_id)` lists sensible tire plans, quickest first.
+- **Forecasts:** `RaceForecast.create(sim, car_id)`, kept for the whole race. `rain()`, `tire_life(tire)`, `tires_left()` and `pit_stop(quick)` each give a low and a high. Before the race, make it from `RaceSim.create(setup)` and call `rain(true)`. Screens show these and never `sim.weather`. `tools/insight/check_forecasts.gd` compares them with what happens over many races; run it after changing weather, tires or pit stops.
+- **Debrief:** `RaceDebrief.create(setup, result)`, with the exact setup the race started with, then `report()`. Each moment's `places` add up to the grid place minus the finish. "What if" answers re-run the race and take several seconds, so call `what_if.prepare()` and then `what_if.work_out(i)` for each question off the main thread, and ask for `report()` again. This relies on every pit wall call going through `RaceSim.command()`.
 - **Team:** a `TeamWorld` object from `core/team/team_world.gd`, made with `TeamWorld.create(seed, series, world)`. It holds every team, and all calls into `core/team` go through it. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
 - **Career:** `GameSession` in `core/career/game_session.gd` holds the `Career`, the `TeamWorld` and any live race, and is what `ui` talks to. `Career.phase` says what the player can do next. `start_live()` and `finish_live()` run a race weekend; `save()` and `resume()` keep it safe. `GameData.load_all()` reads `data/`.
 - **Quick results:** races the player doesn't watch are decided by `QuickRace` from the `rating` that `TeamWorld.race_entries()` adds to each entry.

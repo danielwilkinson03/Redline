@@ -1,0 +1,180 @@
+class_name RaceForecast
+extends RefCounted
+## What a car's engineer can honestly say about the rest of the race, always as a range.
+##
+## It uses what the player can see (gaps, tires, crew ratings, whether it is raining now) and the
+## engineer's own error. It never uses coming mistakes, failures, safety cars, pit errors or rivals'
+## plans. Coming weather only enters through RainForecast's blurry readings.
+## Better engineers, their traits and practice runs make every range narrower.
+
+const Rules := preload("res://core/race/race_rules.gd")
+const Rolls := preload("res://core/race/race_rolls.gd")
+const Car := preload("res://core/race/race_car.gd")
+const Rain := preload("res://core/insight/rain_forecast.gd")
+const Tires := preload("res://core/insight/tire_forecast.gd")
+const Doubt := preload("res://core/insight/insight_doubt.gd")
+
+const LAP_SPREAD := 1.04  # a normal race lap against the track's ideal one
+
+var _sim: RaceSim
+var _car: Car
+var _doubt := {}
+var _rain: Rain
+
+
+## Null if the car isn't in the race. Make one for each of the player's cars and keep it.
+## Before the race, make it from RaceSim.create(setup) and call rain(true).
+static func create(sim: RaceSim, car_id: String) -> RaceForecast:
+	for car in sim.cars:
+		if car.car_id != car_id:
+			continue
+		var f := RaceForecast.new()
+		f._sim = sim
+		f._car = car
+		for topic in Doubt.TOPICS:
+			f._doubt[topic] = Doubt.of_entry(sim.setup["entries"][car.index], topic)
+		f._rain = Rain.create(sim.race_seed, sim.track.weather, sim.track.lap_time * sim.laps * LAP_SPREAD,
+			sim.weather, f._doubt["rain"])
+		return f
+	return null
+
+
+# --- Rain -------------------------------------------------------------------------------------
+
+## The chance of rain on each lap still to come:
+## {first_lap, low: [], high: [], change: {to, low, high, from_lap, until_lap}, words}.
+## `change` is the next switch between dry and rain, and is empty when none is at all likely.
+func rain(before_race: bool = false) -> Dictionary:
+	var now := -1.0 if before_race else _sim.t
+	var view := _rain.look(now, _sim.rain)
+	var done := 0.0 if before_race else clampf(_leader_laps(), 0.0, _sim.laps)
+	var lap_s := _sim.track.lap_time * LAP_SPREAD
+	var first := floori(done) + 1
+	var low: Array[float] = []
+	var high: Array[float] = []
+	for lap in range(first, _sim.laps + 1):
+		var at := maxf(now, 0.0) + maxf(0.0, lap - 0.5 - done) * lap_s
+		low.append(snappedf(_at(view, "low", at), 0.01))
+		high.append(snappedf(_at(view, "high", at), 0.01))
+	var change := {}
+	var next: Dictionary = view["change"]
+	if not next.is_empty():
+		var room: float = 0.35 * _doubt["rain"] * sqrt(maxf(0.0, next["chance"] * (1.0 - next["chance"])))
+		change = {
+			"to": next["to"],
+			"low": snappedf(maxf(0.0, next["chance"] - room), 0.01), "high": snappedf(minf(1.0, next["chance"] + room), 0.01),
+			"from_lap": clampi(floori(done + (next["from_s"] - maxf(now, 0.0)) / lap_s) + 1, first, _sim.laps),
+			"until_lap": clampi(floori(done + (next["until_s"] - maxf(now, 0.0)) / lap_s) + 1, first, _sim.laps),
+		}
+	return {"first_lap": first, "low": low, "high": high, "change": change, "words": _rain_words(change, before_race)}
+
+
+func _rain_words(change: Dictionary, before_race: bool) -> String:
+	var raining := not before_race and _sim.rain > Rain.RAINING
+	if change.is_empty():
+		return "The rain looks set to stay to the end." if raining else "No rain expected."
+	var chance: String = _percents(change["low"], change["high"])
+	var laps := _laps_words(change["from_lap"], change["until_lap"])
+	if raining:
+		return "Chance the rain stops before the end: %s. Most likely %s." % [chance, laps]
+	return "Chance of rain: %s. If it comes, most likely %s." % [chance, laps]
+
+
+# --- Tires ------------------------------------------------------------------------------------
+
+## How many laps a new set would last at a steady pace in today's conditions: {low, high}.
+func tire_life(tire: String) -> Dictionary:
+	return _life(Rules.tire_index(tire, Rules.Tire.STEADY), 0.0, Rules.Pace.STEADY, 100 + Rules.tire_index(tire, 1))
+
+
+## Laps left in the set on the car at its present pace: {low, high}.
+func tires_left() -> Dictionary:
+	return _life(_car.tire, _car.wear, _car.pace, _car.stops)
+
+
+func _life(tire: int, wear: float, pace: int, which: int) -> Dictionary:
+	var error := Rolls.bell(_sim.race_seed, Doubt.STREAM_TIRES, _car.index, which)
+	var laps := Tires.laps_left(_sim.track, tire, wear, pace, _car.wear_factor, _sim.wetness, _doubt["tires"], error)
+	return {"low": laps[0], "high": laps[1]}
+
+
+# --- Pit stops --------------------------------------------------------------------------------
+
+## What a stop at the end of this lap would mean, if no rival stops at the same time:
+## {stop_low, stop_high}: seconds standing still when it goes well.
+## {error_low, error_high}: chance of a mistake. {error_cost_low, error_cost_high}: seconds one adds.
+## {loss_low, loss_high}: seconds lost in all when it goes well.
+## {rejoin_low, rejoin_high}: best and worst position on leaving the pits when it goes well.
+func pit_stop(quick: bool) -> Dictionary:
+	var doubt: float = _doubt["pit"]
+	var trait_name := _car.chief_trait
+	var stop := Rules.stop_time(quick, _car.crew) - (0.3 if trait_name == "fast_hands" else 0.0)
+	var error := Rules.stop_error_chance(quick, _car.crew) * (0.55 if trait_name == "steady_hands" else 1.0)
+	var stop_low := stop - 0.3 - 0.4 * doubt
+	var stop_high := stop + 0.3 + 0.4 * doubt
+	# Slightly less than the lane alone, since the car rejoins on fresh tires. Set from many races.
+	var lane := _sim.track.pit_lane_loss() - 0.6
+	if _sim.safety_car:
+		lane *= 0.6  # the field is slow, so standing still costs less
+	var queue := 3.0 if _mate_stops_first() else 0.0
+	# Gaps go on changing until the car reaches the pits.
+	var wait := fposmod(_sim.track.pit_entry - _car.dist, _sim.track.length) / _sim.track.length
+	var room := 1.5 + 1.0 * doubt + 1.5 * wait
+	var loss_low := lane + stop_low - room
+	var loss_high := lane + stop_high + queue + room
+	return {
+		"stop_low": maxf(0.5, stop_low), "stop_high": stop_high,
+		"error_low": error * (1.0 - 0.5 * doubt), "error_high": minf(1.0, error * (1.0 + 0.5 * doubt)),
+		"error_cost_low": 2.5, "error_cost_high": 6.0,
+		"loss_low": loss_low, "loss_high": loss_high,
+		"rejoin_low": _rejoin(loss_low), "rejoin_high": _rejoin(loss_high),
+	}
+
+
+func _rejoin(loss: float) -> int:
+	var place := 1
+	var here := _sim.track.clock_at(_car.dist)
+	for other in _sim.cars:
+		if other == _car or other.status == Car.Status.OUT:
+			continue
+		var there := _sim.track.clock_at(other.dist)
+		if other.status != Car.Status.RACING:  # already stopping, so part of its own loss is still to come
+			there -= _sim.pit_loss * (1.0 - clampf(other.pit_m / _sim.track.pit_length, 0.0, 1.0))
+		if there > here - loss:
+			place += 1
+	return place
+
+
+func _mate_stops_first() -> bool:
+	if _car.mate < 0:
+		return false
+	var mate := _sim.cars[_car.mate]
+	return mate.pit_tire >= 0 and absf(_sim.track.clock_at(mate.dist) - _sim.track.clock_at(_car.dist)) < 5.0
+
+
+# --- Helpers ----------------------------------------------------------------------------------
+
+func _leader_laps() -> float:
+	var most := 0.0
+	for car in _sim.cars:
+		most = maxf(most, car.dist)
+	return most / _sim.track.length
+
+
+static func _at(view: Dictionary, key: String, at: float) -> float:
+	var values: Array[float] = view[key]
+	if values.is_empty():
+		return 0.0
+	var x := clampf((at - view["times"][0]) / Rain.STEP_S, 0.0, values.size() - 1.0)
+	return lerpf(values[int(x)], values[mini(int(x) + 1, values.size() - 1)], x - int(x))
+
+
+## "30%" or "20% to 40%", in steps of 5, never claiming certainty.
+static func _percents(low: float, high: float) -> String:
+	var a := clampi(roundi(low * 20.0) * 5, 5, 95)
+	var b := clampi(roundi(high * 20.0) * 5, 5, 95)
+	return "about %d%%" % a if a == b else "%d%% to %d%%" % [a, b]
+
+
+static func _laps_words(from_lap: int, until_lap: int) -> String:
+	return "on lap %d" % from_lap if from_lap == until_lap else "between laps %d and %d" % [from_lap, until_lap]
