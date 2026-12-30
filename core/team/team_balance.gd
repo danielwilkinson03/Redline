@@ -39,6 +39,11 @@ const RELEGATION_PAY_CUT := 0.45
 ## A promoted team gets a grant and standard parts at least this far up the new series' range.
 const PROMOTION_GRANT := 0.4
 const PROMOTION_PARTS := 0.38
+## Parts built for a higher series are cut back to at most this far up the lower one's range. Without
+## this, the two teams coming down win both promotion places back every year and nobody else moves.
+const RELEGATION_PARTS := 0.65
+## Drivers this far above the lower series' usual level leave a team that is relegated.
+const RELEGATION_LEAVE := 12.0
 
 const CRASH_REPAIR := 0.02
 const BREAKDOWN_REPAIR := 0.012

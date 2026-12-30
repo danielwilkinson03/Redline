@@ -327,15 +327,20 @@ func _change_tier(t: Dictionary, series_id: String) -> void:
 		note("promotion_terms", t.id, "The series gives promoted teams a grant and standard parts to start from.")
 		return
 	MoneyRules.book(t, TeamBalance.money(TeamBalance.PARACHUTE, before), "relegation_support")
+	CarRules.cut_back(t, TeamBalance.RELEGATION_PARTS)
 	var cut := 1.0 - TeamBalance.RELEGATION_PAY_CUT
 	for d: Dictionary in team_drivers(t.id):
+		if DriverMarket.above_team(t, DriverRules.overall(d.skills)) > TeamBalance.RELEGATION_LEAVE:
+			note("driver_left", t.id, "%s has left to race at a higher level." % d.name, {"driver_id": d.id})
+			DriverMarket.vacate(self, d)
+			continue
 		d.contract.salary = maxi(TeamBalance.MIN_SALARY, TeamBalance.round_money(d.contract.salary * cut))
 	for role: String in TeamBalance.STAFF_ROLES:
 		var s := staff_in(t.id, role)
 		if not s.is_empty():
 			s.salary = maxi(TeamBalance.MIN_SALARY, TeamBalance.round_money(s.salary * cut))
 			s.seasons_left = mini(s.seasons_left, 1)
-	note("relegation_terms", t.id, "Relegation cut wages by %d%%, and staff contracts now end after this season." % int(TeamBalance.RELEGATION_PAY_CUT * 100))
+	note("relegation_terms", t.id, "Relegation cut wages by %d%%, and staff contracts now end after this season. Your parts were cut back to fit this series' rules." % int(TeamBalance.RELEGATION_PAY_CUT * 100))
 
 
 # --- Going broke and starting again ---

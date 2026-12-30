@@ -397,6 +397,18 @@ func test_a_called_stop_replaces_the_next_planned_one() -> void:
 	check(sim.events.any(func(e: Dictionary) -> bool: return e["type"] == "plan_dropped"), "the player is told")
 
 
+func test_a_called_stop_replaces_any_planned_before_the_new_tires_are_half_worn() -> void:
+	for lap: int in [6, 10]:
+		var setup := _dry()
+		Field.give_player(setup, 0, "steady", [{"lap": lap, "tire": "steady"}])
+		var sim := RaceSim.create(setup)
+		while sim.cars[0].laps_done < 2:
+			sim.advance(1.0)
+		sim.command({"type": "pit", "car_id": "t1_1", "tire": "steady"})
+		sim.run_to_end()
+		check_equal(_row(sim, "t1_1")["stops"], 1 if lap == 6 else 2, "planned for lap %d" % lap)
+
+
 func test_gaps_hold_still_after_the_finish() -> void:
 	var sim := RaceSim.create(_dry())
 	while sim.flag_time < 0.0:
