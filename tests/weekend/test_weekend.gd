@@ -274,6 +274,109 @@ func test_what_if_answers_arrive_after_the_debrief_opens() -> void:
 	await _press("Back to the team")
 
 
+func test_a_what_if_replay_changes_nothing_real() -> void:
+	await _start_race()
+	_race_to_the_end()
+	await _press("See what decided it")
+	_game.save_now()
+	var before := _everything_real()
+	var files := _saved_files()
+	await _press("Replay with a different call")
+	check_equal(_app.current, "what_if")
+	await _wait_for("Take over from lap", 60.0)
+	_app.screen._to(6)
+	await tree.process_frame
+	await _press("Take over from lap 6")
+	check_equal(_app.current, "replay")
+	_app.screen.pause()
+	_app.connector.step(0.1)
+	var sim: RaceSim = _app.connector._sim
+	var at := sim.t
+	_run(3.0)
+	check_equal(sim.t, at, "the replay did not wait for the player")
+	await _press("Take over")
+	await _press("Pit stop")
+	await _press("Wet")
+	await _press(_app.screen.data.pit[_app.screen.car].when)
+	check(RaceForecast.car_of(sim, _app.screen.car).pit_tire == 2, "the call did not reach the replay")
+	_run(30.0)
+	_app.back()
+	await _press("Skip to the finish")
+	_app.connector.step(0.1)
+	_app.screen.pause()
+	_run(2.0)
+	check(_app.connector._radio_waiting.is_empty() and _app.screen.data.call == null, "pausing a skip let old news through")
+	await _press("Back to the replay")
+	for i in 10000:
+		_app.connector.step(0.1)
+		if _app.screen.data.state.phase == "finished":
+			break
+	await _press("See how it compares")
+	check_equal(_app.current, "what_if")
+	check_equal(_app.screen.data.phase, "result")
+	check(_app.screen.data.cars.any(func(c: Dictionary) -> bool: return c.replay_stops.contains("wet")), "the new stop is not shown")
+	await _check_fits("comparison")
+	check(_game.session.live == null, "the replay is being kept as a real race")
+	check(_everything_real() == before, "the career changed")
+	check(_saved_files() == files, "the saved game was written during a replay")
+	await _press("Try another moment")
+	check_equal(_app.screen.data.phase, "choose")
+	await _press("Take over from lap 6")
+	_app.screen.pause()
+	await _press("Stop the replay")
+	check_equal([_app.current, _app.screen.data.phase], ["what_if", "choose"])
+	_app.back()
+	check_equal(_app.current, "debrief")
+	# Android can close the app at any moment: saving now must still hold only the real career.
+	_game.save_now()
+	await _press("Back to the team")
+	await _reopen()
+	check(_everything_real() == before, "the reopened career is different")
+
+
+func test_dropping_out_is_never_called_better() -> void:
+	var words: Script = load("res://ui/connect/what_if.gd")
+	var tone := func(real: Array, other: Array) -> int:
+		return words._verdict({"position": real[0], "out": real[1]}, {"position": other[0], "out": other[1]})["tone"]
+	check_equal(tone.call([12, true], [12, false]), 1)
+	check_equal(tone.call([19, false], [18, true]), -1)
+	check_equal(tone.call([12, true], [11, true]), 0)
+	check_equal(tone.call([5, false], [3, false]), 1)
+
+
+func test_a_quick_race_can_be_replayed_too() -> void:
+	_app.go("menu")
+	_game.start_quick_race()
+	_app.go("prep")
+	_app.go("qualifying")
+	await _qualify()
+	await _press("Start the race")
+	_race_to_the_end()
+	await _press("See what decided it")
+	await _press("Replay with a different call")
+	await _wait_for("Take over from lap", 60.0)
+	_app.screen.act("start_replay", {"lap": 1})
+	check_equal(_app.current, "replay")
+	_race_to_the_end()
+	await _press("See how it compares")
+	_app.back()
+	await _press("Back to the team")
+	check_equal(_app.current, "menu")
+
+
+func test_leaving_while_a_replay_is_being_made_ready_is_safe() -> void:
+	await _start_race()
+	_race_to_the_end()
+	await _press("See what decided it")
+	_app.go("what_if")
+	await tree.process_frame
+	_app.back()
+	check_equal(_app.current, "debrief")
+	await tree.process_frame
+	await _press("Replay with a different call")
+	await _wait_for("Take over from lap", 60.0)
+
+
 func test_a_race_cannot_count_twice() -> void:
 	await _start_race()
 	_game.session.live.run_to_end()
@@ -401,6 +504,31 @@ func _race_to_the_end() -> int:
 			return asked
 	check(false, "the race never ended")
 	return asked
+
+
+func _everything_real() -> PackedByteArray:
+	return var_to_bytes([_game.session.career.to_dict(), _game.session.team.to_dict()])
+
+
+## Every file in the save folder with its contents.
+func _saved_files() -> Dictionary:
+	var found := {}
+	for slot in DirAccess.get_directories_at(WeekendGame.FOLDER):
+		var folder := WeekendGame.FOLDER.path_join(slot)
+		for file in DirAccess.get_files_at(folder):
+			found[folder.path_join(file)] = FileAccess.get_md5(folder.path_join(file))
+	check(not found.is_empty(), "no save files")
+	return found
+
+
+## Waits for a button whose name starts this way.
+func _wait_for(start: String, seconds: float) -> void:
+	var until := Time.get_ticks_msec() + int(seconds * 1000)
+	while Time.get_ticks_msec() < until:
+		if _names().any(func(n: String) -> bool: return n.begins_with(start)):
+			return
+		await tree.process_frame
+	check(false, "never saw %s among %s, state %s" % [start, _names(), _app.screen.data.get("state")])
 
 
 func _done_races() -> int:

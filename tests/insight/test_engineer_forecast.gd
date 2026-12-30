@@ -223,6 +223,17 @@ func test_the_range_also_holds_behind_the_safety_car() -> void:
 	_check_stops(true)
 
 
+func test_a_stop_never_promises_a_better_place() -> void:
+	var sim := RaceSim.create(Field.setup(8))
+	sim.advance(sim.track.lap_time * 3.5)
+	sim._call_safety_car("debris", -1)
+	var last: RefCounted = sim.cars[sim._race_order[-1]]
+	last.dist -= sim.track.length
+	var said := EngineerForecast.create(sim, last.car_id).pit_stop(false)
+	check(said["loss_low"] >= 0.0, "a stop gains %.1f s" % -said["loss_low"])
+	check(said["rejoin_low"] >= last.position, "from %d to %d" % [last.position, said["rejoin_low"]])
+
+
 ## The best engineer gives the narrowest range, so it is the easiest to get wrong.
 func _check_stops(behind_safety_car: bool) -> void:
 	var right := 0

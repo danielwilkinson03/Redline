@@ -22,6 +22,8 @@ const ABOUT := {
 	"qualifying": "One fast lap for each car decides where it starts the race.",
 	"race": "The pit wall. The cars drive themselves. You choose how hard they push, when they stop, and on which tires.",
 	"debrief": "What won and lost places, so the next race goes better.",
+	"what_if": "Run the race you just finished again with different calls, and compare. Nothing here changes your career.",
+	"replay": "The pit wall again, in a copy of a race you have already finished. Nothing here counts.",
 	"season_end": "Where everyone finished, and what changes next season.",
 	"new_career": "Pick a team to run. A weaker team is a harder start.",
 	"job_offers": "Your team ran out of money. Your career goes on with one of these.",
@@ -49,13 +51,15 @@ const TOPICS := {
 	"pit_crew": {"group": "During the race", "title": "Careful or Quick stop", "on": ["race"], "words": "careful|quick|pit crew",
 		"text": "Quick saves under a second, but goes wrong far more often, and a stop that goes wrong costs much more than it saves. A better crew chief makes both kinds faster and safer."},
 	"orders": {"group": "During the race", "title": "Team orders", "on": ["race", "drivers"], "words": "orders|hold position|race freely|let .+ by|ordering",
-		"text": "Tell your two cars whether to fight each other. Useful when one is faster, or on fresher tires. A driver asked to give up a place may refuse, and drivers held back or moved aside trust you less afterwards."},
+		"text": "Tell your two cars whether to fight each other. Useful when one is faster, or on fresher tires. A driver told to give up a place may argue first. Insist, or let them keep it. Drivers held back or moved aside trust you less."},
 	"safety_car": {"group": "During the race", "title": "Safety car", "words": "safety car",
 		"text": "After a crash or debris, every car slows down and closes up behind the safety car, and nobody may pass. A pit stop costs much less time while it is out."},
 	"rain": {"group": "During the race", "title": "Rain", "on": ["prep", "race", "qualifying", "debrief"], "words": "rain|raining|damp|wet track|dry|shower",
 		"text": "Dry tires slide more and more as the track gets wet, and wet tires suffer as it dries. The forecast is a range because nobody knows for sure. A better race engineer narrows it, and so does practicing for it."},
 	"radio": {"group": "During the race", "title": "Questions on the radio", "on": ["race"], "words": "on the radio",
-		"text": "A moment that needs your decision. The race slows while you think, unless you turned that off in Settings. If you don't answer, the car carries on with whatever was already planned."},
+		"text": "A moment that needs your decision. The race slows while you think, unless you turned that off in Settings. If you don't answer, the car carries on with whatever was already planned, and nobody holds it against you."},
+	"driver_says": {"group": "During the race", "title": "Should you believe your driver?", "on": ["race", "drivers"], "words": "right \\d+ times?|record on the radio|on the radio|good for another lap|nearly finished|let them race|keep the place|insist",
+		"text": "Drivers go by feel, and some are right more often than others. Once the tires come off, the crew checks who was right and it goes on the driver's record. Overruling a driver who was right costs trust."},
 	"race_buttons": {"group": "During the race", "title": "Speed, pause and camera", "on": ["race"], "words": "[124]x",
 		"text": "1x, 2x and 4x change how fast the race runs. The two bars pause it. The small screen changes the camera. Tap a car on the track to follow it."},
 
@@ -113,7 +117,7 @@ const TOPICS := {
 	"nerve": {"group": "Drivers", "title": "Nerve", "on": ["drivers", "prep"], "words": "nerve|under pressure|makes mistakes",
 		"text": "Staying calm. A driver with good nerve makes fewer mistakes, above all with a rival close behind."},
 	"trust": {"group": "Drivers", "title": "Trust", "words": "trust",
-		"text": "How much the driver believes in you. Better results than expected raise it. Breakdowns and orders to give way lower it. A driver who trusts you obeys orders more often and asks for less pay."},
+		"text": "How much the driver believes in you. Better results than expected raise it. Breakdowns, orders to give way and overruling them when they are right lower it. A driver who trusts you obeys orders more often and asks for less pay."},
 	"training": {"group": "Drivers", "title": "Training", "on": ["drivers", "base"], "words": "training|learn|learns|evenly|work on",
 		"text": "Drivers improve a little every week, young ones fastest. Pick one skill and it grows faster while the others grow a bit slower. It is free, and you can change it any time."},
 	"potential": {"group": "Drivers", "title": "How good they could become", "on": ["drivers"], "words": "scouts|is possible|at their best",
@@ -164,6 +168,8 @@ const TOPICS := {
 		"text": "You start in the Foundry Cup. Above it is the Meridian Series, and at the top the Redline World Title. Each step up has faster rivals and more money."},
 	"promotion": {"group": "The season", "title": "Moving up and down", "words": "promotion|promoted|moves? up|drops?|title",
 		"text": "At the end of the season the best two teams in a series move up, and the last two move down. Nobody drops out of the lowest series, and in the top one the winner takes the title."},
+	"notebook": {"group": "The season", "title": "Notes on rivals", "on": ["standings"], "words": "your notes|tap a rival|how they race|know about you|races? against them",
+		"text": "Each team has habits, such as stopping early or gambling on rain. Your notes fill in as you race them. They study you too: always stop at the same point and they will plan around it, so vary your stops."},
 	"points": {"group": "The season", "title": "Points", "words": "points?|standings",
 		"text": "The higher a car finishes, the more points it earns. A car that doesn't finish gets none. Both of your cars score for the team."},
 	"rules": {"group": "The season", "title": "Rule changes", "words": "rules?|new rule|this season:",
@@ -172,7 +178,11 @@ const TOPICS := {
 		"text": "The moments that mattered most. +2 means two places won, and a red number means places lost. Look for the ones you could have changed."},
 	"what_if": {"group": "The season", "title": "If you had chosen differently", "on": ["debrief"], "words": "probably|would have|would|might have|likely",
 		"text": "The same race run again with a different pit stop. Rivals might have acted differently, so it says what would probably have happened, not what certainly would."},
-	"lines": {"group": "The season", "title": "The lines", "on": ["debrief", "home"], "words": "1st",
+	"take_over": {"group": "The season", "title": "Taking over", "on": ["what_if"], "words": "take over from|you took over",
+		"text": "Everything before that lap stays as it was. From there the calls are yours to make again. Moments start a lap early, so you have time to do something different."},
+	"same_luck": {"group": "The season", "title": "The same weather and luck", "on": ["what_if"], "words": "same luck|better|worse|no change|this time|out either way",
+		"text": "It rains when it did before, and make the same calls and you get the same race. So whatever comes out differently started with a call you changed."},
+	"lines": {"group": "The season", "title": "The lines", "on": ["debrief", "home", "what_if"], "words": "1st",
 		"text": "Your place over time. Higher is better. A sudden drop in a race is often a pit stop, and the line climbs back as the others stop too."},
 	"tips": {"group": "The season", "title": "Tips for new players", "on": ["settings"], "words": "tips for new players",
 		"text": "Short cards that explain your first week and first race while you make the real choices. Turn them off and on here. Turning them on starts them again from the beginning."},
@@ -196,6 +206,8 @@ static func find(root: Node, screen_id: String) -> Array[String]:
 ## The topics that explain these words on this screen.
 static func explains(words: String, screen_id: String) -> Array[String]:
 	var found: Array[String] = []
+	if screen_id == "replay":
+		screen_id = "race"  # The same screen, so the same words mean the same things.
 	for id: String in TOPICS:
 		var topic: Dictionary = TOPICS[id]
 		if topic.has("on") and screen_id not in topic.on:

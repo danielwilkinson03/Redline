@@ -85,14 +85,20 @@ func test_nothing_to_explain_after_a_quick_result() -> void:
 
 
 func test_what_if_finds_a_wasted_stop() -> void:
-	var setup := _setup(77)
-	Field.set_weather(setup, 0.0)
-	# Two stops two laps apart: the first one is thrown away.
-	setup["entries"][6]["plan"] = [{"lap": 5, "tire": "steady"}, {"lap": 7, "tire": "steady"}]
-	var asking := RaceWhatIf.create(setup, _race(setup), [{"car_id": "t4_1", "stop": 0}])
-	check(asking.prepare(), "the race should replay exactly")
-	asking.put(0, asking.work_out(0))
-	check_equal(asking.details("t4_1", 0)["verdict"], "better", asking.answer("t4_1", 0))
+	# Luck hides the waste in about one race in three, so one race can't settle this.
+	var better := 0
+	for i in 8:
+		var setup := _setup(77 + i)
+		Field.set_weather(setup, 0.0)
+		# Two stops two laps apart: the first one is thrown away.
+		setup["entries"][6]["plan"] = [{"lap": 5, "tire": "steady"}, {"lap": 7, "tire": "steady"}]
+		var asking := RaceWhatIf.create(setup, _race(setup), [{"car_id": "t4_1", "stop": 0}])
+		check(asking.prepare(), "race %d should replay exactly" % i)
+		asking.put(0, asking.work_out(0))
+		var verdict: String = asking.details("t4_1", 0)["verdict"]
+		check(verdict != "worse", "race %d: %s" % [i, asking.answer("t4_1", 0)])
+		better += int(verdict == "better")
+	check(better >= 4, "only %d of 8 races found the wasted stop" % better)
 
 
 func test_a_race_with_calls_replays_exactly() -> void:

@@ -148,7 +148,9 @@ func pit_stop(quick: bool) -> Dictionary:
 	if _sim.safety_car:
 		# A car far behind may win some time back by catching the queue.
 		var leader := _sim.cars[_sim._leader()]
-		loss_low -= 0.25 * maxf(0.0, _sim.track.clock_at(leader.dist) - _sim.track.clock_at(_car.dist))
+		var behind := _sim.track.clock_at(leader.dist) - _sim.track.clock_at(_car.dist)
+		loss_low -= clampf(0.25 * behind, 0.0, 5.0)
+	loss_low = maxf(0.0, loss_low)  # a stop never gains time
 	var out := _rejoin((loss_low + loss_high) * 0.5, middle)
 	return {
 		"stop_low": maxf(0.5, stop_low), "stop_high": stop_high,

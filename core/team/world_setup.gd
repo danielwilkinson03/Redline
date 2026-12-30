@@ -40,6 +40,7 @@ static func _blank_team(w: TeamWorld, id: String, name: String, series_id: Strin
 		"sponsors": {"main": {}, "side_a": {}, "side_b": {}}, "sponsor_offers": [],
 		"pit_crew": TeamBalance.STAFF_MEAN[tier], "loan": 0, "loan_weekly": 0, "debt_weeks": 0, "season_races": 0,
 	}
+	team.merge(RivalRules.new_team_fields())
 	for facility: String in TeamBalance.FACILITIES:
 		team.base[facility] = TeamBalance.START_FACILITY[tier]
 	team.money = TeamBalance.money(TeamBalance.START_MONEY, tier)

@@ -67,7 +67,7 @@ func on_action(name: String, payload: Dictionary) -> bool:
 			_paused = payload["on"]
 			_set_pace()
 			if _paused:
-				app.game.save()
+				_keep()
 		"speed":
 			_speed = int(payload["value"])
 			_set_pace()
@@ -80,7 +80,7 @@ func on_action(name: String, payload: Dictionary) -> bool:
 				_view.set_camera(_camera)
 			_say("Camera: %s" % CAMERAS[_camera].to_lower())
 		"leave_race":
-			app.game.save()
+			_keep()
 		"race_done":
 			_finish()
 		_:
@@ -126,7 +126,7 @@ func step(delta: float) -> void:
 			screen.choose_car(_call["car_id"])
 	if int(_state["lap"]) != _saved_lap:
 		_saved_lap = int(_state["lap"])
-		app.game.save()
+		_keep()
 	_words_wait -= delta
 	if _words_wait <= 0.0 or not events.is_empty():
 		_show()
@@ -138,12 +138,21 @@ func closing() -> void:
 
 # --- Starting and finishing ---------------------------------------------------------------------
 
-func _begin() -> bool:
+## The race to run: the one under way, a new one if it is due, or null.
+func _race() -> RaceSim:
 	var session := app.game.session
 	if session.live is RaceSim:
-		_sim = session.live
-	elif session.career.weekend.has("grid"):
-		_sim = session.start_live("race")
+		return session.live
+	return session.start_live("race") if session.career.weekend.has("grid") else null
+
+
+## Called whenever the race should be safe from being closed.
+func _keep() -> void:
+	app.game.save()
+
+
+func _begin() -> bool:
+	_sim = _race()
 	if _sim == null:
 		return false
 	_slows = UiSettings.get_all()["slow_for_calls"]
@@ -201,7 +210,7 @@ func _finish() -> void:
 				points[row["driver_id"]] = int(row["points"])
 	app.game.last_race = {"result": done["result"], "setup": _sim.setup, "earned": earned, "points": points}
 	app.game.news(done["events"])
-	app.game.save()
+	_keep()
 
 
 # --- Decisions ----------------------------------------------------------------------------------
@@ -209,10 +218,10 @@ func _finish() -> void:
 func _command(call_: Dictionary) -> void:
 	if not _sim.command(call_):
 		_say("Too late for that now." if call_["type"] == "pit" else "That can't be done right now.", true)
-	elif call_["type"] == "pit":
+	elif call_["type"] == "pit" or (call_["type"] == "answer" and call_.has("tire")):
 		_say("%s will stop at the end of lap %d." % [_names[call_["car_id"]], _stop(call_["car_id"])["lap"]])
 	_advice_t = -INF
-	app.game.save()
+	_keep()
 
 
 func _answer(option: String) -> void:
@@ -268,6 +277,9 @@ func _hear(event: Dictionary) -> void:
 			_tell("Safety car. Everyone slows down and closes up.")
 		"safety_car_in":
 			_tell("The safety car is in. Racing again.")
+		"pit_call":
+			if event.get("reason", "") == "habits" and event.get("other_id", "") in _mine:
+				_tell("%s are stopping before %s. They seem to know when you like to stop." % [_team_of(id), _names[event["other_id"]]])
 	if not id in _mine:
 		return
 	match event["type"]:
@@ -279,9 +291,13 @@ func _hear(event: Dictionary) -> void:
 		"pit_out":
 			_tell("%s is back out in %s." % [who, Look.ordinal(int(data["position"]))])
 		"order_refused":
-			_tell("%s refuses to give up the place." % who, true)
-		"order_held":
-			_tell("%s is quicker, but is staying behind as told." % who)
+			# The first time, the driver argues instead, as a question.
+			if event.get("reason", "") == "insisted":
+				_tell("%s still refuses to give up the place." % who, true)
+		"order_broken":
+			_tell("%s is ignoring the order to hold position." % who, true)
+		"radio_checked":
+			_tell(_checked_words(who, event["reason"], data))
 		"mistake":
 			if float(data.get("seconds", 0.0)) >= 1.0:
 				_tell("%s made a mistake and lost about %.1f seconds." % [who, data["seconds"]], true)
@@ -289,6 +305,25 @@ func _hear(event: Dictionary) -> void:
 			_tell("Something is wrong with %s's car." % who, true)
 		"retired":
 			_tell("%s is out of the race: %s." % [who, "a crash" if data.get("cause", "") == "crash" else "the car failed"], true)
+
+
+## Whether the driver was right, once the crew has looked at the old tires.
+func _checked_words(who: String, about: String, data: Dictionary) -> String:
+	if about == "silent":
+		return "%s's old tires were finished, and they never warned you." % who
+	if data["right"]:
+		return "The crew checked the old tires. %s was right about them." % who
+	if about == "stay":
+		return "The crew checked the old tires. %s was wrong: they had nothing left." % who
+	var laps := maxi(1, roundi(data["laps"]))
+	return "The crew checked the old tires. %s spoke too soon, about %d %s early." % [who, laps, "lap" if laps == 1 else "laps"]
+
+
+func _team_of(car_id: String) -> String:
+	for entry: Dictionary in _sim.setup["entries"]:
+		if entry["car_id"] == car_id:
+			return entry["team_name"]
+	return ""
 
 
 # --- What the screen shows ----------------------------------------------------------------------

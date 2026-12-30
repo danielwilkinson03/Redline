@@ -13,5 +13,10 @@ static func get_data() -> Dictionary:
 static func _table(rows: Array) -> Array:
 	var out := []
 	for i in rows.size():
-		out.append({"pos": i + 1, "name": rows[i][0], "color": rows[i][1], "points": rows[i][2], "mine": rows[i][1] == SampleWorld.COLOR})
+		var row := {"pos": i + 1, "name": rows[i][0], "color": rows[i][1], "points": rows[i][2], "mine": rows[i][1] == SampleWorld.COLOR}
+		if not row.mine:
+			row.notebook = {"seen": "From 4 races against them", "empty": "No clear habits so far. Keep watching when they stop.",
+				"notes": ["Usually stops earlier than most.", "Among the first to fit wet tires."] if i % 2 == 0 else [],
+				"reads_you": "They are starting to guess when you will stop." if i % 3 == 0 else ""}
+		out.append(row)
 	return out

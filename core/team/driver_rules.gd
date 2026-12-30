@@ -30,7 +30,7 @@ static func add(w: TeamWorld, d: Dictionary) -> Dictionary:
 	d.merge({
 		"trust": 50.0, "focus": "", "status": "free", "team_id": "",
 		"contract": {}, "next": {}, "patience": TeamBalance.TALKS_PATIENCE, "cooldown": 0, "prospect_weeks": 0,
-		"record": {"races": 0, "wins": 0, "podiums": 0},
+		"record": {"races": 0, "wins": 0, "podiums": 0}, "radio": RivalRules.past_record(d),
 	})
 	w.state.drivers[d.id] = d
 	return d
@@ -127,7 +127,11 @@ static func after_race(d: Dictionary, row: Dictionary, expected: int, wet: bool)
 			change += 0.5
 	var promised: bool = d.contract.get("lead", false)
 	change -= int(row.get("orders_against", 0)) * (8.0 if promised else 4.0)
+	# How the player answered them on the radio.
+	change += float(row.get("trust_change", 0.0))
 	d.trust = clampf(d.trust + change, 0.0, 100.0)
+	d.radio.right += int(row.get("radio_right", 0))
+	d.radio.wrong += int(row.get("radio_wrong", 0))
 	for key: String in ["racecraft", "nerve"] + (["wet"] if wet else []):
 		d.skills[key] += (d.potential[key] - d.skills[key]) * 0.006
 
