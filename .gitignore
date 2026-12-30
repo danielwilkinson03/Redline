@@ -1,0 +1,7 @@
+# Godot's cache
+.godot/
+# Pictures made by tools/shots.sh
+/shots/
+# Signing keys never go in this public repo
+*.keystore
+*.jks
