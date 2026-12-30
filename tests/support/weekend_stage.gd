@@ -1,7 +1,7 @@
 extends Control
 ## Shows a real race weekend, stopped at one moment, for a picture.
 
-@export_enum("prep", "practice", "cars", "plan", "qualifying", "grid", "race", "call", "debrief", "what_if", "replay", "compare") var moment := "prep"
+@export_enum("prep", "practice", "cars", "plan", "qualifying", "grid", "race", "call", "driver", "debrief", "what_if", "replay", "compare") var moment := "prep"
 ## Which made-up career to use, so a picture can be of a race worth seeing.
 @export var career_seed := 5
 ## Race seconds to run before the picture.
@@ -42,7 +42,7 @@ func _ready() -> void:
 		if moment == "race" and game.session.live.t >= seconds and call_ == null:
 			break
 		if call_ != null:
-			if moment == "call" and game.session.live.t >= seconds:
+			if (moment == "call" or (moment == "driver" and call_.kind == "driver")) and game.session.live.t >= seconds:
 				break
 			_app.screen.act("call", {"id": call_.id, "option": call_.options[0].id, "car_id": call_.car_id})
 		if _app.screen.data.state.phase == "finished":

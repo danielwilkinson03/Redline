@@ -10,7 +10,7 @@ extends RefCounted
 const SHAPES := {
 	"driver": {
 		"id": "text", "name": "text", "code": "text", "speed": "rating", "tire_care": "rating",
-		"racecraft": "rating", "wet": "rating", "nerve": "rating", "trust": "rating",
+		"racecraft": "rating", "wet": "rating", "nerve": "rating", "trust": "rating", "honesty?": "rating", "radio?": "dict",
 	},
 	"car": {"power": "rating", "grip": "rating", "cooling": "rating", "reliability": "rating"},
 	"crew": {"engineer": "rating", "pit_crew": "rating"},
@@ -19,7 +19,7 @@ const SHAPES := {
 	"entry": {
 		"car_id": "text", "team_id": "text", "team_name": "text", "color": "color",
 		"paint?": "color", "trim?": "color", "is_player": "flag", "driver": "driver", "car": "car", "crew": "crew",
-		"habits": "habits", "grid?": "whole", "start_tire?": "sprint|steady|wet",
+		"habits": "habits", "style?": "text", "reads?": "dict", "grid?": "whole", "start_tire?": "sprint|steady|wet",
 		"setup?": "signed", "plan?": "[planned_stop]", "practice?": "dict",
 	},
 	"pit_lane": {"entry_m": "number", "exit_m": "number", "points": "list"},
@@ -33,7 +33,7 @@ const SHAPES := {
 		"rules": "dict", "player_team_id": "text", "track": "track", "entries": "[entry]",
 	},
 	"command": {
-		"type": "pace|pit|cancel_pit|order|send", "car_id": "text", "value?": "text",
+		"type": "pace|pit|cancel_pit|order|answer|send", "car_id": "text", "value?": "text",
 		"tire?": "sprint|steady|wet", "crew?": "careful|quick",
 	},
 	"car_state": {
@@ -43,7 +43,7 @@ const SHAPES := {
 		"tire_wear": "fraction", "tire_age": "number", "fuel_laps": "number",
 		"pace": "save|steady|attack", "stops": "whole", "gap_leader_s": "number",
 		"gap_ahead_s": "number", "last_lap_s": "number", "best_lap_s": "number",
-		"tire_laps_low": "number", "tire_laps_high": "number",
+		"tire_laps_low": "number", "tire_laps_high": "number", "radio?": "dict?",
 	},
 	"race_state": {
 		"t": "number", "lap": "whole", "laps": "whole", "phase": "grid|racing|finished",
@@ -68,7 +68,7 @@ const SHAPES := {
 		"position": "whole", "car_id": "text", "team_id": "text", "driver_id": "text",
 		"status": "text", "laps": "whole", "time": "number", "best_lap": "number",
 		"grid": "whole", "dnf": "flag", "dnf_cause": "text", "orders_against": "any",
-		"points?": "number",
+		"points?": "number", "radio_right?": "whole", "radio_wrong?": "whole", "trust_change?": "number",
 	},
 	"race_result": {
 		"race_id": "text", "track_id": "text", "classification": "[result_row]",
@@ -272,6 +272,9 @@ static func _check_command(command: Dictionary, problems: Array[String]) -> void
 		"order":
 			if command.get("value") not in ["none", "hold", "let_by"]:
 				problems.append("order needs a value of none, hold or let_by")
+		"answer":
+			if command.get("value") not in ["agree", "refuse"]:
+				problems.append("answer needs a value of agree or refuse")
 		"pit":
 			if not command.has("tire") or not command.has("crew"):
 				problems.append("pit needs a tire and a crew")

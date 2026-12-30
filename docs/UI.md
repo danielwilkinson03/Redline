@@ -74,7 +74,7 @@ func on_action(name: String, payload: Dictionary) -> bool:
 - `mount_view(control)` puts the live 3D race in `RaceWindow`, about 1280 x 1600 px, with the lap and weather over its top 330 px. Until then a flat map of ribbons stands in.
 - When `state.phase` is `finished`, the controls give way to a button that sends `race_done` and opens the debrief.
 - Pausing sends `pause`; `leave_race` means the player is going to the menu and expects the race to be kept.
-- While `data.call` is set, the driver's question replaces the controls.
+- While `data.call` is set, the question replaces the controls. `call.trust` is the line under it, such as how often that driver has been right.
 - `UiSettings.get_all().slow_for_calls` says whether to slow the race for a call.
 
 ## What-if replays
