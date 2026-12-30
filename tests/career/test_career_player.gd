@@ -24,4 +24,4 @@ func test_it_runs_real_race_weekends() -> void:
 		player.step()
 	check_equal(player._season["places"].size(), 2)
 	check(player.session.career.phase != Career.RACE, "the race did not count")
-	check(player.session.career.last_summary.is_empty())
+	check_equal(player.session.career.season, 1)

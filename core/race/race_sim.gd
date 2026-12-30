@@ -583,7 +583,7 @@ func _drop_replaced_stops(car: Car) -> void:
 	if car.pit_planned:
 		return
 	var made := _last_pit_lap(car)
-	var replaced_to := made + maxi(2, floori(0.5 / _wear_per_lap(car)))
+	var replaced_to := made + maxi(2, roundi(0.5 / _wear_per_lap(car)))
 	var kept: Array[Dictionary] = []
 	for stop in car.plan:
 		if stop["lap"] > made and stop["lap"] <= replaced_to:

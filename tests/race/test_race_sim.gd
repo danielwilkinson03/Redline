@@ -413,7 +413,7 @@ func test_gaps_hold_still_after_the_finish() -> void:
 	var sim := RaceSim.create(_dry())
 	while sim.flag_time < 0.0:
 		sim.advance(0.25)
-	sim.advance(12.0)
+	sim.advance(20.0)
 	var early := {}
 	for car: Dictionary in sim.state()["cars"]:
 		if car["status"] == "finished":

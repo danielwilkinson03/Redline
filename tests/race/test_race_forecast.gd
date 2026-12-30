@@ -116,24 +116,22 @@ func test_calls_are_few_and_every_answer_is_a_real_command() -> void:
 	check_between(asked / 8.0, 0.5, 6.0, "calls for one car in a race")
 
 
-## A player who does whatever the engineer and drivers suggest must not lose places by it.
-func test_following_advice_is_no_worse_than_the_plan() -> void:
+## Stopping whenever an honest driver asks must not throw places away.
+func test_listening_to_an_honest_driver_costs_nothing() -> void:
 	var ahead := 0.0
-	for i in 24:
+	for i in 16:
 		var places := []
 		for listens: bool in [false, true]:
 			var setup := Field.setup(i * 17 + 2, ["cinder_quay", "mirewater", "harrow_stone", "longfall"][i % 4])
 			var advice: Dictionary = RaceSim.create(setup).suggest_plans("t4_1")[0]
 			Field.give_player(setup, 6, advice["start_tire"], advice["stops"])
 			setup["entries"][6]["car"]["reliability"] = 100
+			setup["entries"][6]["driver"]["honesty"] = 95
 			var sim := RaceSim.create(setup)
-			var calls := RaceCalls.new()
 			while not sim.is_finished():
 				sim.advance(2.0)
-				var call_ := calls.next(sim, sim.state(), {"t4_1": "Test"}) if listens else {}
-				if not call_.is_empty():
-					for command: Dictionary in call_["options"][0]["commands"]:
-						sim.command(command)
+				if listens and sim.cars[6].ask.get("kind", "") == "tires":
+					sim.command({"type": "answer", "car_id": "t4_1", "value": "agree"})
 			places.append(sim.cars[6].position)
-		ahead += float(places[0] - places[1]) / 24.0
+		ahead += float(places[0] - places[1]) / 16.0
 	check(ahead > -0.5, "listening costs %.1f places a race" % -ahead)

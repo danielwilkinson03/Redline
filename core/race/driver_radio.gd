@@ -66,6 +66,10 @@ static func think(sim: RaceSim, car: Car) -> void:
 ## Whether new tires now would win back what the stop costs, if the old ones are as worn as they feel.
 ## A driver who asked without weighing that up would talk the player into losing places.
 static func _worth_a_stop(sim: RaceSim, car: Car) -> bool:
+	# A stop already planned for this lap or the next two settles it.
+	for stop in car.plan:
+		if car.follow_plan and int(stop["lap"]) > car.laps_done and int(stop["lap"]) <= car.laps_done + 3:
+			return false
 	var cost := sim.pit_loss + Rules.TRAFFIC_S
 	var best := RacePlanner.best_from_here(sim.track, car.tire, feel(sim, car), car.wear_factor, sim.wetness,
 		sim.laps - car.laps_done, cost, cost)

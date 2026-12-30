@@ -18,7 +18,7 @@ const QUIET_S := 15.0
 ## A tire must be this much worse, in percent of a lap, before it is the wrong one for the track.
 const WRONG_TIRE := 1.5
 ## Seconds a change of tires must promise to win over the rest of the race to be worth asking about.
-const WORTH_ASKING_S := 2.0
+const WORTH_ASKING_S := 6.0
 ## How wet the rain has to be making the track before dry tires stop being worth fitting.
 const SOAKING := 0.35
 const KINDS: Array[String] = ["surface", "safety_car", "driver", "plan", "rain", "tires", "trouble", "fuel"]
