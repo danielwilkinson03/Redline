@@ -15,6 +15,8 @@ const Car := preload("res://core/race/race_car.gd")
 const QUIET_S := 15.0
 ## A tire must be this much worse, in percent of a lap, before it is the wrong one for the track.
 const WRONG_TIRE := 1.5
+## How wet the rain has to be making the track before dry tires stop being worth fitting.
+const SOAKING := 0.35
 const KINDS: Array[String] = ["surface", "safety_car", "plan", "rain", "tires", "trouble", "fuel"]
 const URGENT: Array[String] = ["surface", "safety_car"]
 
@@ -51,6 +53,8 @@ func still_open(call_: Dictionary, sim: RaceSim) -> bool:
 		return false
 	if call_["kind"] in ["trouble", "fuel"]:
 		return car.laps_done + 1 <= int(call_["lap"]) + 1
+	if call_["kind"] == "safety_car" and not sim.safety_car:
+		return false
 	return sim._can_still_pit(car) and _pit_lap(sim, car) <= int(call_["lap"])
 
 
@@ -63,11 +67,13 @@ static func _key(kind: String, sim: RaceSim, car: Car) -> String:
 	var on_wets := car.tire == Rules.Tire.WET
 	match kind:
 		"surface":
-			if free_to_stop and left > 1.5 and _wrong_by(sim, car) > WRONG_TIRE and not (on_wets and sim.rain > 0.03):
+			# A stop already booked only settles it if the new tires suit the track.
+			if can_stop and (car.pit_tire < 0 or not _suits(sim, car.pit_tire)) and left > 1.5 \
+					and _wrong_by(sim, car.tire) > WRONG_TIRE and not (on_wets and sim.rain > 0.03):
 				# Asked again two laps later if the player stays out and it is still wrong.
 				return "%s|%d" % [here, car.laps_done / 2]
 		"rain":
-			if free_to_stop and left > 1.5 and not on_wets and sim.rain * 1.25 > 0.35 and _wrong_by(sim, car) <= WRONG_TIRE:
+			if free_to_stop and left > 1.5 and not on_wets and sim.rain * 1.25 > SOAKING and _wrong_by(sim, car.tire) <= WRONG_TIRE:
 				return here
 		"safety_car":
 			if sim.safety_car and free_to_stop and car.tire_age >= 2 and left > 2.5 \
@@ -90,11 +96,18 @@ static func _key(kind: String, sim: RaceSim, car: Car) -> String:
 	return ""
 
 
-## How much worse the car's tires are than the right kind for the track, in percent of a lap.
-static func _wrong_by(sim: RaceSim, car: Car) -> float:
-	var other := Rules.Tire.STEADY if car.tire == Rules.Tire.WET else Rules.Tire.WET
-	return Rules.surface_loss(car.tire, sim.wetness, sim.track.wet_grip) \
+## How much worse a tire is than the other kind for the track as it is, in percent of a lap.
+static func _wrong_by(sim: RaceSim, tire: int) -> float:
+	var other := Rules.Tire.STEADY if tire == Rules.Tire.WET else Rules.Tire.WET
+	return Rules.surface_loss(tire, sim.wetness, sim.track.wet_grip) \
 		- Rules.surface_loss(other, sim.wetness, sim.track.wet_grip)
+
+
+## True if new tires of this kind are worth fitting, on the track now and as it is becoming.
+static func _suits(sim: RaceSim, tire: int) -> bool:
+	if tire != Rules.Tire.WET and sim.rain * 1.25 > SOAKING:
+		return false
+	return _wrong_by(sim, tire) <= WRONG_TIRE
 
 
 static func _stop_is_near(car: Car) -> bool:
@@ -120,6 +133,8 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 		tire = "wet"
 	elif kind == "plan":
 		tire = info["booked"]["tire"]
+		if not _suits(sim, car.pit_tire):
+			tire = "steady" if car.pit_tire == Rules.Tire.WET else "wet"
 	var back := places_words(info["places"])
 	var pit := {"id": "pit", "title": "Pit %s" % ("this lap" if int(info["lap"]) == car.laps_done + 1 else "next lap"),
 		"note": "Fresh %s tires. Back out %s if no one else stops" % [tire, back],
@@ -140,7 +155,11 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 		"plan":
 			text = "The plan says stop at the end of this lap."
 			pit["title"] = "Stop as planned"
-			pit["commands"] = []
+			if tire == info["booked"]["tire"]:
+				pit["commands"] = []
+			else:
+				text = "The plan says stop now, but %s tires are wrong for this track. I would take %s ones." % [info["booked"]["tire"], tire]
+				pit["title"] = "Stop for %s tires" % tire
 			stay["title"] = "Stay out longer"
 			stay["note"] = "You choose when to stop instead"
 			stay["commands"] = [{"type": "cancel_pit", "car_id": car.car_id}]

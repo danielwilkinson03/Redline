@@ -101,6 +101,9 @@ func go(id: String) -> void:
 	elif id == "debrief":
 		# The race is over, so back must not reopen it.
 		_history.assign(["menu"])
+	elif id in _history:
+		# Going round between two screens, such as the grid and the plan, is going back.
+		_history.resize(_history.find(id))
 	elif current != "":
 		_history.append(current)
 	_open(id)

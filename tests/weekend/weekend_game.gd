@@ -28,7 +28,7 @@ static func clean_up() -> void:
 
 ## Closes the game and opens the save again, as if Android had ended the app.
 func reopen() -> void:
-	save()
+	save_now()
 	session = null
 	last_race = {}
 	open_career()

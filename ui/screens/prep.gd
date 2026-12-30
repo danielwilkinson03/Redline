@@ -17,6 +17,8 @@ func build() -> void:
 			_tire[c.car_id] = c.start_tire
 			_plan[c.car_id] = c.plan
 		_car = data.cars[0].car_id
+		if data.get("setup_locked", false):
+			_step = "cars"  # Only tires and the plan are left to change.
 	# New starting tires can bring new plans.
 	for c: Dictionary in data.cars:
 		if not data.plans[c.car_id].any(func(p: Dictionary) -> bool: return p.id == _plan[c.car_id]):

@@ -65,6 +65,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_app.game.save_now()  # Waits for any save still being written.
 	WeekendGame.clean_up()
 	UiScreen.pretend_insets = Vector2(-1, -1)
 	Look.reduce_motion = false
