@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "series": [
+    {
+      "id": "foundry_cup",
+      "name": "Foundry Cup",
+      "tier": 1,
+      "blurb": "Regional racing on a shoestring. Old cars, short budgets and drivers with everything to prove.",
+      "car": {"power_kw": 260, "mass_kg": 780, "downforce": 0.7}
+    },
+    {
+      "id": "meridian_series",
+      "name": "Meridian Series",
+      "tier": 2,
+      "blurb": "The proving ground. Faster cars, bigger crowds and rivals who study what you do.",
+      "car": {"power_kw": 400, "mass_kg": 740, "downforce": 1.0}
+    },
+    {
+      "id": "world_title",
+      "name": "Redline World Title",
+      "tier": 3,
+      "blurb": "The ten best teams in the world, on the hardest tracks, for the only trophy that matters.",
+      "car": {"power_kw": 620, "mass_kg": 720, "downforce": 1.35}
+    }
+  ]
+}

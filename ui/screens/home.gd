@@ -31,11 +31,11 @@ func build() -> void:
 			Ui.text(item.title, "head"),
 			Ui.text(item.text, "body", Look.MUTED),
 		], 16)
-		var answers := Choice.make(item.options, "", item.options.size() > 2)
-		answers.picked.connect(func(id: String) -> void: act("answer", {"id": item.id, "option": id}))
 		if item.options.is_empty():
 			inside.add_child(Tap.words("OK").then(func() -> void: act("answer", {"id": item.id, "option": ""})))
 		else:
+			var answers := Choice.make(item.options, "", item.options.size() > 2)
+			answers.picked.connect(func(id: String) -> void: act("answer", {"id": item.id, "option": id}))
 			inside.add_child(answers)
 		if more > 0:
 			inside.add_child(Ui.text("%d more after this" % more, "small", Look.MUTED))

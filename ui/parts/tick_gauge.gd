@@ -6,7 +6,12 @@ extends Control
 
 var low := 0.0
 var high := 0.0
-var limit := -1.0       ## share where red begins; -1 for none
+## Share where red begins; -1 for none.
+var limit := -1.0:
+	set(value):
+		if value != limit:
+			limit = value
+			queue_redraw()
 var limit_is_low := false  ## true for things that run out, such as tires
 var color := Look.CREAM
 var ticks := 40

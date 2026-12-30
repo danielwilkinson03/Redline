@@ -230,6 +230,8 @@ func _update() -> void:
 		# The gauge covers the race that is left, so a full gauge means "to the end".
 		var run: float = me.lap - 1 + clampf(me.lap_m / data.track_length_m, 0.0, 1.0)
 		var span := maxf(state.laps - run, 0.05)
+		# Red once as few as two laps may be left.
+		_tire_gauge.limit = 2.05 / span
 		_tire_gauge.put(me.tire_laps_low / span, me.tire_laps_high / span)
 		var spare: float = me.fuel_laps - span
 		_fuel_words.text = "Fuel %+.1f" % spare
