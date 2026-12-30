@@ -65,7 +65,8 @@ Every place on a lap is given in meters past the start line. Anything else the s
 - `laps`: chosen so a race at normal speed lasts 6 to 8 minutes
 
 ### entry
-One per car: `car_id, team_id, team_name, color, is_player, driver, car, crew, habits, grid?, start_tire?, setup?, plan?`
+One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, driver, car, crew, habits, grid?, start_tire?, setup?, plan?`
+- `color`: the team's ribbon of light. `paint` and `trim`: the car's two body colors, made from `color` when missing.
 - `driver`: `id, name, code` (3 letters), `speed, tire_care, racecraft, wet, nerve, trust`
 - `car`: `power, grip, cooling, reliability`
 - `crew`: `engineer` (how narrow the forecasts are), `pit_crew`, and `engineer_trait?` and `chief_trait?` from `data/staff.json`
@@ -115,6 +116,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - **Quick results:** races the player doesn't watch are decided by `QuickRace` from the `rating` that `TeamWorld.race_entries()` adds to each entry.
 - **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.
 - **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly. `ui/connect/<screen>.gd` joins one screen to the rules; see `docs/UI.md`.
+- **Live race:** `RaceView` in `view/race_view.tscn` is a Control that fills its parent. Call `setup(race_setup)`, then each frame `show_events(events)` and `show_state(race_state)`, including while paused. `RaceClock` turns pause and speed into the seconds to pass to `RaceSim.advance()`. Also `follow(car_id)`, `set_camera(mode)`, `set_quality(level)`, `covered_top` and the `car_tapped` signal. A car's stop is at `box_first_m + n * box_gap_m` along the pit lane, where `n` is its team's order of first appearance in `entries`. It plays the race's own sounds and music.
 - **Sound:** the `Sound` autoload in `assets/audio/sound.gd`. Only `ui` and `view` call it.
 
 ## Tests
