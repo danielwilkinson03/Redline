@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+python3 tools/world/build_tracks.py --check
 tools/import.sh
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
