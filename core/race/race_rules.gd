@@ -27,7 +27,7 @@ const TIRE_CLIFF_AT := 0.6
 const TIRE_CLIFF := 28.0
 const TIRE_LOSS_MAX := 45.0
 
-const PACE_LOSS: Array[float] = [1.1, 0.0, -1.1]
+const PACE_LOSS: Array[float] = [1.35, 0.0, -1.1]
 const PACE_WEAR: Array[float] = [0.92, 1.0, 1.09]
 const PACE_FUEL: Array[float] = [0.92, 1.0, 1.08]
 const PACE_MISTAKES: Array[float] = [0.45, 1.0, 1.9]

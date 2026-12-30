@@ -68,7 +68,7 @@ Every place on a lap is given in meters past the start line. Anything else the s
 One per car: `car_id, team_id, team_name, color, is_player, driver, car, crew, habits, grid?, start_tire?, setup?, plan?`
 - `driver`: `id, name, code` (3 letters), `speed, tire_care, racecraft, wet, nerve, trust`
 - `car`: `power, grip, cooling, reliability`
-- `crew`: `engineer` (how narrow the forecasts are) and `pit_crew`
+- `crew`: `engineer` (how narrow the forecasts are), `pit_crew`, and `engineer_trait?` and `chief_trait?` from `data/staff.json`
 - `habits`: `rain_gamble, early_pit, aggression`, all 0 to 1, where 0.5 is neutral
 - `setup`: -1 to 1. `plan`: `[{lap, tire}]`
 
@@ -121,11 +121,11 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 | `sent_out`, `flying_lap`, `lap_set` | Qualifying |
 
 ### race_result
-`race_id, track_id, classification, pole_driver_id, fastest_lap_driver_id, events, lap_log, weather`
+`race_id, track_id, classification, pole_driver_id, fastest_lap_driver_id, events, lap_log, weather, wet?`
 - `classification`, winner first: `{position, car_id, team_id, driver_id, status, laps, time, best_lap, grid, dnf, dnf_cause, orders_against, points?}`
 - `lap_log`: one row per car per lap: `{car_id, lap, t, time, position, tire, tire_age, wear, pace, fuel, wetness, lost}`. `lost` is seconds lost to each cause that lap (`tires, surface, pace, fuel, traffic, mistake, trouble, pit, safety_car, setup`); below 0 is time gained.
 - `weather`: the real weather, `{showers: [{start, end, intensity}], start_wetness, drying_rate}`. Forecasts are made from it by adding honest uncertainty. Never show it before the race is over.
-- `wet`: true if the track was wet enough to matter
+- `wet`: true if tires had to cope with a wet track. Drivers learn wet driving from it.
 - `core/race` leaves out `points`. `core/career` adds it before passing the result to `core/team`.
 
 ### save
@@ -138,11 +138,11 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 
 ## Entry points
 - **Race:** `RaceSim.create(setup)`, `advance(seconds)`, `command(command)`, `state()` (a race_state, smooth between steps), `take_events()` (events since the last call), `is_finished()` and `result()`. `QualifyingSim` is alike; its `result()` has `grid` (car ids, pole first) and `classification`, and `apply_grid(setup, result)` fills in the grid places. Pause by not calling `advance()`, and speed up by passing it more seconds. `suggest_plans(car_id)` lists sensible tire plans, quickest first.
-- **Team:** static functions on `TeamWorld` in `core/team/team_world.gd`. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
+- **Team:** a `TeamWorld` object from `core/team/team_world.gd`, made with `TeamWorld.create(seed, series, world)`. It holds every team, and all calls into `core/team` go through it. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
 - **Career:** `GameSession` in `core/career/game_session.gd` holds the `Career`, the `TeamWorld` and any live race, and is what `ui` talks to. `Career.phase` says what the player can do next. `start_live()` and `finish_live()` run a race weekend; `save()` and `resume()` keep it safe. `GameData.load_all()` reads `data/`.
 - **Quick results:** races the player doesn't watch are decided by `QuickRace` from the `rating` that `TeamWorld.race_entries()` adds to each entry.
 - **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.
-- **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly.
+- **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly. `ui/connect/<screen>.gd` joins one screen to the rules; see `docs/UI.md`.
 - **Sound:** the `Sound` autoload in `assets/audio/sound.gd`. Only `ui` and `view` call it.
 
 ## Tests
