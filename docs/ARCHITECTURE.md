@@ -114,7 +114,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - **Career:** `GameSession` in `core/career/game_session.gd` holds the `Career`, the `TeamWorld` and any live race, and is what `ui` talks to. `Career.phase` says what the player can do next. `start_live()` and `finish_live()` run a race weekend; `save()` and `resume()` keep it safe. `GameData.load_all()` reads `data/`.
 - **Quick results:** races the player doesn't watch are decided by `QuickRace` from the `rating` that `TeamWorld.race_entries()` adds to each entry.
 - **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.
-- **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly.
+- **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly. `ui/connect/<screen>.gd` joins one screen to the rules; see `docs/UI.md`.
 - **Sound:** the `Sound` autoload in `assets/audio/sound.gd`. Only `ui` and `view` call it.
 
 ## Tests
