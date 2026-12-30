@@ -6,6 +6,7 @@ const TOP := {
 	"version": TYPE_INT, "next_id": TYPE_INT, "week": TYPE_INT, "season": TYPE_INT, "season_weeks": TYPE_INT,
 	"player_team_id": TYPE_STRING, "series": TYPE_DICTIONARY, "teams": TYPE_DICTIONARY,
 	"drivers": TYPE_DICTIONARY, "staff": TYPE_DICTIONARY, "sponsor_book": TYPE_ARRAY, "names": TYPE_DICTIONARY,
+	"rival_book": TYPE_DICTIONARY, "player_book": TYPE_DICTIONARY,
 }
 const SERIES := {"tier": TYPE_INT, "races": TYPE_INT}
 const TEAM := {
@@ -14,13 +15,14 @@ const TEAM := {
 	"reputation": TYPE_FLOAT, "base": TYPE_DICTIONARY, "building": TYPE_DICTIONARY, "cars": TYPE_ARRAY,
 	"designs": TYPE_DICTIONARY, "projects": TYPE_ARRAY, "testing": TYPE_STRING, "sponsors": TYPE_DICTIONARY,
 	"sponsor_offers": TYPE_ARRAY, "pit_crew": TYPE_FLOAT, "loan": TYPE_INT, "loan_weekly": TYPE_INT,
-	"debt_weeks": TYPE_INT, "season_races": TYPE_INT,
+	"debt_weeks": TYPE_INT, "season_races": TYPE_INT, "player_read": TYPE_FLOAT,
 }
 const DRIVER := {
 	"id": TYPE_STRING, "name": TYPE_STRING, "code": TYPE_STRING, "age": TYPE_INT, "skills": TYPE_DICTIONARY,
 	"potential": TYPE_DICTIONARY, "honesty": TYPE_FLOAT, "trust": TYPE_FLOAT, "focus": TYPE_STRING,
 	"status": TYPE_STRING, "team_id": TYPE_STRING, "contract": TYPE_DICTIONARY, "next": TYPE_DICTIONARY,
 	"patience": TYPE_INT, "cooldown": TYPE_INT, "prospect_weeks": TYPE_INT, "record": TYPE_DICTIONARY,
+	"radio": TYPE_DICTIONARY,
 }
 const CONTRACT := {"salary": TYPE_INT, "seasons_left": TYPE_INT, "lead": TYPE_BOOL, "stand_in": TYPE_BOOL}
 const STAFF := {
@@ -39,6 +41,9 @@ static func problems(state: Dictionary) -> Array[String]:
 	_fields(state, TOP, "world", found)
 	if not found.is_empty():
 		return found
+	_fields(state.player_book, {"stops": TYPE_ARRAY, "rain": TYPE_ARRAY}, "player_book", found)
+	for id: String in state.rival_book:
+		_fields(state.rival_book[id], {"races": TYPE_INT}, id + " notes", found)
 	for id: String in state.series:
 		_fields(state.series[id], SERIES, id, found)
 	for id: String in state.teams:
@@ -104,6 +109,7 @@ static func _driver_fields(d: Variant, id: String, found: Array[String]) -> void
 	_fields(d.skills, _all(TeamBalance.SKILLS, TYPE_FLOAT), id + " skills", found)
 	_fields(d.potential, _all(TeamBalance.SKILLS, TYPE_FLOAT), id + " potential", found)
 	_fields(d.record, {"races": TYPE_INT, "wins": TYPE_INT, "podiums": TYPE_INT}, id + " record", found)
+	_fields(d.radio, {"right": TYPE_INT, "wrong": TYPE_INT}, id + " radio record", found)
 	if d.status in ["race", "academy"]:
 		_fields(d.contract, CONTRACT, id + " contract", found)
 	if not d.next.is_empty() and _fields(d.next, CONTRACT, id + " next contract", found):

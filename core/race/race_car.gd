@@ -13,7 +13,13 @@ const SAVED: Array[String] = [
 	"pit_tire", "pit_quick", "pit_planned", "pit_from", "pit_m", "pit_wait", "pit_time_in", "stops", "worn_told",
 	"laps_done", "lap_started", "last_lap", "best_lap", "yield_to", "yield_until", "orders_against",
 	"order_counted", "dnf_cause", "position", "checkpoint", "follow_plan", "grid",
+	"ask", "said", "asked_tires", "asked_stay", "radio_right", "radio_wrong", "trust_change", "team_order_lap", "wait_lap",
 ]
+## The fields above that saves from version 1 lack, with what they start as.
+const ADDED_IN_2 := {
+	"ask": {}, "said": {}, "asked_tires": -1, "asked_stay": -1, "radio_right": 0, "radio_wrong": 0,
+	"trust_change": 0.0, "team_order_lap": -1, "wait_lap": -1,
+}
 
 # From the setup.
 var index: int
@@ -28,6 +34,7 @@ var racecraft: float
 var wet: float
 var nerve: float
 var trust: float
+var honesty: float
 var cooling: float
 var reliability: float
 var crew: float
@@ -37,6 +44,12 @@ var chief_trait: String
 var rain_gamble: float
 var early_pit: float
 var aggression: float
+var team_orders: float
+var style: String
+## What this rival has learned about the player. See RivalRules.reads().
+var read: float  # 0 to 1: how sure they are
+var read_stop: float  # share of a set's life the player usually uses
+var read_rain: float  # -1 to 1: how the player's rain stops have turned out
 var setup: float
 var grid: int
 var plan: Array[Dictionary] = []
@@ -97,6 +110,18 @@ var dnf_cause: String = ""
 var position: int
 var checkpoint: int
 var follow_plan: bool
+var team_order_lap: int = -1  # when this car's team last asked its teammate to move over
+var wait_lap: int = -1  # the lap a stop was put off on, to let the player stop first
+
+# The radio, for the player's cars. Replace these dictionaries, never change them in place:
+# a save being written may still be reading them.
+var ask: Dictionary = {}  # the question waiting for an answer: {kind, other, until}
+var said: Dictionary = {}  # the claim waiting to be checked: {kind, right, agreed, laps}
+var asked_tires: int = -1  # the set, counted in stops, each thing was last said about
+var asked_stay: int = -1
+var radio_right: int
+var radio_wrong: int
+var trust_change: float
 
 ## Current loss by cause, in percent, and seconds lost so far this lap. See Rules.Loss.
 var losses: PackedFloat64Array
@@ -124,6 +149,6 @@ func load_dict(d: Dictionary) -> void:
 		set(field, type_convert(d[field], typeof(get(field))))
 	plan.clear()
 	for stop: Dictionary in d["plan"]:
-		plan.append({"lap": int(stop["lap"]), "tire": str(stop["tire"])})
+		plan.append({"lap": int(stop["lap"]), "tire": str(stop["tire"]), "quick": bool(stop.get("quick", false))})
 	losses = PackedFloat64Array(d["losses"])
 	lap_lost = PackedFloat64Array(d["lap_lost"])

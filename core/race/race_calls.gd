@@ -17,7 +17,7 @@ const QUIET_S := 15.0
 const WRONG_TIRE := 1.5
 ## How wet the rain has to be making the track before dry tires stop being worth fitting.
 const SOAKING := 0.35
-const KINDS: Array[String] = ["surface", "safety_car", "plan", "rain", "tires", "trouble", "fuel"]
+const KINDS: Array[String] = ["surface", "safety_car", "driver", "plan", "rain", "tires", "trouble", "fuel"]
 const URGENT: Array[String] = ["surface", "safety_car"]
 
 var _asked := {}
@@ -51,6 +51,8 @@ func still_open(call_: Dictionary, sim: RaceSim) -> bool:
 	var car := RaceForecast.car_of(sim, call_["car_id"])
 	if car.done or car.status != Car.Status.RACING or sim.flag_time >= 0.0:
 		return false
+	if call_["kind"] == "driver":
+		return _key("driver", sim, car) == call_["id"]
 	if call_["kind"] in ["trouble", "fuel"]:
 		return car.laps_done + 1 <= int(call_["lap"]) + 1
 	if call_["kind"] == "safety_car" and not sim.safety_car:
@@ -79,14 +81,18 @@ static func _key(kind: String, sim: RaceSim, car: Car) -> String:
 			if sim.safety_car and free_to_stop and car.tire_age >= 2 and left > 2.5 \
 					and _worth_stopping(sim, car, sim.pit_loss * RaceForecast.SAFETY_CAR_COST, 1):
 				return "%s|%d" % [here, roundi(sim.safety_car_since)]
+		"driver":
+			if not car.ask.is_empty() and sim.t < float(car.ask["until"]):
+				return "%s|%s|%d" % [here, car.ask["kind"], roundi(car.ask["until"])]
 		"plan":
-			if can_stop and car.pit_tire >= 0 and car.pit_planned:
+			# A driver who has just been told to stop as planned needs no second question.
+			if can_stop and car.pit_tire >= 0 and car.pit_planned and car.asked_stay != car.stops:
 				return "%s|%d" % [here, car.laps_done]
 		"tires":
-			if free_to_stop and not _stop_is_near(car) and left > 1.5:
-				var laps := (0.95 - car.wear) / sim._wear_per_lap(car)
-				if laps < 1.6 and laps < left - 0.4 and _worth_stopping(sim, car, sim.pit_loss, 2):
-					return here
+			# Judging the tires is the driver's job. The engineer steps in only when they fail to.
+			if free_to_stop and not _stop_is_near(car) and left > 1.5 and car.said.get("kind", "") == "silent" \
+					and _worth_stopping(sim, car, sim.pit_loss, 2):
+				return here
 		"trouble":
 			if car.trouble and car.pace != Rules.Pace.SAVE and left > 0.7:
 				return here.get_slice("|", 0) + "|" + car.car_id
@@ -127,6 +133,8 @@ static func _pit_lap(sim: RaceSim, car: Car) -> int:
 
 
 static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dictionary, name: String) -> Dictionary:
+	if kind == "driver":
+		return _put_driver(key, sim, car, state, name)
 	var info := RaceForecast.stop(sim, car.car_id, state)
 	var tire: String = info["tire"]
 	if kind == "rain" or (kind == "surface" and car.tire != Rules.Tire.WET):
@@ -164,7 +172,7 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 			stay["note"] = "You choose when to stop instead"
 			stay["commands"] = [{"type": "cancel_pit", "car_id": car.car_id}]
 		"tires":
-			text = "The tires are going. I can hold this for a lap, maybe two."
+			text = "%s hasn't said a word, but those tires are finished." % name
 			stay["title"] = "Stay out and save"
 			stay["note"] = "Drive gently and hold %s for now" % ordinal(car.position)
 			stay["commands"] = [{"type": "pace", "car_id": car.car_id, "value": "save"}]
@@ -179,7 +187,60 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 				"commands": [{"type": "pace", "car_id": car.car_id, "value": "save"}]}
 			stay = {"id": "stay", "title": "Keep this pace", "note": "Slow down later instead", "commands": []}
 	return {"id": key, "car_id": car.car_id, "kind": kind, "lap": int(info["lap"]) if kind not in ["trouble", "fuel"] else car.laps_done + 1,
-		"from": "%s on the radio" % name, "text": text, "options": [pit, stay], "urgent": kind in URGENT}
+		"from": "Your engineer" if kind == "tires" else "%s on the radio" % name, "text": text, "options": [pit, stay], "urgent": kind in URGENT}
+
+
+## What a driver wants, as DriverRadio put it. They may be wrong, so their record comes with it.
+static func _put_driver(key: String, sim: RaceSim, car: Car, state: Dictionary, name: String) -> Dictionary:
+	var said := func(value: String) -> Dictionary: return {"type": "answer", "car_id": car.car_id, "value": value}
+	var agree := {"id": "agree", "commands": [said.call("agree")]}
+	var stay := {"id": "stay", "commands": [said.call("refuse")]}
+	var text := ""
+	var trust := record_words(name, sim.radio_record(car.car_id))
+	match car.ask["kind"]:
+		"tires":
+			var info := RaceForecast.stop(sim, car.car_id, state)
+			text = "These tires are nearly finished. I want to stop."
+			agree["title"] = "Pit %s" % ("this lap" if int(info["lap"]) == car.laps_done + 1 else "next lap")
+			agree["note"] = "Fresh %s tires. Back out %s if no one else stops" % [info["tire"], places_words(info["places"])]
+			agree["commands"][0].merge({"tire": info["tire"], "crew": "careful"})
+			stay["title"] = "Stay out"
+			stay["note"] = "Hold %s for now. Costs trust if they are right" % ordinal(car.position)
+		"stay":
+			text = "Don't bring me in yet. These tires are good for another lap."
+			agree["title"] = "One more lap"
+			agree["note"] = "Stop a lap later than planned"
+			stay["title"] = "Stop now"
+			stay["note"] = "Costs trust if they are right"
+		"release":
+			text = "I'm quicker than the car in front. Let me race."
+			trust = trust_words(name, car)
+			agree["title"] = "Let them race"
+			agree["note"] = "Builds trust, but they may fight each other"
+			stay["title"] = "Hold positions"
+			stay["note"] = "Costs trust, and a driver who has little may race anyway"
+		"swap":
+			text = "Why should I give up this place? I earned it."
+			trust = trust_words(name, car)
+			agree["title"] = "Keep the place"
+			agree["note"] = "Drops the order and builds trust"
+			stay["title"] = "Insist"
+			stay["note"] = "They will probably give in, but it costs trust"
+	return {"id": key, "car_id": car.car_id, "kind": "driver", "lap": car.laps_done + 1, "from": "%s on the radio" % name,
+		"text": text, "trust": trust, "options": [agree, stay], "urgent": false}
+
+
+## A driver's radio record in words, such as "Okafor has been right 4 times out of 5."
+static func record_words(name: String, record: Dictionary) -> String:
+	var all := int(record["right"]) + int(record["wrong"])
+	if all == 0:
+		return "%s has no record on the radio yet." % name
+	return "%s has been right %d %s out of %d." % [name, int(record["right"]), "time" if int(record["right"]) == 1 else "times", all]
+
+
+static func trust_words(name: String, car: Car) -> String:
+	var trust := car.trust + car.trust_change
+	return "%s's trust in you is %s." % [name, "good" if trust >= 65.0 else ("fair" if trust >= 40.0 else "low")]
 
 
 static func places_words(places: Dictionary) -> String:

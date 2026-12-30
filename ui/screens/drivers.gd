@@ -59,6 +59,10 @@ func _show_team() -> void:
 		TickGauge.make(d.trust / 100.0, -1, 0.25, true),
 		Ui.text(d.trust_note, "small", Look.MUTED),
 	], 12))
+	p.add_child(Ui.col([
+		Ui.fact("On the radio", d.radio_note),
+		Ui.text("How often they judge their tires right. Listening builds trust, and ignoring them when they are right costs it.", "small", Look.MUTED),
+	], 12))
 	p.add_child(Ui.rule())
 	p.add_child(Ui.col([
 		Ui.fact("Pay for a season", Look.money(d.pay)),
@@ -136,6 +140,7 @@ func _row(d: Dictionary, line: String) -> Tap:
 		Ui.col([
 			Ui.row([Ui.text(d.name, "strong"), Ui.text(str(roundi(d.overall)), "num", Look.CREAM, false)]),
 			Ui.text("Age %d. %s" % [d.age, d.summary], "small", Look.MUTED),
+			Ui.text("On the radio: %s" % (d.radio_note.left(1).to_lower() + d.radio_note.substr(1)), "small", Look.MUTED),
 			Ui.text(line, "small"),
 		], 2),
 		Ui.icon("next", 60, Look.MUTED),

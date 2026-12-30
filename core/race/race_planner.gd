@@ -64,6 +64,17 @@ static func best_from_here(track: RoadModel, tire: int, wear: float, wear_factor
 	return best
 
 
+## Seconds lost over the rest of the race by stopping in 1, 2, ... `upto` laps, with no lean either way.
+static func costs_of_stopping(track: RoadModel, tire: int, wear: float, wear_factor: float, wetness: float,
+		laps_left: int, stop_cost_now: float, stop_cost: float, upto: int) -> PackedFloat32Array:
+	var here := stint_costs(track, tire, wear, wear_factor, wetness, laps_left)
+	var fresh := fresh_plans(track, wear_factor, wetness, laps_left, stop_cost)
+	var costs := PackedFloat32Array()
+	for k in range(1, mini(upto, laps_left - 1) + 1):
+		costs.append(here[k] + (stop_cost_now if k == 1 else stop_cost) + fresh["cost"][laps_left - k])
+	return costs
+
+
 ## One suggested plan for each starting tire, quickest first:
 ## [{start_tire, stops: [{lap, tire}], cost}]. cost is seconds against fresh steady tires all race.
 static func suggest(track: RoadModel, laps: int, wear_factor: float, wetness: float, stop_cost: float) -> Array[Dictionary]:
