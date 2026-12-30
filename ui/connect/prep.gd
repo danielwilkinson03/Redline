@@ -18,6 +18,7 @@ func get_data() -> Dictionary:
 			app.go.call_deferred("home")
 			return app.sample("prep")
 		_fill_choices()
+		_ask_again()  # The choices just made change how fast tires wear.
 	var track: Dictionary = _setup["track"]
 	var cars := []
 	var tires := {}
@@ -174,9 +175,8 @@ func _run_practice(focus: String) -> void:
 	for entry: Dictionary in RaceWeekend.mine(_setup):
 		var runs: Dictionary = RaceWeekend.PRACTICE[focus]["runs"].duplicate()
 		RaceWeekend.choose(app.game.session, entry["car_id"], {"practice_id": focus, "practice": runs})
-		entry["practice"] = runs
 	# The engineer looks again with what was learned.
-	_sim = RaceSim.create(_setup)
+	_ask_again()
 	_rain = {}
 
 

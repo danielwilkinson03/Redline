@@ -19,12 +19,12 @@ const PLACE_WORDS: Array[String] = ["no places", "a place", "two places", "three
 const PASS_WORDS := {
 	"tires": "fresher or faster tires", "surface": "the right tires for the wet or dry road", "pace": "a harder pace",
 	"fuel": "a lighter car or more fuel to use", "trouble": "a rival's car problem", "mistake": "a rival's mistake",
-	"car_and_driver": "a quicker car and driver", "racecraft": "racecraft", "order": "your team order",
+	"car_and_driver": "a quicker car and driver", "racecraft": "a well-judged move", "order": "your team order",
 }
 const LOST_WORDS := {
 	"tires": "your tires were older or slower", "surface": "your tires did not suit the wet or dry road",
 	"pace": "they were pushing harder", "fuel": "your car was heavier or short of fuel", "trouble": "your car had a problem",
-	"mistake": "of a mistake", "car_and_driver": "their car and driver were quicker", "racecraft": "of better racecraft",
+	"mistake": "of a mistake", "car_and_driver": "their car and driver were quicker", "racecraft": "they judged their moves better",
 	"order": "you told your driver to give way",
 }
 const MISTAKE_WORDS := {
@@ -223,6 +223,9 @@ func _stop_lap(car_id: String, stop: int, lap: int) -> int:
 static func _bigger_first(a: Dictionary, b: Dictionary) -> bool:
 	if absi(a["places"]) != absi(b["places"]):
 		return absi(a["places"]) > absi(b["places"])
+	# Between equals, the player's own decisions come first.
+	if a["kind"] != b["kind"] and "stop" in [a["kind"], b["kind"]]:
+		return a["kind"] == "stop"
 	return a["lap"] < b["lap"] or (a["lap"] == b["lap"] and a["car_id"] + a["title"] < b["car_id"] + b["title"])
 
 
@@ -287,7 +290,7 @@ func _words(m: Dictionary) -> Dictionary:
 		"retired":
 			return {"title": "%s retired" % driver, "text": _retirement(m["car_id"])}
 		"pass":
-			return {"title": "%s passed %s" % [driver, _names(won)], "text": "What made the difference: %s." % PASS_WORDS.get(m["reason"], "racecraft")}
+			return {"title": "%s passed %s" % [driver, _names(won)], "text": "What made the difference: %s." % PASS_WORDS.get(m["reason"], "a well-judged move")}
 		"lost_place":
 			return {"title": "%s passed %s" % [_names(lost), driver], "text": _why_passed(m)}
 		"no_stop":
@@ -299,7 +302,7 @@ func _words(m: Dictionary) -> Dictionary:
 
 func _why_passed(m: Dictionary) -> String:
 	if m["reason"] != "mistake":
-		return "They got by because %s." % LOST_WORDS.get(m["reason"], "of better racecraft")
+		return "They got by because %s." % LOST_WORDS.get(m["reason"], "they judged their moves better")
 	var cause := ""
 	for event: Dictionary in _events[m["car_id"]]:
 		if event["type"] == "mistake" and event["car_id"] == m["car_id"] and event["lap"] <= m["lap"] + 1:
