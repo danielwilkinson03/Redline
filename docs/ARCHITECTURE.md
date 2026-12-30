@@ -1,0 +1,119 @@
+# How Redline is put together
+
+Read this before adding code or changing data that another area reads.
+
+## The one big rule
+`core/` holds the game's rules and never touches the screen. It can run a whole career with no window open. `view/` and `ui/` only draw what `core/` tells them and send back the player's choices.
+
+```
+data/  ->  core/  ->  view/ and ui/
+              ^            |
+              +- commands -+
+```
+
+`tests/shared/test_core_rules.gd` fails if code in `core/`:
+- uses nodes, scenes, input, the display or anything in `ui/` or `view/`
+- makes a `RandomNumberGenerator` without setting its `seed` or `state` within three lines
+- uses global randomness (`randf()`, `randi()`, `shuffle()`, `pick_random()`) or the clock
+
+## Who owns what
+
+| Folder | Holds |
+|---|---|
+| `core/race` | Race and qualifying simulation |
+| `core/team` | Drivers, car development, staff, sponsors, money, home base |
+| `core/career` | Calendar, points, promotion, rule changes, saved games |
+| `core/shared` | The shapes below, as checks (`shapes.gd`) |
+| `data`, `tools/world` | Teams, drivers, tracks and text, as JSON, and the script that makes them |
+| `assets/models`, `tools/blender` | 3D models and the scripts that make them |
+| `assets/audio` | Sound |
+| `ui` | Visual style and screens. `ui/app.tscn` is the main scene and switches between screens |
+| `view` | The live 3D race |
+| `perf` | The smoothness test |
+| `android`, `export_presets.cfg` | Phone builds |
+| `tests/<area>` | Tests for that area. `tests/screens` holds the scenes to photograph |
+| `tools` | Commands, listed in `CLAUDE.md` |
+
+## Conventions
+- **Plain data.** Everything that crosses a folder boundary is a Dictionary that survives being saved as JSON: text keys, and values that are text, numbers, true/false, null, lists or Dictionaries. No Objects, Vectors or Colors.
+- **Numbers from JSON are floats.** Wrap them in `int()` where a whole number matters. Store any integer that can pass 2^53, such as `RandomNumberGenerator.state`, as text.
+- **Units.** Ratings are 0 to 100. Fractions are 0 to 1. Times are seconds, distances meters, speeds meters per second. Ids are lowercase text such as `"kestrel_1"`. Colors are `"#rrggbb"`.
+- **Laps and positions count from 1.** A lap fraction runs from 0 at the start line to just under 1.
+- **Same seed, same race.** Use a `RandomNumberGenerator` seeded from the setup or passed in. The same setup, with the same commands at the same times, always gives the same result.
+- **Changing a shape.** Adding an optional field is fine in any PR. To rename, remove or require one, update this file, `core/shared/shapes.gd` and every user of it in the same PR.
+- **Made-up names only**, in data and in tests.
+- **Godot files.** Commit the `.uid` and `.import` files next to each source file. `.godot/` is a cache and stays out.
+
+## Shapes
+`Shapes.check("race_setup", value)` returns a list of problems, empty when the value is good. Fields marked `?` are optional. Extra fields are allowed.
+
+The files in `data/` are described in `data/DATA_FORMAT.md`. They are the starting world and are never written to. What changes during a career lives in the save.
+
+### track
+One file from `data/tracks`, used as is by the rules and the 3D view. Its key fields:
+- `id, name, length_m, spacing_m, race_laps, demands, weather, surface, corners, overtaking_zones`
+- `points`: `[[x, y, z, width_m, bank_deg], ...]`, the center line in driving order, in Godot's axes with y up. Point `i` is `i * spacing_m` past the start line, which is point 0. The last point joins back to point 0.
+- `pit_lane`: `entry_m`, `exit_m` and its own `points`, `[[x, y, z], ...]`. The lane may cross the start line, so `exit_m` can be smaller than `entry_m`.
+
+Every place on a lap is given in meters past the start line. Anything else the simulation needs, such as speed through a corner or time lost in the pits, `core/race` works out from this.
+
+### race_setup
+`race_id, series_id, seed, laps, rules, player_team_id, track, entries`
+- `seed`: 0 to 2^32 - 1. `rules`: this season's rule changes, as a Dictionary.
+- `track`: the whole track, not its id
+- `player_team_id`: empty when no team is the player's, such as in a simulated race
+- `laps`: chosen so a race at normal speed lasts 6 to 8 minutes
+
+### entry
+One per car: `car_id, team_id, team_name, color, is_player, driver, car, crew, habits, grid?, start_tire?, setup?, plan?`
+- `driver`: `id, name, code` (3 letters), `speed, tire_care, racecraft, wet, nerve, trust`
+- `car`: `power, grip, cooling, reliability`
+- `crew`: `engineer` (how narrow the forecasts are) and `pit_crew`
+- `habits`: `rain_gamble, early_pit, aggression`, all 0 to 1, where 0.5 is neutral
+- `setup`: -1 to 1. `plan`: `[{lap, tire}]`
+
+### command
+`type, car_id, value?, tire?, crew?`
+
+| `type` | Other fields |
+|---|---|
+| `pace` | `value`: `save`, `steady` or `attack` |
+| `pit` | `tire`: `sprint`, `steady` or `wet`. `crew`: `careful` or `quick` |
+| `cancel_pit` | none |
+| `order` | `value`: `none`, `hold` or `let_by` |
+
+### race_state
+What the live race and its screens draw, for one moment: `t, lap, laps, phase, rain, wetness, cars`
+- `phase`: `grid`, `racing` or `finished`
+- `cars`, in race order: `{car_id, driver_id, team_id, position, lap, lap_m, lateral, speed, status, tire, tire_wear, tire_age, fuel_laps, pace, stops, gap_leader_s, gap_ahead_s, last_lap_s, best_lap_s, tire_laps_low, tire_laps_high}`
+- `lateral`: -1 is the left edge of the road, 1 the right. `tire_wear`: 0 is new, 1 is finished.
+- `status`: `racing`, `pit_lane`, `pit_box`, `finished` or `out`. In the pit lane, `lap_m` keeps moving from `entry_m` to `exit_m`.
+- `last_lap_s` and `best_lap_s` are 0 until the car has completed a lap.
+- `tire_laps_low` and `tire_laps_high`: the engineer's forecast of laps left. The true number stays inside `core/race`.
+
+### event
+`t, lap, type, car_id, other_id?, reason?, data?`
+
+### race_result
+`race_id, track_id, classification, pole_driver_id, fastest_lap_driver_id, events, lap_log, weather`
+- `classification`, winner first: `{position, car_id, team_id, driver_id, status, laps, time, best_lap, grid, dnf, dnf_cause, orders_against, points?}`
+- `core/race` leaves out `points`. `core/career` adds it before passing the result to `core/team`.
+
+### save
+`format, app_version, saved_at, career, race`
+- `format`: a whole number, raised on each change to the saved format, with a migration and a test that loads the previous version
+- `saved_at`: supplied by the caller, since rules code never reads the clock
+- `race`: `RaceSim.to_dict()` when the player left mid-race, otherwise null
+
+## Entry points
+- **Race:** `RaceSim.create(setup)`, `advance(seconds)`, `command(command)`, `state()` (a race_state, smooth between steps), `take_events()` (events since the last call), `is_finished()` and `result()`. `QualifyingSim` is alike and returns the grid.
+- **Team:** static functions on `TeamWorld` in `core/team/team_world.gd`. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
+- **Career:** builds the race_setup from the calendar's track and `TeamWorld`, then applies the race_result.
+- **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.
+- **Screens:** each has `show_data(data: Dictionary)` and an `action(name, payload)` signal, so no screen reads the rules directly.
+- **Sound:** the `Sound` autoload in `assets/audio/sound.gd`. Only `ui` and `view` call it.
+
+## Tests
+A test is `tests/<area>/test_*.gd`, extends `TestCase` (`tests/support/test_case.gd`), and has functions named `test_*`. `SampleData` in `tests/support` makes valid example shapes. Any script error during a test fails it.
+
+To photograph a screen, add a scene at `tests/screens/<name>.tscn` that shows it with made-up data.
