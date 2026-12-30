@@ -122,7 +122,7 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 		tire = info["booked"]["tire"]
 	var back := places_words(info["places"])
 	var pit := {"id": "pit", "title": "Pit %s" % ("this lap" if int(info["lap"]) == car.laps_done + 1 else "next lap"),
-		"note": "Fresh %s tires, back out %s" % [tire, back],
+		"note": "Fresh %s tires. Back out %s if no one else stops" % [tire, back],
 		"commands": [{"type": "pit", "car_id": car.car_id, "tire": tire, "crew": "careful"}]}
 	var stay := {"id": "stay", "title": "Stay out", "note": "Hold %s for now" % ordinal(car.position), "commands": []}
 	var text := ""

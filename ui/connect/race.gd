@@ -316,7 +316,7 @@ func _pit(id: String) -> Dictionary:
 	var risk := float(info["quick_risk"])
 	var this_lap: bool = int(info["lap"]) == RaceForecast.car_of(_sim, id).laps_done + 1
 	return {
-		"hint": "Back out %s" % back if info["can_stop"] else "No more stops this race",
+		"hint": "%s if no one else stops" % back if info["can_stop"] else "No more stops this race",
 		"rejoin": "If no one else stops, %s comes back out %s, %s." % [_names[id], back, where],
 		"when": "Pit at the end of this lap" if this_lap else "Pit at the end of the next lap",
 		"can_stop": info["can_stop"], "booked": info["booked"], "suggested": info["tire"],
