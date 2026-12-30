@@ -61,9 +61,29 @@ func test_events_sound_right() -> void:
 		[{"type": "something_new", "car_id": ""}, []],
 	]
 	for case: Array in cases:
-		view.show_events([case[0]])
+		view.show_events([case[0], case[0]])
+		view.show_state_after(race.state(30.0 + FRAME), 1.3)
 		check_equal(_heard(), case[1], str(case[0]))
 		_hush()
+
+
+func test_a_crash_is_heard_before_one_alert() -> void:
+	race.failures[_index_of(own)] = 30.0
+	view.show_events([
+		{"type": "retired", "car_id": own, "data": {"cause": "crash"}},
+		{"type": "safety_car_out", "car_id": own}])
+	view.show_state_after(race.state(30.0 + FRAME * 2), FRAME)
+	check_equal(_heard(), ["tire_screech", "impact"], "the alert spoke over the crash")
+	_hush()
+	view.show_state_after(race.state(31.2), 1.0)
+	check_equal(_heard(), ["alert_danger"], "only the most serious alert")
+	_hush()
+	view.show_state_after(race.state(32.6), 1.4)
+	check(_heard().is_empty(), "a second alert followed")
+
+
+func _index_of(car: String) -> int:
+	return race.setup["entries"].find_custom(func(entry: Dictionary) -> bool: return entry["car_id"] == car)
 
 
 func test_small_sounds_are_skipped_when_sped_up() -> void:

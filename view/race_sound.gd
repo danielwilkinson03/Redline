@@ -18,7 +18,11 @@ const THUNDER_EVERY_S := Vector2(14.0, 35.0)
 ## Heard whichever car it happened to, since it changes the whole race.
 const RACE_NEWS := {"safety_car_out": &"alert_warning", "safety_car_in": &"alert_info", "track_dry": &"alert_info"}
 ## The player's own cars calling in.
-const OWN_NEWS := {"tires_worn": &"radio_open", "fuel_short": &"radio_open", "order_refused": &"radio_open", "trouble": &"alert_warning"}
+const RADIO_NEWS := ["tires_worn", "fuel_short", "order_refused"]
+## Least to most serious.
+const ALERTS: Array[StringName] = [&"alert_info", &"alert_warning", &"alert_danger"]
+const ALERT_GAP_S := 1.2
+const CRASH_S := 0.9
 
 var _fleet: CarFleet
 var _own: Array[String] = []
@@ -30,6 +34,8 @@ var _still_for := 0.0
 var _since_place := 0.0
 var _best_lap := INF
 var _until_thunder := 0.0
+var _waiting_alert := &""
+var _until_alert := 0.0
 var _rate := 1.0
 
 
@@ -64,28 +70,50 @@ func show_state(state: Dictionary, followed: String, at_garage: bool, rate: floa
 		_before[id] = car
 	_play_race_changes(state, first)
 	_set_background(state, followed, at_garage)
+	_play_alert(delta)
 
 
 ## What just happened, from the simulation. Small things are left out when the race is sped up.
 func hear(events: Array, followed: String) -> void:
+	var sounds: Dictionary[StringName, bool] = {}  # each at most once, however many cars it happened to
 	for event: Dictionary in events:
 		var type: String = event["type"]
 		var car: String = event["car_id"]
 		var calm := _rate < CALM_RATE
 		if RACE_NEWS.has(type):
-			Sound.play(RACE_NEWS[type])
+			_alert(RACE_NEWS[type])
 		elif car not in _own and car != followed:
 			continue
 		elif type == "retired":
 			if event.get("data", {}).get("cause", "") == "crash":
-				Sound.play(&"tire_screech")
-				Sound.play(&"impact")
+				sounds[&"tire_screech"] = true
+				sounds[&"impact"] = true
+				_until_alert = maxf(_until_alert, CRASH_S)
 		elif type == "mistake" and calm:
-			Sound.play(&"tire_screech")
+			sounds[&"tire_screech"] = true
 		elif type == "overtake" and calm and car == followed:
-			Sound.play(&"car_pass")
-		elif car in _own and OWN_NEWS.has(type):
-			Sound.play(OWN_NEWS[type])
+			sounds[&"car_pass"] = true
+		elif car in _own and type == "trouble":
+			_alert(&"alert_warning")
+		elif car in _own and type in RADIO_NEWS:
+			sounds[&"radio_open"] = true
+	for effect in sounds:
+		Sound.play(effect)
+
+
+## Alerts hush the cars, so they wait for a crash to be heard, and only the most serious
+## of those that come together is played.
+func _alert(effect: StringName) -> void:
+	if ALERTS.find(effect) > ALERTS.find(_waiting_alert):
+		_waiting_alert = effect
+
+
+func _play_alert(delta: float) -> void:
+	_until_alert = maxf(0.0, _until_alert - delta)
+	if _waiting_alert != &"" and _until_alert == 0.0:
+		Sound.play(_waiting_alert)
+		_waiting_alert = &""
+		_until_alert = ALERT_GAP_S
 
 
 func _play_thunder(rain: float, rate: float, delta: float) -> void:
@@ -120,7 +148,7 @@ func _play_changes(car: Dictionary, before: Dictionary, own: bool, rate: float, 
 		elif before["status"] == "pit_box":
 			Sound.play(&"pit_release")
 		elif status == "out":
-			Sound.play(&"alert_danger")
+			_alert(&"alert_danger")
 	var moved := int(before["position"]) - int(car["position"])
 	if own and moved != 0 and phase == "racing" and status == "racing" and rate < CALM_RATE \
 			and _since_place > PLACE_GAP_S:
@@ -138,7 +166,7 @@ func _play_race_changes(state: Dictionary, first: bool) -> void:
 	_phase = phase
 	var raining := float(state["rain"]) > RAIN_STARTS
 	if raining and not _raining and not first:
-		Sound.play(&"alert_warning")
+		_alert(&"alert_warning")
 	_raining = raining
 	var best := INF
 	var holder := ""
