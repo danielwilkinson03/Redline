@@ -18,6 +18,9 @@ const MAX_SET_ASIDE := 4
 var _root: String
 ## {path: sequence} for each slot already looked at, so saving mid-race doesn't reread every copy.
 var _known := {}
+## The write still going on in the background, or -1. Everything public waits for it first.
+var _task := -1
+var _late_error := OK
 
 
 func _init(root := "user://saves") -> void:
@@ -25,6 +28,7 @@ func _init(root := "user://saves") -> void:
 
 
 func slots() -> Array[String]:
+	wait()
 	var found: Array[String] = []
 	if DirAccess.dir_exists_absolute(_root):
 		for slot in DirAccess.get_directories_at(_root):
@@ -35,11 +39,13 @@ func slots() -> Array[String]:
 
 ## True if the slot holds any save file, even a damaged one.
 func exists(slot: String) -> bool:
+	wait()
 	return _paths(slot).any(func(path: String) -> bool: return FileAccess.file_exists(path))
 
 
 ## Every readable copy, newest first: {path, sequence, content}.
 func read_all(slot: String) -> Array:
+	wait()
 	var copies := []
 	for path: String in _paths(slot):
 		var copy := _read(path)
@@ -55,12 +61,35 @@ func is_week_copy(path: String) -> bool:
 
 ## True if a recent save exists but can't be read, so newer progress may have been lost.
 func has_damaged(slot: String) -> bool:
+	wait()
 	return _paths(slot, "live").any(func(path: String) -> bool:
 		return FileAccess.file_exists(path) and _read(path).is_empty())
 
 
 ## Returns OK only after reading the file back and finding it complete.
 func write(slot: String, kind: String, content: Dictionary) -> Error:
+	wait()
+	return _write(slot, kind, content)
+
+
+## Writes in the background, so a race on screen never stutters. The content must not change
+## afterwards. Call wait() to learn how it went.
+func write_later(slot: String, kind: String, content: Dictionary) -> void:
+	wait()
+	_task = WorkerThreadPool.add_task(func() -> void: _late_error = _write(slot, kind, content))
+
+
+## Finishes any background write. Returns how it went, once: a failure is not told again.
+func wait() -> Error:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	var error := _late_error
+	_late_error = OK
+	return error
+
+
+func _write(slot: String, kind: String, content: Dictionary) -> Error:
 	var folder := _root.path_join(slot)
 	var made := DirAccess.make_dir_recursive_absolute(folder)
 	if made != OK:
@@ -104,6 +133,7 @@ func set_aside(slot: String, path: String) -> void:
 
 ## Copies a save out of reach of future writes. Returns true if a copy exists afterwards.
 func keep_copy(slot: String, path: String) -> bool:
+	wait()
 	var bytes := FileAccess.get_file_as_bytes(path)
 	for i in MAX_SET_ASIDE:
 		var kept := _root.path_join(slot).path_join("unused_%d.sav" % i)
@@ -116,6 +146,7 @@ func keep_copy(slot: String, path: String) -> bool:
 
 ## Erases a career for good. Only call this when the player has confirmed it.
 func erase(slot: String) -> void:
+	wait()
 	_known.erase(slot)
 	var folder := _root.path_join(slot)
 	if not DirAccess.dir_exists_absolute(folder):
@@ -127,6 +158,7 @@ func erase(slot: String) -> void:
 
 ## Gives a slot a new name. The new name must be unused.
 func move(from: String, to: String) -> Error:
+	wait()
 	_known.erase(from)
 	_known.erase(to)
 	DirAccess.remove_absolute(_root.path_join(to))  # Only succeeds on an empty folder.
