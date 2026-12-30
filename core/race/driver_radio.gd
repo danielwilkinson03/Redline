@@ -51,7 +51,8 @@ static func think(sim: RaceSim, car: Car) -> void:
 	if not car.ask.is_empty() or sim.safety_car or sim.flag_time >= 0.0:
 		return
 	if car.pit_tire < 0:
-		if car.asked_tires != car.stops and laps_left > 2.0 and sim._can_still_pit(car) and feel(sim, car) >= FEELS_DONE:
+		if car.asked_tires != car.stops and laps_left > 2.0 and sim._can_still_pit(car) and feel(sim, car) >= FEELS_DONE \
+				and _worth_a_stop(sim, car):
 			car.asked_tires = car.stops
 			_claim(sim, car, "tires", car.wear >= NEARLY_DONE)
 	elif car.asked_stay != car.stops and sim.rain <= 0.03 and sim.wetness < 0.15 and (car.pit_tire == Rules.Tire.WET) == (car.tire == Rules.Tire.WET) \
@@ -60,6 +61,15 @@ static func think(sim: RaceSim, car: Car) -> void:
 		if feel(sim, car) + more <= FEELS_GOOD:
 			car.asked_stay = car.stops
 			_claim(sim, car, "stay", car.wear + more <= STILL_GOOD)
+
+
+## Whether new tires now would win back what the stop costs, if the old ones are as worn as they feel.
+## A driver who asked without weighing that up would talk the player into losing places.
+static func _worth_a_stop(sim: RaceSim, car: Car) -> bool:
+	var cost := sim.pit_loss + Rules.TRAFFIC_S
+	var best := RacePlanner.best_from_here(sim.track, car.tire, feel(sim, car), car.wear_factor, sim.wetness,
+		sim.laps - car.laps_done, cost, cost)
+	return best["stint"] == 1
 
 
 static func _claim(sim: RaceSim, car: Car, kind: String, right: bool) -> void:

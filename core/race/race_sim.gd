@@ -577,14 +577,16 @@ func _last_pit_lap(car: Car) -> int:
 	return floori(car.pit_from / track.length) + 1
 
 
-## A stop the player called takes the place of one planned for the next lap or two.
+## A stop the player called takes the place of one planned for the next lap or two, or for before
+## the new tires are half worn: stopping again so soon only loses places.
 func _drop_replaced_stops(car: Car) -> void:
 	if car.pit_planned:
 		return
 	var made := _last_pit_lap(car)
+	var replaced_to := made + maxi(2, floori(0.5 / _wear_per_lap(car)))
 	var kept: Array[Dictionary] = []
 	for stop in car.plan:
-		if stop["lap"] > made and stop["lap"] <= made + 2:
+		if stop["lap"] > made and stop["lap"] <= replaced_to:
 			_log("plan_dropped", car.index, -1, "call", stop.duplicate())
 		else:
 			kept.append(stop)
