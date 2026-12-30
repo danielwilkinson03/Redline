@@ -9,3 +9,5 @@
 /build/
 *.apk
 *.p12
+# Python cache
+__pycache__/
