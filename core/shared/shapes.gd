@@ -31,7 +31,7 @@ const SHAPES := {
 	},
 	"race_setup": {
 		"race_id": "text", "series_id": "text", "seed": "whole", "laps": "whole",
-		"rules": "dict", "player_team_id": "text", "track": "track", "entries": "[entry]",
+		"rules": "dict", "player_team_id": "text", "track": "track", "entries": "[entry]", "event?": "text",
 	},
 	"command": {
 		"type": "pace|pit|cancel_pit|order|answer|send|cancel_lap|auto", "car_id": "text", "value?": "text",

@@ -10,6 +10,8 @@ const POINTS := 7
 ## Two cars sent at the same moment would spoil each other's lap.
 const APART_S := 9.0
 
+const GRID_WORDS := {"weakest_first": "No qualifying: the strongest cars on paper start last.", "drawn": "No qualifying: these places were drawn at random."}
+
 var _setup: Dictionary
 
 
@@ -22,6 +24,13 @@ func get_data() -> Dictionary:
 		_finish(session.live)
 	if _setup.is_empty():
 		_setup = session.career.race_setup(session.team)
+	if _grid_is_set() and not session.career.weekend.has("grid"):
+		# Kept from here on, so a part fitted later can't move anyone.
+		var places := {}
+		for entry: Dictionary in _setup["entries"]:
+			places[entry["car_id"]] = entry["grid"]
+		session.career.set_grid(places)
+		app.game.save()
 	if session.career.weekend.has("grid"):
 		return _results()
 	return _choices()
@@ -36,6 +45,11 @@ func on_action(name: String, payload: Dictionary) -> bool:
 			app.refresh.call_deferred()
 			return true
 	return false
+
+
+## Some special events have no qualifying.
+func _grid_is_set() -> bool:
+	return SpecialEvents.find(_setup.get("event", "")).has("grid")
 
 
 func _run(windows: Dictionary) -> void:
@@ -134,9 +148,9 @@ func _results() -> Dictionary:
 		if entry["is_player"]:
 			mine.append([RaceWeekend.surname(entry["driver"]["name"]), int(grid[entry["car_id"]]), row])
 	return {
-		"phase": "results",
+		"phase": "results", "title": "The grid" if _grid_is_set() else "Qualifying",
 		"result_headline": "%s starts %s" % [mine[0][0], Look.ordinal(mine[0][1])],
-		"result_note": " ".join(mine.map(func(m: Array) -> String: return _why(m, detail["rained"], m == mine[0]))),
+		"result_note": GRID_WORDS[SpecialEvents.find(_setup["event"])["grid"]] if _grid_is_set() else " ".join(mine.map(func(m: Array) -> String: return _why(m, detail["rained"], m == mine[0]))),
 		"results": rows,
 	}
 

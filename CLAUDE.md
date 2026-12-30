@@ -5,11 +5,13 @@ Built with Godot 4.7.2 and GDScript. `tools/godot.sh` pins the version and downl
 ## Commands
 - Test, before every commit: `tools/test.sh`. Add a word to run only matching files, such as `tools/test.sh race`.
 - See it working: `tools/shots.sh`, then open the pictures in `shots/`. It photographs each scene in `tests/screens` at 1280 x 2856 px. Add a word to take only matching ones. Needs `sudo apt-get install -y xvfb mesa-vulkan-drivers`.
+- Play the real game step by step, reading and touching each screen: `tools/play.sh`. Run it alone to list the steps. Needs the same install as the pictures.
 - Rebuild 3D models: `tools/blender/build.sh`, or `tools/blender/build.sh track <id>` after a track's shape changes. Needs Python 3.13.
 - Build the phone download: `android/build_apk.sh`, which makes `build/Redline.apk`. Without the real key it is only a test build.
 - Rebuild sounds after changing a script in `assets/audio/scripts`: `python3 assets/audio/scripts/build.py [engines] [effects] [music]`, then `python3 assets/audio/scripts/check.py`. Needs `pip install -r assets/audio/scripts/requirements.txt` and ffmpeg. Never edit the sound files by hand.
 - Change a track: edit `tools/world/track_specs.py`, then run `python3 tools/world/build_tracks.py`. Never edit `data/tracks` by hand.
 - Check race balance after changing `core/race` numbers or track data: `tools/godot.sh --headless --script res://tools/race/balance.gd -- 10 cinder_quay` (races, then track names; every track if none). Set `ONLY=overview`, `plans`, `calls`, `setup` or `qualifying` for one part.
+- Check what special events pay after changing them, prizes or race balance: run `tools/race/events.gd` the same way (races, then event ids).
 - Check the engineer's forecasts and the debrief after changing `core/race` or `core/insight`: run `tools/insight/check_forecasts.gd` and `tools/insight/check_debriefs.gd` the same way. The top of each says how.
 - Anything else in Godot: `tools/godot.sh <arguments>`
 

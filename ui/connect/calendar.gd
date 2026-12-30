@@ -17,8 +17,27 @@ func get_data() -> Dictionary:
 		elif race.race_id == next:
 			line.state = "next"
 			line.result = "Next"
+		line.week = race.week
 		rounds.append(line)
+	for planned: Dictionary in career.planned_events():
+		rounds.append(_event(career, planned))
+	rounds.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.week < b.week)
 	return {"title": app.game.series_name(), "rounds": rounds, "rules": _rules(career)}
+
+
+func _event(career: Career, planned: Dictionary) -> Dictionary:
+	var event := SpecialEvents.find(planned.id)
+	var track: Dictionary = app.game.track(planned.track_id)
+	var line := {"name": event.title, "points": track.get("points", []), "state": "done" if planned.week < career.week else "later",
+		"note": "Optional event, week %d, at %s. %s" % [planned.week, track.get("name", ""), event.twist],
+		"week": planned.week, "event": true, "open": career.open_event().get("race_id", "") == planned.race_id}
+	for past: Dictionary in career.event_log:
+		if past.race_id == planned.race_id:
+			line.state = "done"
+			line.result = Look.ordinal(int(past.places[0])) if int(past.places[0]) > 0 else "Out"
+	if career.event.get("race_id", "") == planned.race_id:
+		line.result = "Entered"
+	return line
 
 
 func _rules(career: Career) -> Array:
