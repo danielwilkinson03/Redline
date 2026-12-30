@@ -103,7 +103,7 @@ TRACKS = [
          c(260, -170, 15, "Noodle Bar", 1), c(260, -350, 18, "Tram Stop", 0), c(0, -350, 18, "Last Lantern", 0)],
         overtaking=[(1, 200, 10, 0.2), (7, 260, 10, 0.12)],
         pit=pit("right", 215, 125, 60), rotate=-12, line=175, scale=0.64, width=10.5,
-        demands=dict(tire_wear=0.75, tire_warmup=1.15, cooling=1.15, dirty_air=1.35, power=0.35),
+        demands=dict(tire_wear=0.95, tire_warmup=1.15, cooling=1.15, dirty_air=1.35, power=0.35),
         safety_car=0.5, surface=dict(grip=0.94, evolution=1.5, wet_grip=0.9, drying_rate=0.9),
         weather=weather(19, 27, 0.2, 0.3, 0.2, 0.6),
         setting="dense old city strung with lanterns", palette=["#150F1E", "#3A2340", "#E8452F", "#FFB347", "#F7E3B5"],
@@ -306,7 +306,7 @@ TRACKS = [
         setting="neon seafront", palette=["#0A1030", "#1F3C88", "#21D4FD", "#FF4F9A", "#FFE66D"],
         marks=[("Big wheel", 0.25, "left", 90), ("Pier", 0.98, "left", 90)]),
     track(
-        "aurel_crown", "Aurel Crown", "Aurel", ["world_title"], 8,
+        "aurel_crown", "Aurel Crown", "Aurel", ["world_title"], 9,
         "The final. A long lap over five hills around the capital, starting at dusk and ending in the dark.",
         "Few laps, big consequences",
         "The lap is so long that a stop one lap late costs a fortune, and rain can hit before you get back "

@@ -204,7 +204,7 @@
     ]
   },
   "demands": {
-    "tire_wear": 0.75,
+    "tire_wear": 0.95,
     "tire_warmup": 1.15,
     "fuel_use": 1.0,
     "cooling": 1.15,
