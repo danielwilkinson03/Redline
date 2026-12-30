@@ -14,6 +14,7 @@ const DT := 0.25
 const SALT := 0x51a1  # so qualifying luck and weather differ from the race's
 const SESSION_LAPS := 6.0
 const GREEN_TRACK_LOSS := 1.6  # how much slower the track is at the start of the session, in percent
+const TRAFFIC_LOSS := 0.042  # most speed lost right behind another car
 const SLOW_LAP := 0.78
 const PHASES: Array[String] = ["garage", "out_lap", "flying", "in_lap", "done"]
 enum Phase { GARAGE, OUT_LAP, FLYING, IN_LAP, DONE }
@@ -85,7 +86,9 @@ func _out_lap_m() -> float:
 ## When a computer-run team means to go. Most like the faster track late on; cautious ones go early.
 func _planned_time(i: int) -> float:
 	var gamble := float((_fixed[i]["habits"] as Dictionary).get("rain_gamble", 0.5))
-	var share := 0.25 + 0.5 * gamble + 0.45 * (Rolls.unit(session_seed, Rolls.Stream.QUALI, i) - 0.35)
+	# Taking the better of two draws crowds the end of the session, when the track is quickest.
+	var draw := maxf(Rolls.unit(session_seed, Rolls.Stream.QUALI, i), Rolls.unit(session_seed, Rolls.Stream.QUALI, i, 9))
+	var share := 0.42 + 0.3 * gamble + 0.55 * (draw - 0.2)
 	return clampf(share, 0.02, 0.98) * last_call
 
 
@@ -189,7 +192,7 @@ func _speed(i: int) -> float:
 	if car["delay"] > 0.0:
 		car["delay"] = maxf(0.0, car["delay"] - DT * 0.5)
 		free *= 0.5
-	# Cars on slow laps move over, but still spoil the air and the line.
+	# Any car just ahead spoils the air and the line.
 	var worst := 0.0
 	for j in _cars.size():
 		var other := _cars[j]
@@ -198,9 +201,9 @@ func _speed(i: int) -> float:
 		var gap := fposmod(other["dist"] - car["dist"], track.length)
 		var reach: float = car["speed"] * 1.6
 		if gap < reach:
-			worst = maxf(worst, (1.0 if other["phase"] == Phase.FLYING else 1.8) * (1.0 - gap / reach))
-	car["traffic"] += worst * 0.02 * track.dirty_air * DT
-	return minf(free * (1.0 - worst * 0.02 * track.dirty_air), car["speed"] + 27.0 * DT)
+			worst = maxf(worst, 1.0 - gap / reach)
+	car["traffic"] += worst * TRAFFIC_LOSS * track.dirty_air * DT
+	return minf(free * (1.0 - worst * TRAFFIC_LOSS * track.dirty_air), car["speed"] + 27.0 * DT)
 
 
 func _loss(i: int) -> float:
