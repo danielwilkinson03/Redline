@@ -8,6 +8,7 @@ class_name Tips
 ## - point: names of the buttons to mark, matched by how they begin
 ## - done: what the player does that settles it: an action, or "command pace" for one kind
 ## - tap: true if pressing any marked button settles it, even the one already chosen
+## - scroll: false to leave the page at the top, when there is something to read first
 ## - options: [{screen, title}], places to go from the card
 ## - stays: true if leaving the screen doesn't count as dealing with it
 
@@ -109,8 +110,11 @@ static func _drivers(app: UiApp) -> Dictionary:
 static func _prep(s: UiScreen) -> Dictionary:
 	match s._step:
 		"track":
-			return {"id": "prep_track", "title": "Every track sets a puzzle",
-				"text": "Read what makes this one tricky, then check the chance of rain. Your choices on the next steps are your answer."}
+			if s.data.practice.done:
+				return {}
+			return {"id": "prep_track", "title": "Every track sets a puzzle", "done": ["practice"], "scroll": false,
+				"point": s.data.practice.options.map(func(o: Dictionary) -> String: return o.title),
+				"text": "Read what makes this one tricky and check the chance of rain. Then, further down, pick the one thing you most want to know more about."}
 		"cars":
 			return {"id": "prep_tires", "title": "Fast now, or lasting longer?", "point": ["Sprint", "Steady"],
 				"text": "Sprint tires are quickest but wear out first. Steady tires last about half as long again. Choose for each car. They need not match."}

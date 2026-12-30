@@ -7,6 +7,8 @@ func test_the_cards_lead_through_the_first_race() -> void:
 	await _to_the_race_week()
 	_app.go("prep")
 	check_equal(_tip(), "prep_track")
+	await _press("Tires")
+	check_equal(_tip(), "", "the card stayed after practice was chosen")
 	await _press("Set up the cars")
 	_look()
 	check_equal(_tip(), "prep_tires")

@@ -197,7 +197,7 @@ func _marked_pressed() -> void:
 func _bring_into_view() -> void:
 	for i in 2:
 		await get_tree().process_frame
-	if _tip.is_empty() or not is_instance_valid(app.screen) or not is_instance_valid(app.screen._scroll):
+	if not _tip.get("scroll", true) or _tip.is_empty() or not is_instance_valid(app.screen) or not is_instance_valid(app.screen._scroll):
 		return
 	_find_targets()
 	for b: Button in [_targets.back(), _targets.front()] if not _targets.is_empty() else []:
