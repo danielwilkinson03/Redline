@@ -8,6 +8,17 @@ var trim := Look.LIMIT
 var pattern := 0
 
 
+## The same driver always gets the same helmet, on every screen and in every career.
+static func look_for(driver_id: String) -> Dictionary:
+	var n := absi(driver_id.hash())
+	var count := Look.HELMETS.size()
+	var shell_at := n % count
+	@warning_ignore("integer_division")
+	var trim_at := (shell_at + 1 + (n / count) % (count - 1)) % count
+	@warning_ignore("integer_division")
+	return {"shell": Look.HELMETS[shell_at], "trim": Look.HELMETS[trim_at], "pattern": (n / 97) % 5}
+
+
 static func make(look: Dictionary, px := 200) -> Helmet:
 	var h := Helmet.new()
 	h.shell = Look.col(look.get("shell"), Look.CREAM)

@@ -1,45 +1,53 @@
 extends UiScreen
 ## Home base: four buildings, one builder. Pick what to expand next.
 
-const TEAM_TABS := [{"id": "staff", "title": "Staff"}, {"id": "base", "title": "Home base"}, {"id": "sponsors", "title": "Sponsors"}]
-
 var _pick := ""
 
 
 func build() -> void:
-	header("Team", false, Ui.text(Look.money(data.money), "num", Look.CREAM, false))
-	var t := Tabs.make(TEAM_TABS, "base")
-	t.picked.connect(go)
-	fixed(t)
+	team_header("base")
 	var p := page(36)
-	if data.get("building") != null:
+	var busy: bool = data.get("building") != null
+	if busy:
 		p.add_child(Ui.panel(Ui.col([
 			Ui.fact("Expanding: " + data.building.title, data.building.when),
 			TickGauge.make(data.building.progress),
 		], 16)))
+	var chosen := {}
 	for b: Dictionary in data.buildings:
 		var on: bool = b.id == _pick
+		if on:
+			chosen = b
 		var soft := Look.CREAM if on else Look.MUTED
-		var poor: bool = b.cost > data.money
 		var full: bool = b.level >= b.max_level
-		var inside := Ui.row([Ui.icon(b.icon, 130), Ui.col([
+		var poor: bool = not full and b.cost > data.money
+		var lines := Ui.col([
 			Ui.row([Ui.text(b.title, "head"), Ui.text("Level %d" % b.level, "strong", Look.CREAM, false)]),
 			Ui.text(b.now, "body", soft),
-			Ui.text("Fully expanded" if full else "Next: %s %s, %s%s" % [b.next, Look.money(b.cost), b.time, ". Too expensive right now." if poor else "."], "body"),
-		], 8)], 36)
-		var tap := Tap.make(inside, "chosen" if on else "plain", b.title)
-		tap.set_enabled(not full and not poor)
+			Ui.text("Fully expanded." if full else "%s, %s%s" % [Look.money(b.cost), b.time, ". Too expensive right now." if poor else "."], "body"),
+		], 8)
+		if on:
+			for c: Array in b.changes:
+				lines.add_child(Ui.shift(c[0], c[1], c[2], c[3]))
+		var tap := Tap.make(Ui.row([Ui.icon(b.icon, 130), lines], 36), "chosen" if on else "plain", b.title)
+		tap.set_enabled(not full)
 		p.add_child(tap.then(func() -> void:
 			_pick = "" if _pick == b.id else str(b.id)
 			refresh()))
-	var busy: bool = data.get("building") != null
-	var word := "Builders are busy" if busy else ("Choose a building" if _pick == "" else "Expand")
-	var ready_to: bool = _pick != "" and not busy
-	footer([Tap.words(word, "main" if ready_to else "plain").set_enabled(ready_to).then(_expand)])
+	var word := "Choose a building"
+	var ready_to := false
+	var under: Array = []
+	if not chosen.is_empty():
+		ready_to = not busy and chosen.cost <= data.money
+		word = "Expand for %s" % Look.money(chosen.cost)
+		if not ready_to:
+			word = "Builders are busy" if busy else "Too expensive right now"
+		under.append(money_effect(chosen.effect))
+	under.append(Tap.words(word, "main" if ready_to else "plain").set_enabled(ready_to).then(_expand))
+	footer(under)
 
 
 func _expand() -> void:
 	var id := _pick
 	_pick = ""  # So a second tap cannot pay twice.
-	act("expand_building", {"id": id})
-	refresh()
+	decide("expand_building", {"id": id})

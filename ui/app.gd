@@ -11,6 +11,7 @@ const SCREENS := {
 	"staff": "team",
 	"base": "team",
 	"sponsors": "team",
+	"money": "team",
 	"calendar": "season",
 	"standings": "season",
 	"prep": "",
@@ -27,7 +28,11 @@ const SCREENS := {
 const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "debrief": "", "season_end": ""}
 
 ## Sounds for decisions that spend money or start work, in place of the button's own.
-const ACTION_SOUNDS := {"sign_sponsor": "ui_money", "hire_staff": "ui_money", "build_part": "ui_upgrade", "expand_building": "ui_upgrade"}
+const ACTION_SOUNDS := {
+	"sign_sponsor": "ui_money", "hire_staff": "ui_money", "renew_staff": "ui_money", "make_offer": "ui_money",
+	"release_driver": "ui_money", "join_academy": "ui_money", "take_loan": "ui_money",
+	"build_part": "ui_upgrade", "expand_building": "ui_upgrade", "fit_part": "ui_upgrade",
+}
 
 var game: UiGame
 var current := ""
