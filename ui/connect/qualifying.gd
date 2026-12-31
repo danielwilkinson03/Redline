@@ -63,6 +63,9 @@ func _run(windows: Dictionary) -> void:
 
 
 func _finish(sim: QualifyingSim) -> void:
+	# After a session left partway, the engineer uses whatever attempts the player's cars have.
+	for entry: Dictionary in RaceWeekend.mine(sim.setup):
+		sim.command({"type": "auto", "car_id": entry["car_id"], "value": "on"})
 	sim.run_to_end()
 	var result: Dictionary = app.game.session.finish_live()["result"]
 	app.game.session.career.weekend["qualifying"] = {"rows": result["classification"],

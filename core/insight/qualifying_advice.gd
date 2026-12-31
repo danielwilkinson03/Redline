@@ -73,7 +73,13 @@ static func compare(sim: QualifyingSim, car_id: String, a: int, b: int) -> Dicti
 	if one["pace"] != two["pace"]:
 		var harder := Rules.PACES.find(one["pace"]) > Rules.PACES.find(two["pace"])
 		reasons.append({"id": "pace", "helped": "a" if harder else "b", "text": "One lap was pushed harder"})
-	_weigh(reasons, "wetness", one["wetness"] - two["wetness"], WETNESS, "One lap had a wetter track")
+	if absf(one["wetness"] - two["wetness"]) >= WETNESS:
+		var helped := ""
+		if one["tire"] == two["tire"]:
+			# Wet tires can be quicker on a wetter track, so judge by what the water did to these tires.
+			var tire := Rules.tire_index(one["tire"])
+			helped = "b" if Rules.surface_loss(tire, one["wetness"], sim.track.wet_grip) > Rules.surface_loss(tire, two["wetness"], sim.track.wet_grip) else "a"
+		reasons.append({"id": "wetness", "helped": helped, "text": "One lap had a wetter track"})
 	_weigh(reasons, "track", sim.green_loss(one["at"]) - sim.green_loss(two["at"]), TRACK_LOSS, "The track had more grip for the later lap")
 	_weigh(reasons, "traffic", one["traffic"] - two["traffic"], SECONDS, "One lap lost more time in traffic")
 	_weigh(reasons, "mistake", one["mistake"] - two["mistake"], SECONDS, "One lap had a mistake")

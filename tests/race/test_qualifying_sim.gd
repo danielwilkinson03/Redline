@@ -240,6 +240,22 @@ func test_cars_never_jump_sideways() -> void:
 	check_between(worst, 0.001, 0.05)
 
 
+func test_the_flag_is_always_announced() -> void:
+	# The time runs out with the only car in the garage and attempts unused.
+	var sim := _alone("kestrel_downs")
+	_send(sim)
+	sim.run_to_end()
+	check_equal(sim.events.filter(func(e: Dictionary) -> bool: return e["type"] == "flag").size(), 1)
+	check_equal(_car(sim)["phase"], "garage")
+
+
+func test_no_fuel_for_a_lap_that_cannot_be_started() -> void:
+	var sim := _alone("highglass_pass")
+	check_equal(QualifyingAdvice.run(sim, "t1_1")["laps"], 2)
+	sim.advance(sim.last_call - 1.0)
+	check_equal(QualifyingAdvice.run(sim, "t1_1")["laps"], 1)
+
+
 func test_cars_never_leave_the_garage_in_a_pile() -> void:
 	for case: Array in [[5, "highglass_pass", 0.0], [5, "mirewater", 1.0], [3, "cinder_quay", 1.0]]:
 		var setup := Field.setup(case[0], case[1])
@@ -316,6 +332,8 @@ func test_a_session_from_version_1_carries_on() -> void:
 	check_equal(_car(sim, "t2_2")["attempts_left"], 2)
 	check_equal(_car(sim)["attempts_left"], 3)
 	check_equal(saved["cars"][3]["time"], 33.03, "the save itself was changed")
+	for car in sim._cars:
+		check(car["phase"] != 0 or car["go_at"] >= sim.t or car["runs"] == 0, "its next run is planned afresh")
 	sim.run_to_end()
 	for row: Dictionary in sim.result()["classification"]:
 		check(row["time"] > 20.0 and row["time"] < 60.0, "%s has time %.1f" % [row["car_id"], row["time"]])

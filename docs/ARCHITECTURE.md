@@ -137,7 +137,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 | `sent_out` | Qualifying. Data: `tire`, `laps`. Reason: `call`, `plan`, `rain` or `last_call` |
 | `flying_lap` | Qualifying. A timed lap begins. Data: `lap` of `laps` in this run |
 | `lap_set` | Qualifying. Data: `time`, `position`, and `improved` if it is the car's best |
-| `lap_cancelled`, `back_in`, `flag` | Qualifying. The car gave up its run (reason `call` or `mistake`), is in the garage, or the time is up and only laps already begun count |
+| `lap_cancelled`, `back_in`, `flag` | Qualifying. The car gave up its run (reason `call` or `mistake`), is in the garage, or the time is up and only laps already begun count. No `flag` if every car used its attempts first |
 
 ### race_result
 `race_id, track_id, classification, pole_driver_id, fastest_lap_driver_id, events, lap_log, weather, wet?`
