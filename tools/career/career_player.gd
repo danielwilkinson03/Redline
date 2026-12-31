@@ -317,7 +317,7 @@ func _race() -> void:
 	var ranked := entries.duplicate()
 	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["rating"] > b["rating"])
 	for i in ranked.size():
-		if ranked[i]["car_id"] in mine:
+		if ranked[i]["car_id"] in mine and special.is_empty():
 			_season["expected"].append(i + 1)
 	var rows: Array
 	if quick:

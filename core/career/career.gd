@@ -318,7 +318,7 @@ func take_over(team_id: String, team: Object) -> Array:
 	weekend = {}
 	event = {}
 	stints.append({"team_id": team_id, "from_season": season, "from_week": week})
-	events.append(_event("team_taken_over", team_id, "You take charge of %s in the %s." % [
+	events.append(_event("team_taken_over", team_id, "You take charge of %s in the %s. Fans, sponsors and banks remember how your last job ended, so the team is less popular and can't borrow for now." % [
 		_name(team_id, team), SeasonFormat.SERIES_NAMES[player_series()]], {"old_team_id": old_team_id}))
 	phase = MANAGE
 	events.append_array(_settle(team))

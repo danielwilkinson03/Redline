@@ -47,13 +47,16 @@ func test_the_world_stays_healthy_for_twelve_seasons() -> void:
 ## Doing nothing should hurt but not kill in one season; good management should do clearly better.
 func test_choices_matter() -> void:
 	var places := {"idle": [], "managed": []}
-	for world_seed in [21, 22, 23]:
+	for world_seed in range(21, 27):
 		for style: String in places:
 			var p := SeasonPlayer.new(world_seed)
 			var me: String = p.w.ranked_teams("low")[5]
 			p.w.set_player_team(me)
 			if style == "managed":
-				p.manager = func(w: TeamWorld, _week: int) -> void: TeamAI.run_week(w, w.team(me))
+				# Small computer teams play safe, so this one also spends more on its car than they would.
+				p.manager = func(w: TeamWorld, _week: int) -> void:
+					TeamAI.run_week(w, w.team(me))
+					w.set_budget(me, TeamBalance.round_money(DepartmentRules.usual_budget(w.team(me).tier) * 1.1), DepartmentRules.even_split())
 			p.play_season()
 			check(not p.w.is_broke(me), "%s team went broke in one season" % style)
 			var second := p.play_season()

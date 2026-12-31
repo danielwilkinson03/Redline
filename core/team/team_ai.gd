@@ -55,8 +55,8 @@ static func _staff(w: TeamWorld, team: Dictionary) -> void:
 
 
 ## Once a month: spend what the season can carry, mostly where there is most to find.
-static func _budget(w: TeamWorld, team: Dictionary) -> void:
-	if w.week() > 1 and not MoneyRules.is_month_end(w, w.week()):
+static func _budget(w: TeamWorld, team: Dictionary, at_once := false) -> void:
+	if not at_once and w.week() > 1 and not MoneyRules.is_month_end(w, w.week()):
 		return
 	var months_left := maxf(0.5, float(w.season_weeks() - w.week()) * TeamBalance.MONTHS / w.season_weeks())
 	# Money already counted for the departments is there to spend again.
@@ -151,8 +151,8 @@ static func _sign_now(w: TeamWorld, team: Dictionary) -> void:
 	if w.week() > SIGNING_WEEKS or team.tier == 1:
 		return
 	var found := best_signing(w, team, signing_money(w, team), SIGNING_GAIN)
-	if not found.is_empty():
-		DriverMarket.make_offer(w, team, found.driver_id, found.offer)
+	if not found.is_empty() and DriverMarket.make_offer(w, team, found.driver_id, found.offer).ok:
+		_budget(w, team, true)
 
 
 static func _drivers(w: TeamWorld, team: Dictionary) -> void:

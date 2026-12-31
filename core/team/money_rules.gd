@@ -125,11 +125,19 @@ static func loan_terms(w: TeamWorld, team: Dictionary) -> Dictionary:
 	return {"amount": amount, "owed": owed, "weekly": int(ceil(owed / float(w.season_weeks())))}
 
 
-static func take_loan(w: TeamWorld, team: Dictionary) -> Dictionary:
+## Why the bank won't lend to this team now, or "".
+static func loan_refusal(w: TeamWorld, team: Dictionary) -> String:
 	if team.loan > 0:
-		return w.refuse("Pay off the current loan first.")
+		return "Pay off the current loan first."
 	if w.state.season <= int(team.get("no_loan_until", 0)):
-		return w.refuse("After your last team ran out of money, no bank will lend to you before season %d." % (team.no_loan_until + 1))
+		return "After your last team ran out of money, no bank will lend to you before season %d." % (team.no_loan_until + 1)
+	return ""
+
+
+static func take_loan(w: TeamWorld, team: Dictionary) -> Dictionary:
+	var refusal := loan_refusal(w, team)
+	if refusal != "":
+		return w.refuse(refusal)
 	var terms := loan_terms(w, team)
 	team.loan = terms.owed
 	team.loan_weekly = terms.weekly

@@ -27,6 +27,9 @@ func build() -> void:
 		p.add_child(card(emblem("money"), {"name": "The bank", "title": "Being repaid", "rows": [Ui.text("You can borrow again once it is paid off.", "body")],
 			"facts": [["Still to repay", Look.money(l.owed)], ["Taken each week", Look.money(l.weekly)]]}))
 		return
+	if l.get("refusal", "") != "":
+		p.add_child(card(emblem("money"), {"name": "The bank", "title": "No loans for now", "rows": [Ui.text(l.refusal, "body")]}))
+		return
 	p.add_child(card(emblem("money"), {"name": "The bank", "title": "Money now, repaid each week",
 		"rows": [Ui.fact("Borrow", Look.money(l.amount)), Ui.fact("Repay in all", Look.money(l.repay))],
 		"facts": [["Taken each week", Look.money(l.weekly)]], "buttons": [button("Borrow", Look.money(l.amount), _ask)]}))

@@ -34,7 +34,8 @@ func get_data() -> Dictionary:
 		"warning": _warning(t), "monthly": monthly, "monthly_total": month.profit,
 		"month_note": "The month is settled in %s." % count(month.weeks_left, "week") if month.weeks_left > 0 else "This season's last month is settled.",
 		"season": season, "season_total": total,
-		"loan": {"owed": t.loan, "weekly": t.loan_weekly if t.loan > 0 else terms.weekly, "amount": terms.amount, "repay": terms.owed, "effect": terms},
+		"loan": {"owed": t.loan, "weekly": t.loan_weekly if t.loan > 0 else terms.weekly, "amount": terms.amount, "repay": terms.owed, "effect": terms,
+			"refusal": MoneyRules.loan_refusal(world(), t)},
 	}
 
 

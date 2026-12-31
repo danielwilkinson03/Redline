@@ -205,6 +205,7 @@ func test_going_broke_costs_trust_and_credit_for_a_while() -> void:
 	check_near(w.team(next).popularity, liked - TeamBalance.NEW_JOB_DOUBT, 0.001)
 	check_equal(w.team(next).money, TeamBalance.money(TeamBalance.NEW_JOB_MONEY, 1), "not a fresh fortune")
 	check(not w.take_loan(next).ok, "a bank lent to someone who has just gone broke")
+	check(MoneyRules.loan_refusal(w, w.team(next)) != "", "the money screen would offer it anyway")
 	w = TeamWorld.from_dict(JSON.parse_string(JSON.stringify(w.to_dict())))
 	check_equal(w.validate(), [] as Array[String])
 	check(not w.take_loan(next).ok, "saving forgot it")
@@ -358,3 +359,12 @@ func test_a_relegated_team_starts_level_with_its_new_rivals() -> void:
 	check_equal(w.team_drivers(down).size(), 2, "an empty seat")
 	for d: Dictionary in w.team_drivers(down):
 		check(DriverMarket.above_team(w.team(down), DriverRules.overall(d.skills)) <= 20.0, "kept a driver far above the series")
+
+
+func test_a_harder_goal_never_asks_less() -> void:
+	for t: Dictionary in w.teams_in("low"):
+		for kind: String in ["both_finish", "qualify", "best_finish"]:
+			var asked := ["easy", "fair", "hard"].map(func(d: String) -> int: return SponsorRules.make_goal(w, t, kind, d).place)
+			check(asked[0] >= asked[1] and asked[1] >= asked[2], "%s %s" % [kind, asked])
+			if kind == "both_finish" and w.strength_rank(t.id) > 7:
+				check(asked[0] > asked[1] and asked[1] > asked[2], "%s pays more for the same goal" % kind)

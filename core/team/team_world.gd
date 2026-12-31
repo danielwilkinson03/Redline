@@ -440,7 +440,7 @@ func change_player_team(old_team_id: String, new_team_id: String) -> Array:
 	Dilemmas.new_season(self)
 	state.dilemma_week += state.week
 	state.posts = []
-	note("new_job", new_team_id, "You are now in charge of %s. Fans and sponsors will need convincing after how the last job ended." % team(new_team_id).name)
+	note("new_job", new_team_id, "You are now in charge of %s." % team(new_team_id).name)
 	return _take_events()
 
 

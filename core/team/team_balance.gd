@@ -40,7 +40,7 @@ const FINAL_PRIZE := 0.8
 const RUNNING_COST := 0.35
 const START_MONEY := 0.9
 ## Share of the money they could put into the car that computer teams do, by series. Small teams play safe.
-const AI_DRIVE := [0.0, 0.3, 0.65, 0.9]
+const AI_DRIVE := [0.0, 0.3, 0.35, 0.75]
 ## Going broke: the least money the player's next team has, and the popularity it loses by hiring them.
 const NEW_JOB_MONEY := 0.2
 const NEW_JOB_DOUBT := 12.0
