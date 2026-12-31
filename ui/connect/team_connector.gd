@@ -5,8 +5,7 @@ extends UiConnector
 ## player is told and what happens are worked out by the same code.
 
 const AREA_WORDS := {"power": "Power", "grip": "Grip", "cooling": "Cooling", "reliability": "Reliability"}
-const PART_NAMES := {"power": "Engine", "grip": "Wings and floor", "cooling": "Radiators", "reliability": "Gearbox"}
-const BUILDING_NAMES := {"workshop": "Workshop", "simulator": "Simulator", "test_lab": "Test lab", "academy": "Driver academy"}
+const BUILDING_NAMES := {"wind_tunnel": "Wind tunnel", "design_studio": "Design studio", "factory": "Factory", "simulator": "Simulator", "academy": "Driver academy"}
 
 
 func world() -> TeamWorld:
@@ -50,16 +49,15 @@ func effect(change := {}) -> Dictionary:
 	return WhatIf.money(world(), team(), change)
 
 
-## "Ready in 5 weeks, in time for Cinder Quay."
-func ready_words(weeks: int) -> String:
-	var c := career()
-	var words := "Ready in %s" % count(weeks, "week")
-	if c.phase == Career.SEASON_OVER:
-		return words + "."
-	for race: Dictionary in c.calendar[c.player_series()]:
-		if race.week >= c.week + weeks:
-			return "%s, in time for %s." % [words, app.game.track(race.track_id).get("name", "the next race")]
-	return words + ", after this season's last race."
+## Rows for what a department would add in a month at today's budget, before and after a change.
+func gain_rows(department: String, engineer: Dictionary, level: int) -> Array:
+	var t := team()
+	var weeks := float(world().season_weeks()) / TeamBalance.MONTHS
+	var money: float = t.budget * float(t.split[department]) / 100.0
+	var before := DepartmentRules.weekly_gains(world(), t, department, money)
+	var after := DepartmentRules.weekly_gains(world(), t, department, money, engineer, level)
+	return TeamBalance.DEPARTMENT_AREAS[department].map(func(area: String) -> Array:
+		return ["%s gained in a month" % AREA_WORDS[area], "%.2f" % (before[area] * weeks), "%.2f" % (after[area] * weeks), signf(after[area] - before[area])])
 
 
 static func count(n: int, thing: String) -> String:

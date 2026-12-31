@@ -22,7 +22,7 @@ data/  ->  core/  ->  view/ and ui/
 |---|---|
 | `core/race` | Race and qualifying simulation |
 | `core/insight` | Forecasts before and during a race, and the debrief and what-if replays after it |
-| `core/team` | Drivers, car development, staff, sponsors, money, home base |
+| `core/team` | Drivers, departments and the car, staff, sponsors, money, headquarters, popularity, dilemmas |
 | `core/career` | Calendar, points, promotion, rule changes, saved games |
 | `core/shared` | The shapes below, as checks (`shapes.gd`) |
 | `data`, `tools/world` | Teams, drivers, tracks and text, as JSON, and the script that makes them |
@@ -137,7 +137,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 | `sent_out` | Qualifying. Data: `tire`, `laps`. Reason: `call`, `plan`, `rain` or `last_call` |
 | `flying_lap` | Qualifying. A timed lap begins. Data: `lap` of `laps` in this run |
 | `lap_set` | Qualifying. Data: `time`, `position`, and `improved` if it is the car's best |
-| `lap_cancelled`, `back_in`, `flag` | Qualifying. The car gave up its run (reason `call` or `mistake`), is in the garage, or the time is up and only laps already begun count |
+| `lap_cancelled`, `back_in`, `flag` | Qualifying. The car gave up its run (reason `call` or `mistake`), is in the garage, or the time is up and only laps already begun count. No `flag` if every car used its attempts first |
 
 ### race_result
 `race_id, track_id, classification, pole_driver_id, fastest_lap_driver_id, events, lap_log, weather, wet?`
@@ -173,9 +173,20 @@ The engineer's suggestion has an error, larger for a weak engineer and smaller a
 - **Debrief:** `RaceDebrief.create(setup, result)`, with the exact setup the race started with, then `report()`. Each moment's `places` add up to the grid place minus the finish. "What if" answers re-run the race and take several seconds, so call `what_if.prepare()` and then `what_if.work_out(i)` for each question off the main thread, hand each result to `what_if.put()` on the main thread, and ask for `report()` again. This relies on every pit wall call going through `RaceSim.command()`.
 - **What-if replays:** `RaceReplay.create(setup, result)`, then `put(prepare())`, with `prepare()` off the main thread. If `works` is true, `start(lap)` gives a new `RaceSim` from the start of that lap, with the same weather and luck, and `compare(result)` sets its result beside the real one. `RaceRerun` repeats the player's calls and checks the match, for this and the debrief.
 - **Team:** a `TeamWorld` object from `core/team/team_world.gd`, made with `TeamWorld.create(seed, series, world)`. It holds every team, and every change goes through it. Screens may read the other rule files directly to preview a choice; `WhatIf` works out what one would do to the money and the team. `race_entries()` returns the entries of a race_setup, and is the one place that turns `data/` and career progress into them.
+  - Every tuning number is in `team_balance.gd`. Each subject has its own file: `department_rules`, `staff_rules`, `base_rules`, `sponsor_rules`, `money_rules`, `popularity_rules`, `dilemmas`, `own_team`. `team_migration.gd` turns saves from before departments into today's.
+  - **Car:** `team.car` holds four ratings that both cars share. Three departments raise them every week: `aero` (grip), `design` (power) and `manufacturing` (cooling, reliability). `set_budget(team_id, monthly, split)` says what they may spend, with `split` in whole percent adding up to 100. `budget_outlook()` takes the same and says what a month would bring, without changing anything. Work stops while the team is in debt.
+  - **Engineers:** staff roles are the three departments, `race_engineer` and `crew_chief`. A department's engineer has `leadership` (how much money they can use) and `technical` (how much they find with it). `candidates(team_id, role)` is who can be hired now: for the player's departments, a short list that changes each month. `reject_candidates()` empties it until then.
+  - **Money:** a season has six months. Regular money builds up in `team.month` and is settled when the month ends. Prizes, sponsors' goals and one-off costs are paid at once. `money_month(team_id)` gives `{lines, income, costs, profit, weeks_left}`.
+  - **Sponsors:** each pays monthly and sets a goal for every race. `race_goals(team_id)` lists `{slot, sponsor, text, pay, difficulty}`. A deal from an old save may have a season `target` instead.
+  - **Popularity:** `team(id).popularity`, 0 to 100. It moves sponsors' offers and what drivers ask. `posts()` is what fans, the press and sponsors said about the player's team: `{season, week, from, name, text, good}`, newest first.
+  - **Dilemmas:** `dilemma()` is the open question or `{}`: `{title, from, text, answers: [{text, note}], weeks_left}`. `answer_dilemma(0 or 1)`. Left for two weeks, it takes the second answer.
+  - **Own team:** before `Career.create()`, call `found_team({name, series_id, colors: {primary, secondary, ribbon}, badge: {shape, mark}, code?})`. It takes over the entry of the weakest team in that series, `OwnTeam.seller(world, series_id)`. `OwnTeam.problem(world, spec)` says what is wrong, or "". The team's id is `own_team`, which is not in `data/teams.json`, so screens must read names, colors and badge from `team(id)`.
+  - `scores(team_id)` rates each side of the team for the hub: `drivers, young_drivers, engineers, car, headquarters`. `to_do(team_id)` lists what needs the player.
 - **What teams learn:** `core/team/rival_rules.gd` reads each watched race for habits on both sides. `TeamWorld.rival_notes(team_id)` is the player's notebook on a rival, and `race_entries()` gives rivals their `reads`.
 - **Drivers on the radio:** `core/race/driver_radio.gd` decides what the player's drivers say. `RaceCalls` turns it into a question.
 - **Career:** `GameSession` in `core/career/game_session.gd` holds the `Career`, the `TeamWorld` and any live race, and is what `ui` talks to. `Career.phase` says what the player can do next. `start_live()` and `finish_live()` run a race weekend; `save()` and `resume()` keep it safe. `GameData.load_all()` reads `data/`.
+  - **Moving up:** the best two teams are invited to the series above. While the season is over, `invitation()` is the series that wants the player, or "", and `answer_invitation(accept)` can be changed until the next season starts. No answer means yes. Saying no passes the place to the next team. Prizes, contracts and promotions are settled in `start_next_season()`, once the answer is final.
+  - **Mailbox:** `mail` keeps what happened to the player's team as `{id, season, week, type, from, title, text, read}`, newest first. `unread_mail()` counts, `read_mail(id)` marks one. The current mail screen still shows `news`; a new one can use this.
 - **Special events:** optional races in quiet weeks. `core/career/special_events.gd` lists them, and works out each season's from the seed. `Career.open_event()` is this week's invitation, and `enter_event(team)` pays the fee and makes it the race that is due, so everything after that works as in any race weekend. They score no points. `core/team/event_rules.gd` pays the prizes. What they cost and pay is in `team_balance.gd`.
 - **Quick results:** races the player doesn't watch are decided by `QuickRace` from the `rating` that `TeamWorld.race_entries()` adds to each entry.
 - **Saving:** each part of the rules offers `to_dict()`, `static from_dict(d)`, `const SAVE_VERSION` and `static migrate(d, from_version)`. Only `core/career` reads and writes save files. `ui/app.tscn` calls it when Android puts the game in the background and on a back or close request.

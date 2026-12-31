@@ -6,13 +6,17 @@ extends RefCounted
 const AREAS: Array[String] = ["power", "grip", "cooling", "reliability"]
 const SKILLS: Array[String] = ["speed", "tire_care", "racecraft", "wet", "nerve"]
 const AREA_WEIGHT := {"power": 0.34, "grip": 0.34, "cooling": 0.14, "reliability": 0.18}
-const STAFF_ROLES: Array[String] = ["race_engineer", "designer", "crew_chief"]
+## The three departments improve the car. Each has its own areas, its own building and an engineer in charge,
+## whose job (a staff `role`) has the department's id.
+const DEPARTMENTS: Array[String] = ["aero", "design", "manufacturing"]
+const DEPARTMENT_AREAS := {"aero": ["grip"], "design": ["power"], "manufacturing": ["cooling", "reliability"]}
+const DEPARTMENT_BUILDING := {"aero": "wind_tunnel", "design": "design_studio", "manufacturing": "factory"}
+const STAFF_ROLES: Array[String] = ["aero", "design", "manufacturing", "race_engineer", "crew_chief"]
 const STAFF_TRAITS := {
 	"race_engineer": ["rain_reader", "tire_reader", "calm_voice"],
-	"designer": ["power", "grip", "cooling", "reliability"],
 	"crew_chief": ["fast_hands", "steady_hands", "teacher"],
 }
-const FACILITIES: Array[String] = ["workshop", "simulator", "test_lab", "academy"]
+const FACILITIES: Array[String] = ["wind_tunnel", "design_studio", "factory", "simulator", "academy"]
 const SPONSOR_SLOTS: Array[String] = ["main", "side_a", "side_b"]
 
 # Indexed by tier, 1 (Foundry Cup) to 3 (World Title). Index 0 is unused.
@@ -26,6 +30,8 @@ const START_FACILITY: Array[int] = [0, 0, 2, 3]
 const UNIT := 1_000_000.0
 const DEFAULT_SEASON_WEEKS := 26
 const DEFAULT_RACES: Array[int] = [0, 8, 10, 12]
+## Wages, bills, the departments' budget and sponsors' regular money build up weekly and are settled this often.
+const MONTHS := 6
 
 # Average per team per season, multiplied by TIER_MONEY.
 const SPONSOR_POT := 1.5
@@ -39,7 +45,7 @@ const RELEGATION_PAY_CUT := 0.45
 ## A promoted team gets a grant and standard parts at least this far up the new series' range.
 const PROMOTION_GRANT := 0.4
 const PROMOTION_PARTS := 0.38
-## Parts built for a higher series are cut back to at most this far up the lower one's range. Without
+## A car built for a higher series is cut back to at most this far up the lower one's range. Without
 ## this, the two teams coming down win both promotion places back every year and nobody else moves.
 const RELEGATION_PARTS := 0.65
 ## Drivers this far above the lower series' usual level leave a team that is relegated.
@@ -62,8 +68,8 @@ const EVENT_PRIZES := {
 }
 ## How far a driver who finishes moves toward their best. A normal race is 0.006.
 const EVENT_LEARNING := {"back_to_front": {"racecraft": 0.04}, "storm_run": {"wet": 0.05}, "level_field": {"nerve": 0.03}}
-## Extra races' worth of proof for the parts on a car that finishes.
-const EVENT_PROVING := {"long_haul": 2}
+## Reliability gained for each car that finishes, before allowing for how much is left to find.
+const EVENT_PROVING := {"long_haul": 0.8}
 
 # Debt: past the limit for this many weeks in a row, the team is finished.
 const DEBT_LIMIT := 0.25
@@ -71,15 +77,20 @@ const DEBT_WEEKS := 6
 const LOAN_SIZE := 0.5
 const LOAN_INTEREST := 0.15
 
-const PROJECT_WEEKS := 5.0
-const PROJECT_COST := 0.13
-const PROJECT_GAIN := 9.0
-const BOLD_COST := 1.25
-const BOLD_GAIN := 1.4
-const SEASON_CATCH_UP := 0.35
-const UNPROVEN_PENALTY := 9.0
-const RACE_PROVING := 20.0
-const TEST_COST := 0.006
+## What a usual team spends on its departments in a season.
+const DEVELOPMENT := 0.9
+## The most a budget can be, against the usual one, and what a team that never sets one spends.
+const BUDGET_MOST := 2.5
+const BUDGET_START := 0.4
+## Share of a series' whole car range a department covers in a season with usual money, people and
+## buildings, when its part of the car is at the bottom of that range. It slows down nearer the top.
+const DEVELOPMENT_PACE := 0.33
+## How much each point of an engineer's scores, and each building level, adds.
+const TECHNICAL_GAIN := 0.03
+const LEADERSHIP_ROOM := 0.012
+const BUILDING_GAIN := 0.08
+const BUILDING_ROOM := 0.06
+const SEASON_CATCH_UP := 0.30
 
 const FACILITY_MAX := 5
 const FACILITY_COST := 0.35
@@ -91,7 +102,9 @@ const ACADEMY_MAX_AGE := 21
 const PROSPECT_WEEKS := 8
 
 const DRIVER_PAY := 0.3
-const STAFF_PAY := 0.12
+## Department engineers cost half as much as the race engineer and crew chief: there are three of them.
+const STAFF_PAY := {"aero": 0.06, "design": 0.06, "manufacturing": 0.06, "race_engineer": 0.12, "crew_chief": 0.12}
+const SHORTLIST := 3
 const MIN_SALARY := 40_000
 const ACADEMY_PAY := 30_000
 const MARKET_OPENS := 0.5

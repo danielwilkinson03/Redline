@@ -8,7 +8,7 @@ func get_data() -> Dictionary:
 	var me: Dictionary = end.player
 	var move := SeasonFormat.tier(me.next_series_id) - SeasonFormat.tier(me.series_id)
 	var place: int = me.position
-	var headline := "Promoted" if move > 0 else "Relegated" if move < 0 else "Champions" if place == 1 else "%s place" % Look.ordinal(place)
+	var headline := "Invited up" if move > 0 else "Relegated" if move < 0 else "Champions" if place == 1 else "%s place" % Look.ordinal(place)
 	var next_name: String = SeasonFormat.SERIES_NAMES[me.next_series_id]
 	var text := "%s finished %s in the %s with %d points." % [me.team_name, Look.ordinal(place), SeasonFormat.SERIES_NAMES[me.series_id], int(me.points)]
 	if move != 0:
@@ -25,12 +25,25 @@ func get_data() -> Dictionary:
 			"color": team.team_info(c.team_id).color})
 	return {"title": "Season %d" % end.season, "headline": headline, "good": move > 0 or (place == 1 and move == 0), "bad": move < 0,
 		"text": text, "table": rows, "champions": champions,
-		"rules": career.next_rules.get("changes", []), "button": "Start season %d" % (int(end.season) + 1), "next": next_name}
+		"rules": career.next_rules.get("changes", []), "button": "Start season %d" % (int(end.season) + 1), "next": next_name,
+		"invitation": _invitation(career, me)}
 
 
-func on_action(name: String, _payload: Dictionary) -> bool:
+func on_action(name: String, payload: Dictionary) -> bool:
 	if name == "next_season":
 		app.game.next_season()
 		app.go("home")
 		return true
+	if name == "answer_invitation":
+		if app.game.session.career.answer_invitation(payload.accept).ok:
+			app.game.save()
+		app.refresh()
+		return true
 	return false
+
+
+## The better series that wants the team, or null.
+func _invitation(career: Career, me: Dictionary) -> Variant:
+	if career.invitation() == "":
+		return null
+	return {"series": SeasonFormat.SERIES_NAMES[career.invitation()], "accepted": me.next_series_id == career.invitation()}

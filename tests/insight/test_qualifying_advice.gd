@@ -71,6 +71,17 @@ func test_comparing_laps_says_what_was_different() -> void:
 	check_equal(QualifyingAdvice.compare(sim, "t1_1", 0, 9), {})
 
 
+func test_a_wetter_track_can_help_wet_tires() -> void:
+	var sim := _session()
+	for wetness: float in [0.1, 0.3]:
+		sim.command({"type": "send", "car_id": "t1_1", "tire": "wet"})
+		sim.advance(260.0)
+		sim._cars[0]["laps"][-1]["wetness"] = wetness
+	var wet: Array = QualifyingAdvice.compare(sim, "t1_1", 0, 1)["reasons"].filter(func(r: Dictionary) -> bool: return r["id"] == "wetness")
+	check_equal(wet.size(), 1)
+	check_equal(wet[0]["helped"], "b")
+
+
 func test_fuel_for_more_laps_is_not_mistaken_for_setup() -> void:
 	var sim := _session()
 	for laps in [3, 1]:

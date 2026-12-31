@@ -3,8 +3,7 @@ extends HelpCase
 
 const VARIANTS := {"drivers": ["get_data", "get_talks"], "race": ["get_data", "get_call"], "prep": ["get_data", "get_grid_set"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"]}
 ## How to bring up the parts of a screen that a sample does not open on.
-const STATES := {"prep": [{"_step": "cars"}, {"_step": "plan"}], "car": [{"_pick": "power"}, {"_view": "parts"}],
-	"drivers": [{"_view": "market"}, {"_view": "academy"}], "staff": [{"_role": "race_engineer"}], "base": [{"_pick": "simulator"}]}
+const STATES := {"prep": [{"_step": "cars"}, {"_step": "plan"}], "drivers": [{"_view": "market"}, {"_view": "academy"}], "staff": [{"_role": "race_engineer"}, {"_role": "aero"}], "base": [{"_pick": "simulator"}]}
 ## Screens whose choices are teams, tables or settings that already say what they do.
 const PLAIN: Array[String] = ["settings", "job_offers", "standings"]
 

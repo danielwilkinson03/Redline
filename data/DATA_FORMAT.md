@@ -13,7 +13,7 @@ Season state (points, money, trust, current contracts) is not here: it belongs t
     data/sponsors.json        {"format":1,"sponsors":[...]}
     data/tracks/<track_id>.json   one track per file
 
-Field: 10 teams x 2 cars = 20 cars per series, 30 teams in all. The player takes over an existing team.
+Field: 10 teams x 2 cars = 20 cars per series, 30 teams in all. The player takes over an existing team, or makes one that buys the entry of the weakest.
 
 ## Track
 
@@ -50,6 +50,8 @@ Money is not here. `core/team` sets budgets, wages, and sponsor payments and tar
 
 ## Staff
 `staff.json` also has `traits`: what each trait means, by role. Each person has `id`, `first_name`, `last_name`, `role`: "race_engineer"|"designer"|"crew_chief", `skill`, `contract_seasons` (0 for a free agent), `trait`.
+
+A "designer" becomes the engineer of one of the three departments when a career starts, chosen by `trait`, and the rules make up engineers for the other two. The ids and roles here stay as they are, because saved games refer to them.
 
 ## Sponsor
 `id`, `name`, `business`, `kind`: "safe"|"bold", `min_tier`, `blurb`

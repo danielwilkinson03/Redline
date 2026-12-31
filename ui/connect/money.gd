@@ -4,8 +4,8 @@ extends TeamConnector
 const LABELS := {
 	"driver_wages": "Drivers", "staff_wages": "Staff", "running": "Running the team", "upkeep": "Buildings", "loan": "Loan",
 	"race_prizes": "Race prizes", "repairs": "Repairs", "final_prize": "Season prize", "promotion_grant": "Promotion grant",
-	"relegation_support": "Relegation support", "owner_help": "Help from the owner", "development": "Building parts",
-	"testing": "Test lab", "building": "Expanding the base", "sponsors": "Sponsors", "sponsor_bonuses": "Sponsor bonuses",
+	"relegation_support": "Relegation support", "owner_help": "Help from the owner", "development": "Departments",
+	"dilemmas": "Decisions", "building": "Expanding the base", "sponsors": "Sponsors", "sponsor_bonuses": "Sponsors' goals",
 	"payoffs": "Ending contracts", "event_fees": "Special event fees", "event_prizes": "Special event prizes", "transfer_fees": "Driver transfers",
 }
 
@@ -13,15 +13,12 @@ const LABELS := {
 func get_data() -> Dictionary:
 	var t := team()
 	var f := world().money_forecast(t.id)
-	var bills := MoneyRules.weekly_bills(world(), t)
-	var weekly := []
-	for key: String in bills:
-		if bills[key] != 0:
-			weekly.append({"label": LABELS[key], "amount": -bills[key]})
-	var testing := 0
-	if t.designs.has(t.testing):
-		testing = CarRules.testing(t, t.designs[t.testing]).weekly
-		weekly.append({"label": LABELS.testing, "amount": -testing})
+	var month := world().money_month(t.id)
+	var monthly := []
+	for key: String in month.lines:
+		if month.lines[key] != 0:
+			monthly.append({"label": LABELS[key], "amount": month.lines[key]})
+	monthly.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.amount > b.amount)
 	var season := []
 	var total := 0
 	for key: String in t.ledger:
@@ -32,9 +29,10 @@ func get_data() -> Dictionary:
 	var terms := WhatIf.loan(world(), t)
 	return {
 		"money": t.money, "forecast": f,
-		"forecast_note": "Counts wages, bills, signed sponsors and typical race prizes. %sThe prize for your final place comes on top." % (
+		"forecast_note": "Counts regular money, typical race prizes and sponsors' goals. %sThe prize for your final place comes on top." % (
 			"" if t.sponsor_offers.is_empty() else "Sponsor spaces you haven't sold are not counted. "),
-		"warning": _warning(t), "weekly": weekly, "weekly_total": f.weekly_costs + testing,
+		"warning": _warning(t), "monthly": monthly, "monthly_total": month.profit,
+		"month_note": "The month is settled in %s." % count(month.weeks_left, "week") if month.weeks_left > 0 else "This season's last month is settled.",
 		"season": season, "season_total": total,
 		"loan": {"owed": t.loan, "weekly": t.loan_weekly if t.loan > 0 else terms.weekly, "amount": terms.amount, "repay": terms.owed, "effect": terms},
 	}

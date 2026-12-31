@@ -34,14 +34,14 @@ func test_the_world_stays_healthy_for_twelve_seasons() -> void:
 		var cars: Array = []
 		var drivers: Array = []
 		for t: Dictionary in p.w.teams_in(id):
-			cars.append(CarRules.overall(CarRules.car_ratings(t, 0)))
+			cars.append(CarRules.overall(t.car))
 			for d: Dictionary in p.w.team_drivers(t.id):
 				drivers.append(DriverRules.overall(d.skills))
 			check(t.money > -TeamBalance.money(0.3, t.tier), "%s is deep in debt" % t.name)
 		check_between(_average(cars), ranges[id][0], ranges[id][1], id + " cars")
 		check_between(_average(drivers), ranges[id][2], ranges[id][3], id + " drivers")
 	check(p.w.state.drivers.size() < 200, "the driver list should not keep growing")
-	check(p.w.state.staff.size() < 200, "the staff list should not keep growing")
+	check(p.w.state.staff.size() < 260, "the staff list should not keep growing")
 
 
 ## Doing nothing should hurt but not kill in one season; good management should do clearly better.
@@ -72,8 +72,7 @@ func test_reckless_spending_leads_to_debt() -> void:
 		w.take_loan(me)
 		for facility: String in TeamBalance.FACILITIES:
 			w.start_building(me, facility)
-		for area: String in TeamBalance.AREAS:
-			w.start_project(me, area, true)
+		w.set_budget(me, DepartmentRules.most_budget(w.team(me).tier), DepartmentRules.even_split())
 	var broke := false
 	for year in 3:
 		p.play_season()
@@ -111,15 +110,17 @@ func test_random_choices_never_break_the_rules() -> void:
 				w.team(me).money += 3_000_000
 			for i in 8:
 				var seats: Array = w.team(me).cars.map(func(c): return c.driver_id)
-				match pick.randi_range(0, 9):
-					0: w.start_project(me, any.call(TeamBalance.AREAS), pick.randf() < 0.5)
-					1: w.fit_part(me, pick.randi_range(0, 1), any.call(w.team(me).designs.keys()))
+				match pick.randi_range(0, 11):
+					0: w.set_budget(me, pick.randi_range(-1, 400) * 1000, {"aero": pick.randi_range(0, 50), "design": 50, "manufacturing": pick.randi_range(0, 50)})
+					1: w.answer_dilemma(pick.randi_range(-1, 2))
 					2: w.start_building(me, any.call(TeamBalance.FACILITIES))
 					3: w.release_driver(me, any.call(seats + w.academy_drivers(me).map(func(d): return d.id)))
 					4: w.join_academy(me, any.call(w.state.drivers.keys()))
 					5: w.hire_staff(me, any.call(w.state.staff.keys()), pick.randi_range(0, 4))
 					6: w.take_loan(me)
 					7: w.renew_staff(me, any.call(w.state.staff.keys()), 1)
+					8: w.sign_sponsor(me, any.call(w.team(me).sponsor_offers.map(func(o): return o.id) + ["x"]))
+					9: w.reject_candidates(me, any.call(TeamBalance.STAFF_ROLES))
 					_:
 						var offer := {"start": any.call(["now", "next"]), "seasons": pick.randi_range(1, 3),
 							"lead": pick.randf() < 0.3, "replaces": any.call(seats)}

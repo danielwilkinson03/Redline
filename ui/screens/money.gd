@@ -8,12 +8,13 @@ func build() -> void:
 	var f: Dictionary = data.forecast
 	var c := Ui.col([Ui.text("Likely %s at season's end" % Look.money(f.expected), "head")], 16)
 	if f.low != f.high:
-		c.add_child(Ui.text("From %s if no sponsor bonus is paid to %s if every one is." % [Look.money(f.low), Look.money(f.high)], "body", Look.MUTED))
+		c.add_child(Ui.text("From %s if you meet no sponsor goals to %s if you meet them all." % [Look.money(f.low), Look.money(f.high)], "body", Look.MUTED))
 	c.add_child(Ui.text(data.forecast_note, "small", Look.MUTED))
 	p.add_child(c)
 	if data.warning != "":
 		p.add_child(Ui.panel(Ui.text(data.warning, "body", Look.LIMIT)))
-	p.add_child(_list("Every week you pay", data.weekly, Look.money(-data.weekly_total)))
+	p.add_child(_list("Each month", data.monthly, Look.money(data.monthly_total)))
+	p.add_child(Ui.text("%s Race prizes and sponsors' goals are paid straight after a race." % data.month_note, "small", Look.MUTED))
 	if not data.season.is_empty():
 		p.add_child(_list("This season so far", data.season, Look.money(data.season_total)))
 	p.add_child(Ui.rule())

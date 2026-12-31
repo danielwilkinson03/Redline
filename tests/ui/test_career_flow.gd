@@ -156,17 +156,56 @@ func test_each_notice_is_dismissed_on_its_own() -> void:
 	check_equal(app.game.notices, ["First"] as Array[String])
 
 
-func test_the_last_weeks_do_not_exaggerate_the_month() -> void:
+## The month in the money bar is what really moves the balance when the month is settled.
+func test_the_month_shown_is_the_month_settled() -> void:
 	app.game.start_career("copper_finch")
 	var team: TeamWorld = app.game.session.team
 	var career: Career = app.game.session.career
+	var settled := 0
 	while career.phase == Career.MANAGE or career.phase == Career.RACE:
-		var left: int = team.money_forecast("copper_finch").expected - team.team("copper_finch").money
-		check(absi(app.game.money_a_month()) <= absi(left), "week %d shows %d of %d" % [career.week, app.game.money_a_month(), left])
+		var shown: int = app.game.money_a_month()
 		if career.phase == Career.RACE:
+			_decide_race()
+			continue
+		app.game.next_week()
+		if team.team("copper_finch").month.is_empty() and career.phase != Career.SEASON_OVER:
+			settled += 1
+			var really: int = team.team("copper_finch").last_month.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+			# Months are four or five weeks long, so one can differ from the average.
+			check_near(float(really) / shown, 1.0, 0.25, "week %d shows %d and %d was settled" % [career.week, shown, really])
+	check(settled >= 4, "only %d months were settled" % settled)
+
+
+func test_an_invitation_can_be_turned_down_and_accepted_again() -> void:
+	app.game.start_career("copper_finch")
+	var career: Career = app.game.session.career
+	while career.phase != Career.SEASON_OVER:
+		if career.phase == Career.RACE:
+			career.tables["foundry_cup"].teams["copper_finch"].points = 9999
 			_decide_race()
 		else:
 			app.game.next_week()
+	app.go("home")
+	check_equal(app.current, "season_end")
+	check_equal(app.screen.data.invitation, {"series": "Meridian Series", "accepted": true})
+	app.screen.act("answer_invitation", {"accept": false})
+	check_equal([app.screen.data.next, app.screen.data.invitation.accepted], ["Foundry Cup", false])
+	app.screen.act("answer_invitation", {"accept": true})
+	check_equal(app.screen.data.next, "Meridian Series")
+	app.screen.act("answer_invitation", {"accept": false})
+	app.game.session = null
+	app.game.open_career()
+	app.game.next_season()
+	check_equal(app.game.session.career.player_series(), "foundry_cup")
+
+
+func test_a_notice_does_not_hide_the_season_end() -> void:
+	app.game.start_career("copper_finch")
+	app.game.session.career.phase = Career.TEAM_LOST
+	app.game.notices.assign(["Something about your save"])
+	app.go("menu")
+	app.screen.act("continue_career")
+	check_equal(app.current, "job_offers")
 
 
 func test_games_saved_by_older_versions_work_on_every_screen() -> void:

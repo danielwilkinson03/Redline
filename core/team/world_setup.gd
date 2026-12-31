@@ -35,12 +35,14 @@ static func _blank_team(w: TeamWorld, id: String, name: String, series_id: Strin
 	var tier: int = w.state.series[series_id].tier
 	var team := {
 		"id": id, "name": name, "short_name": name, "code": TeamNames.code(name), "series_id": series_id, "tier": tier,
-		"colors": {}, "habits": {}, "money": 0, "ledger": {}, "last_ledger": {}, "reputation": 50.0,
-		"base": {}, "building": {}, "cars": [], "designs": {}, "projects": [], "testing": "",
+		"colors": {}, "habits": {}, "money": 0, "ledger": {}, "last_ledger": {}, "popularity": 50.0,
+		"base": {}, "building": {}, "cars": [], "car": {},
 		"sponsors": {"main": {}, "side_a": {}, "side_b": {}}, "sponsor_offers": [],
 		"pit_crew": TeamBalance.STAFF_MEAN[tier], "loan": 0, "loan_weekly": 0, "debt_weeks": 0, "season_races": 0,
 	}
 	team.merge(RivalRules.new_team_fields())
+	team.merge(DepartmentRules.new_team_fields(tier))
+	team.merge(MoneyRules.new_team_fields())
 	for facility: String in TeamBalance.FACILITIES:
 		team.base[facility] = TeamBalance.START_FACILITY[tier]
 	team.money = TeamBalance.money(TeamBalance.START_MONEY, tier)
@@ -49,11 +51,10 @@ static func _blank_team(w: TeamWorld, id: String, name: String, series_id: Strin
 
 
 static func _build_cars(w: TeamWorld, team: Dictionary, ratings: Dictionary, driver_ids: Array) -> void:
-	var fitted := {}
 	for area: String in TeamBalance.AREAS:
-		fitted[area] = CarRules.add_design(w, team, area, float(ratings[area]), 100.0).id
+		team.car[area] = float(ratings[area])
 	for i in 2:
-		team.cars.append({"car_id": "%s_%d" % [team.id, i + 1], "driver_id": "", "fitted": fitted.duplicate()})
+		team.cars.append({"car_id": "%s_%d" % [team.id, i + 1], "driver_id": ""})
 	for i in 2:
 		var d: Dictionary = w.state.drivers[driver_ids[i]]
 		var pay := DriverMarket.market_pay(DriverRules.overall(d.skills), d.age, DriverRules.overall(d.potential))
@@ -64,7 +65,7 @@ static func _build_cars(w: TeamWorld, team: Dictionary, ratings: Dictionary, dri
 
 static func _employ(w: TeamWorld, team: Dictionary, s: Dictionary) -> void:
 	s.team_id = team.id
-	s.salary = StaffRules.market_pay(s.skill)
+	s.salary = StaffRules.market_pay(s.skill, s.role)
 	s.seasons_left = s.get("start_seasons", w.rng.randi_range(1, 3))
 	s.erase("start_seasons")
 
@@ -91,8 +92,16 @@ static func _made_up_team(w: TeamWorld, series_id: String, hue: float) -> void:
 		var room := maxf(0.0, w.rng.randfn((29 - age) * 2.0, 5.0))
 		ids.append(DriverRules.create(w, age, skill, minf(97.0, skill + room)).id)
 	_build_cars(w, team, ratings, ids)
-	for role: String in TeamBalance.STAFF_ROLES:
+	for role: String in ["race_engineer", "crew_chief"]:
 		_employ(w, team, StaffRules.create(w, role, w.rng.randfn(TeamBalance.STAFF_MEAN[tier], 6.0)))
+	fill_departments(w, team)
+
+
+## Finds someone for each department that has nobody in charge.
+static func fill_departments(w: TeamWorld, team: Dictionary) -> void:
+	for role: String in TeamBalance.DEPARTMENTS:
+		if w.staff_in(team.id, role).is_empty():
+			_employ(w, team, StaffRules.create(w, role, w.rng.randfn(TeamBalance.STAFF_MEAN[team.tier], 6.0)))
 
 
 # Pay and starting money come from TeamBalance, not the data files, so money is balanced in one place.
@@ -121,6 +130,8 @@ static func _given_staff(w: TeamWorld, given: Dictionary) -> void:
 		"team_id": "", "salary": 0, "seasons_left": 0, "trait": given.get("trait", ""),
 		"start_seasons": clampi(int(given.get("contract_seasons", 1)), 1, 3),
 	}
+	if given.role == "designer":
+		TeamMigration.to_department(w.state.staff[given.id])
 
 
 static func _given_team(w: TeamWorld, given: Dictionary) -> void:
@@ -133,7 +144,7 @@ static func _given_team(w: TeamWorld, given: Dictionary) -> void:
 		team.habits[habit] = float(given.habits.get(habit, 0.5))
 	team.pit_crew = float(given.get("pit_crew", team.pit_crew))
 	_build_cars(w, team, given.car, given.driver_ids)
-	for role: String in TeamBalance.STAFF_ROLES:
-		var staff_id: String = given.staff_ids.get(role, "")
+	for staff_id: String in given.staff_ids.values():
 		if w.state.staff.has(staff_id):
 			_employ(w, team, w.state.staff[staff_id])
+	fill_departments(w, team)

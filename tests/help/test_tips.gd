@@ -7,13 +7,13 @@ func test_the_cards_lead_through_the_first_week() -> void:
 	_app.game.start_career("copper_finch")
 	_app.go("home")
 	check_equal(_tip(), "first_week")
-	await _press_card("Build a part")
-	check_equal([_app.current, _tip()], ["car", "car_pick"])
-	await _press("Engine")
-	check_equal(_tip(), "car_way")
-	await _press("Start building")
+	await _press_card("Set the budget")
+	check_equal([_app.current, _tip()], ["car", "car_budget"])
+	await _press("More for budget")
+	check_equal(_tip(), "car_budget", "the card left before the choice was made")
+	await _press("Set the budget")
 	check_equal(_tip(), "", "the card stayed after the choice")
-	check_equal(_app.game.session.team.team(_app.game.team_id()).projects.size(), 1)
+	check(_app.game.session.team.team(_app.game.team_id()).budget_set, "the budget was not set")
 	_app.go("home")
 	check_equal(_tip(), "first_week", "the other job was forgotten")
 	await _press_card("Find a sponsor")
@@ -75,13 +75,6 @@ func test_cards_fit_are_short_and_leave_the_screen_usable() -> void:
 		for id: String in ["home", "car", "sponsors", "drivers"]:
 			_app.go(id)
 			await _check_card(id)
-		_app.go("car")
-		_app.screen._pick = "power"
-		_app.screen.refresh()
-		await _settle()
-		_look()
-		check_equal(_tip(), "car_way")
-		await _check_card("choosing a part")
 		while _app.game.session.career.phase == Career.MANAGE:
 			_app.game.next_week()
 		_app.go("prep")
@@ -104,7 +97,7 @@ func test_marks_point_at_the_choice() -> void:
 	_app.go("car")
 	await _settle()
 	await _settle()
-	check_equal(_app.help._targets.size(), 4)
+	check_equal(_app.help._targets.size(), 8)
 	check(_app.help._marked.size.y > 200.0, "nothing is marked")
 
 

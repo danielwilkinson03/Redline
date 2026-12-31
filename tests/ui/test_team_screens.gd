@@ -39,8 +39,8 @@ func after_each() -> void:
 
 func test_real_careers_fit_the_phone() -> void:
 	Look.text_scale = 1.12
-	var views := {"drivers": ["_view", ["team", "market", "academy"]], "car": ["_view", ["build", "parts"]],
-		"staff": ["_role", ["", "race_engineer", "designer", "crew_chief"]]}
+	var views := {"drivers": ["_view", ["team", "market", "academy"]], 
+		"staff": ["_role", ["", "aero", "design", "manufacturing", "race_engineer", "crew_chief"]]}
 	for team_id: String in ["copper_finch", _top_team()]:
 		app.game.session.career.player_team_id = team_id
 		_world().set_player_team(team_id)
@@ -69,36 +69,43 @@ func _check_fit(where: String) -> void:
 		if (c is Label or c is Button) and c.is_visible_in_tree():
 			check(c.get_global_rect().end.x <= PHONE.x + 1, "%s: %s runs off the side" % [where, c.text if c is Label else c.accessibility_name])
 		if c is Label:
-			check(not c.text.contains("%") or c.text.contains("% "), "%s: %s" % [where, c.text])
+			check(not c.text.contains("%s") and not c.text.contains("%d") and not c.text.contains("%."), "%s: %s" % [where, c.text])
 
 
 func test_every_promise_about_money_is_kept() -> void:
 	_give_money()
 	var car := _open("car")
-	var promised: Dictionary = car.projects[2].bold.effect
-	app.screen.act("build_part", {"id": "cooling", "bold": true})
-	_check_money(promised, "building a part")
+	app.screen.act("try_budget", {"by": 3})
+	app.screen.act("try_share", {"id": "design", "by": 1})
+	check_equal(_team().budget, car.monthly, "trying a budget must not set it")
+	var tried: Dictionary = app.screen.data
+	check(tried.monthly > car.monthly, "more was asked for")
+	app.screen.act("set_budget")
+	_check_money(tried.effect, "a bigger budget")
+	check_equal([_team().budget, _team().split], [tried.monthly, {"aero": 31, "design": 38, "manufacturing": 31}])
+	check(not app.screen.data.changed, "nothing is left to set")
 
 	var sponsors := _open("sponsors")
-	var bold: Dictionary = sponsors.offers.filter(func(o: Dictionary) -> bool: return o.kind == "bold" and not o.at_end)[0]
+	var bold: Dictionary = sponsors.offers.filter(func(o: Dictionary) -> bool: return o.kind == "bold")[0]
 	var before := MoneyRules.forecast(_world(), _team())
 	app.screen.act("sign_sponsor", {"id": bold.id})
 	var after := MoneyRules.forecast(_world(), _team())
 	check_equal(after.low - before.low, bold.low, "the least a sponsor pays")
-	check_equal(after.high - before.high, bold.high, "the most a sponsor pays")
+	# The first goal is only set on signing, and may be worth more or less than most.
+	check_near(after.high - before.high, bold.high, bold.bonus, "the most a sponsor pays")
 
 	var staff := _open("staff")
-	var hire: Dictionary = staff.staff[1].candidates.filter(func(p: Dictionary) -> bool: return not p.renewal)[0]
-	app.screen.act("hire_staff", {"role": "designer", "person_id": hire.id, "seasons": 2})
+	var hire := _someone_new(staff, "design")
+	app.screen.act("hire_staff", {"role": "design", "person_id": hire.id, "seasons": 2})
 	_check_money(hire.effect, "hiring")
-	check_equal(_world().staff_in(_team().id, "designer").id, hire.id)
+	check_equal(_world().staff_in(_team().id, "design").id, hire.id)
 
-	var renewal: Dictionary = _open("staff").staff[0].candidates[0]
+	var renewal: Dictionary = _job(_open("staff"), "race_engineer").candidates[0]
 	check(renewal.renewal, "the person in the job comes first")
 	app.screen.act("renew_staff", {"role": "race_engineer", "person_id": renewal.id, "seasons": 1})
 	_check_money(renewal.effect, "a new staff contract")
 
-	promised = _open("money").loan.effect
+	var promised: Dictionary = _open("money").loan.effect
 	app.screen.act("take_loan")
 	_check_money(promised, "the loan")
 	check(app.screen.data.loan.owed > 0, "the loan should show")
@@ -119,38 +126,83 @@ func test_every_promise_about_money_is_kept() -> void:
 
 func test_what_staff_and_buildings_change_is_true() -> void:
 	_give_money()
-	var hire: Dictionary = _open("staff").staff[1].candidates.filter(func(p: Dictionary) -> bool: return not p.renewal)[0]
-	app.screen.act("hire_staff", {"role": "designer", "person_id": hire.id, "seasons": 1})
-	check_equal(str(CarRules.project_weeks(_world(), _team())), hire.changes[0][2])
-	check_equal("%.1f" % CarRules.project_range(_world(), _team(), "power", false).high, hire.changes[1][2])
-	var chief: Dictionary = _open("staff").staff[2].candidates.filter(func(p: Dictionary) -> bool: return not p.renewal)[0]
+	var hire := _someone_new(_open("staff"), "design")
+	app.screen.act("hire_staff", {"role": "design", "person_id": hire.id, "seasons": 1})
+	check_equal("%.2f" % _power_a_month(), hire.changes[0][2])
+	var studio: Dictionary = _building("design_studio")
+	_team().base.design_studio += 1
+	check_equal("%.2f" % _power_a_month(), studio.changes[0][2])
+	var chief := _someone_new(_open("staff"), "crew_chief")
 	app.screen.act("hire_staff", {"role": "crew_chief", "person_id": chief.id, "seasons": 1})
 	check_equal(str(roundi(_world().race_entries([_team().id])[0].crew.pit_crew)), chief.changes[0][2])
-	var simulator: Dictionary = _open("base").buildings[1]
+	var simulator := _building("simulator")
 	_team().base.simulator += 1
 	check_equal(str(roundi(_world().race_entries([_team().id])[0].crew.engineer)), simulator.changes[1][2])
 
 
-func test_a_new_part_is_tested_and_fitted() -> void:
-	var t := _team()
-	var part := CarRules.add_design(_world(), t, "power", 60.0, 20.0)
-	var shown: Dictionary = _open("car").parts.filter(func(p: Dictionary) -> bool: return p.id == part.id)[0]
-	app.screen.act("test_part", {"id": part.id})
-	_check_money(shown.test.effect, "testing")
-	var bills := _open("money")
-	check(bills.weekly.any(func(b: Dictionary) -> bool: return b.label == "Test lab"), "the lab should be on the weekly bills")
-	check_equal(bills.weekly.reduce(func(sum: int, b: Dictionary) -> int: return sum + b.amount, 0), -bills.weekly_total)
+func test_the_budget_is_always_shared_out_in_full() -> void:
 	_open("car")
-	check_equal(app.screen.data.lab, shown.title)
-	app.screen.act("fit_part", {"id": part.id, "car": 1})
-	check_equal(t.cars[1].fitted.power, part.id)
-	check(t.cars[0].fitted.power != part.id, "only one car should change")
-	var ratings := CarRules.car_ratings(t, 1)
-	for change: Array in shown.if_fitted[1].changes:
-		var area: String = TeamConnector.AREA_WORDS.find_key(change[0])
-		check_equal("%.1f" % ratings[area], change[2], area)
-	app.screen.act("test_part", {"id": ""})
-	check_equal(t.testing, "")
+	for step: Array in [["aero", 30], ["design", 7], ["aero", -30], ["manufacturing", 30], ["manufacturing", -3]]:
+		for i in absi(step[1]):
+			app.screen.act("try_share", {"id": step[0], "by": signi(step[1])})
+			var shares: Array = app.screen.data.departments.map(func(d: Dictionary) -> int: return d.share)
+			check_equal(shares.reduce(func(a: int, b: int) -> int: return a + b), 100, str(step))
+			check(shares.min() >= 0, "a department owes money: %s" % [shares])
+	for by: int in [-1, 1]:
+		for i in 40:
+			app.screen.act("try_budget", {"by": by})
+		check_equal(app.screen.data.monthly, 0 if by < 0 else DepartmentRules.most_budget(_team().tier))
+	app.screen.act("set_budget")
+	check_equal(_team().budget, app.screen.data.monthly)
+
+
+func test_a_short_list_can_be_rejected_until_next_month() -> void:
+	check(_job(_open("staff"), "aero").can_reject, "there are names to reject")
+	app.screen.act("reject_staff", {"role": "aero"})
+	var job := _job(app.screen.data, "aero")
+	check(job.candidates.all(func(p: Dictionary) -> bool: return p.renewal), "only the person in the job is left")
+	check(not job.can_reject and job.list_note.contains("next month"), job.list_note)
+
+
+func test_the_month_adds_up() -> void:
+	var money := _open("money")
+	check_equal(money.monthly.reduce(func(sum: int, b: Dictionary) -> int: return sum + b.amount, 0), money.monthly_total)
+	check_equal(app.game.money_a_month(), money.monthly_total)
+
+
+## No screen may look for the player's own team in data/teams.json.
+func test_a_team_of_your_own_opens_every_screen() -> void:
+	var made: Dictionary = app.game.draft().found_team({"name": "Test Pilots", "series_id": "foundry_cup",
+		"colors": {"primary": "#112233", "secondary": "#ffeedd", "ribbon": "#ff8800"}, "badge": {"shape": "shield", "mark": "bolt"}})
+	check(made.ok and app.game.start_career(made.team_id), "the career should start")
+	app.game.session = null
+	check(app.game.open_career(), "and open again")
+	check_equal(_team().name, "Test Pilots")
+	for id: String in SCREENS + ["mail", "calendar", "standings"]:
+		_open(id)
+		await tree.process_frame
+	while app.game.session.career.phase == Career.MANAGE:
+		app.game.next_week()
+	app.go("home")
+	app.game.go_racing()
+	await tree.process_frame
+	check_equal(app.current, "prep")
+
+
+func test_a_dilemma_is_answered_in_the_mail() -> void:
+	_give_money()
+	Dilemmas.open(_world(), _team(), Dilemmas.find("ticket_stand"))
+	check(Mailbox.has_news(app.game), "the player should be shown it")
+	var popularity: float = _team().popularity
+	var item: Dictionary = _open("mail").items.filter(func(i: Dictionary) -> bool: return i.id == "dilemma")[0]
+	check_equal(item.options.size(), 2)
+	_team().money = 0
+	app.screen.act("answer", {"id": "dilemma", "option": "0"})
+	check(not _world().dilemma().is_empty(), "it can't be paid for, so it stays open")
+	_give_money()
+	app.screen.act("answer", {"id": "dilemma", "option": "0"})
+	check(_world().dilemma().is_empty(), "it is settled")
+	check(_team().popularity > popularity and _team().money < 5_000_000, "the answer had no effect")
 
 
 func test_signing_a_free_driver() -> void:
@@ -205,18 +257,17 @@ func test_the_academy() -> void:
 
 func test_choices_are_saved_at_once() -> void:
 	_open("car")
-	app.screen.act("build_part", {"id": "power", "bold": false})
+	app.screen.act("try_budget", {"by": 1})
+	var monthly: int = app.screen.data.monthly
+	app.screen.act("set_budget")
 	app.game.session = null
 	check(app.game.open_career(), "the career should open")
-	check_equal(_team().projects[0].area, "power")
-	check_equal(_team().projects[0].weeks, _team().projects[0].weeks_left)
+	check_equal(_team().budget, monthly)
 
 
-## Saves from before projects and buildings remembered their full length.
-func test_older_projects_still_show() -> void:
-	_team().projects = [{"area": "power", "bold": false, "weeks_left": 9}]
+## Saves from before buildings remembered their full length.
+func test_older_building_work_still_shows() -> void:
 	_team().building = {"facility": "academy", "weeks_left": 2}
-	check_between(_open("car").building[0].progress, 0.0, 1.0)
 	check_between(_open("base").building.progress, 0.0, 1.0)
 
 
@@ -233,7 +284,7 @@ func test_a_team_in_debt_can_still_do_what_is_free() -> void:
 ## The reason for a refusal must outlast the redraw that follows a press.
 func test_refusals_stay_on_screen() -> void:
 	_give_money()
-	for step: Array in [["base", "workshop", "Expand for"], ["car", "power", "Start building"], ["sponsors", _team().sponsor_offers[0].id, "Sign for"]]:
+	for step: Array in [["base", "factory", "Expand for"], ["sponsors", _team().sponsor_offers[0].id, "Sign for"]]:
 		app.game.session._live = null
 		_open(step[0])
 		app.screen._pick = step[1]
@@ -263,9 +314,9 @@ func test_nothing_changes_during_a_race() -> void:
 	app.game.session._live = RefCounted.new()
 	var before := var_to_str(_world().to_dict())
 	var asks := {
-		"car": [["build_part", {"id": "power", "bold": false}], ["fit_part", {"id": "x", "car": 0}], ["test_part", {"id": ""}]],
-		"staff": [["hire_staff", {"role": "designer", "person_id": "x", "seasons": 1}], ["renew_staff", {"role": "designer", "person_id": "x", "seasons": 1}]],
-		"base": [["expand_building", {"id": "workshop"}]], "sponsors": [["sign_sponsor", {"id": _team().sponsor_offers[0].id}]],
+		"car": [["try_budget", {"by": 1}], ["try_share", {"id": "aero", "by": 1}], ["set_budget", {}]],
+		"staff": [["hire_staff", {"role": "design", "person_id": "x", "seasons": 1}], ["renew_staff", {"role": "design", "person_id": "x", "seasons": 1}], ["reject_staff", {"role": "design"}]],
+		"base": [["expand_building", {"id": "factory"}]], "sponsors": [["sign_sponsor", {"id": _team().sponsor_offers[0].id}]],
 		"money": [["take_loan", {}]],
 		"drivers": [["train_driver", {"driver_id": "x", "skill": "wet"}], ["release_driver", {"driver_id": "x"}], ["join_academy", {"driver_id": "x"}]],
 	}
@@ -306,6 +357,22 @@ func test_pressing_everything_never_breaks_the_team() -> void:
 
 
 # --- Helpers ---
+
+func _job(staff: Dictionary, role: String) -> Dictionary:
+	return staff.staff.filter(func(s: Dictionary) -> bool: return s.id == role)[0]
+
+
+func _someone_new(staff: Dictionary, role: String) -> Dictionary:
+	return _job(staff, role).candidates.filter(func(p: Dictionary) -> bool: return not p.renewal)[0]
+
+
+func _building(id: String) -> Dictionary:
+	return _open("base").buildings.filter(func(b: Dictionary) -> bool: return b.id == id)[0]
+
+
+func _power_a_month() -> float:
+	return _world().budget_outlook(_team().id, _team().budget, _team().split).design.gains.power
+
 
 func _world() -> TeamWorld:
 	return app.game.session.team

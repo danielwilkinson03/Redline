@@ -200,15 +200,16 @@ func best_tire() -> int:
 
 
 func _step() -> void:
+	var time_up := t < duration and t + DT >= duration and not is_finished()
 	tick += 1
 	t = tick * DT
+	if time_up:
+		events.append({"t": t, "lap": 1, "type": "flag", "car_id": ""})
 	rain = weather.rain_at(t)
 	wetness = weather.next_wetness(wetness, rain, DT)
 	if (rain > 0.03) != _raining:
 		_raining = not _raining
 		_log("rain_start" if _raining else "rain_stop")
-	if t >= duration and t - DT < duration:
-		_log("flag")
 	for i in _cars.size():
 		var car := _cars[i]
 		car["from"] = car["dist"]
@@ -272,6 +273,13 @@ func green_loss(when: float) -> float:
 func wear_on_lap(i: int, lap: int, tire: int) -> float:
 	var per_lap: float = Rules.wear_per_m(tire, track.tire_wear, track.race_m) * track.length * _fixed[i]["care"]
 	return per_lap * (lap - 0.5 + OUT_LAP_WEAR)
+
+
+## Whether a car sent out now would finish its first flying lap before the time is up, and so could
+## start a second.
+func time_for_two() -> bool:
+	var out := (track.length - track.pit_exit) / track.length * track.lap_time / SLOW_LAP
+	return t + out + track.lap_time < duration
 
 
 ## What a flying lap of a run loses to its tires and the fuel for the laps after it, in percent.
@@ -567,6 +575,9 @@ static func from_dict(saved: Dictionary) -> QualifyingSim:
 	sim.events.assign((d["events"] as Array).duplicate(true))
 	sim._events_taken = int(d["events_taken"])
 	sim._raining = bool(d["raining"])
+	for i in sim._cars.size():
+		if sim._cars[i]["go_at"] < 0.0:  # from migrate()
+			sim._cars[i]["go_at"] = QualifyingCrew.next_run(sim, i)
 	return sim
 
 
@@ -590,6 +601,7 @@ static func migrate(d: Dictionary, from_version: int) -> Dictionary:
 		car["lap_pace"] = car["pace"]
 		car["in_at"] = road.length + road.pit_entry
 		car["run_laps"] = 1
+		car["go_at"] = -1.0  # planned for a much shorter session, so from_dict() plans it again
 		# Its attempt is used once the flying lap has begun.
 		car["runs"] = 1 if int(car["phase"]) >= Phase.FLYING else 0
 		car["lap"] = car["runs"]

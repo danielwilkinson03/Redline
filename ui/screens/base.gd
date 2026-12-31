@@ -1,5 +1,5 @@
 extends UiScreen
-## Home base: four buildings, one builder. Pick what to expand next.
+## Home base: five buildings, one builder. Pick what to expand next.
 
 var _pick := ""
 

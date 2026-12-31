@@ -64,6 +64,8 @@ static func after_mistake(sim: QualifyingSim, i: int) -> void:
 ## How many flying laps suit these tires here. A second lap is worth it where tires warm up slowly,
 ## and for a car with no time yet, in case something spoils the first.
 static func best_laps(sim: QualifyingSim, i: int, tire: int, no_time: bool) -> int:
+	if not sim.time_for_two():
+		return 1
 	return 2 if no_time or sim.run_loss(i, 2, 2, tire) < sim.run_loss(i, 1, 1, tire) else 1
 
 

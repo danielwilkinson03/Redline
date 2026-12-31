@@ -9,7 +9,10 @@ func get_data() -> Dictionary:
 func on_action(name: String, payload: Dictionary) -> bool:
 	if name != "answer":
 		return false
-	Mailbox.answer(app.game, payload.id, payload.option)
+	var problem := Mailbox.answer(app.game, payload.id, payload.option)
+	if problem != "":
+		screen.tell("That didn't work", problem)
+		return true
 	if UiApp.SCREENS.has(payload.option):
 		app.go(payload.option)
 	else:

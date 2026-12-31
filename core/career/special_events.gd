@@ -15,7 +15,7 @@ const EVENTS: Array[Dictionary] = [
 	{"id": "long_haul", "title": "The Long Haul", "twist": "Half as long again",
 		"text": "Half as many laps again as a normal race here. Expect an extra pit stop, and more time for a car to break.",
 		"laps": 1.5,
-		"keep": "Parts on a car that finishes get three races' worth of proof instead of one.",
+		"keep": "Long runs find weak spots. The car gets a little more reliable for each of yours that finishes.",
 		"risk": "More laps mean more chances of a breakdown or a crash, and you pay for repairs.",
 		"avoid": ["aurel_crown", "stannick_quarry"]},
 	{"id": "back_to_front", "title": "Back to Front", "twist": "Strongest car starts last",
@@ -31,9 +31,9 @@ const EVENTS: Array[Dictionary] = [
 		"risk": "Drivers make more mistakes on a wet track, and you pay for repairs.",
 		"avoid": ["ember_flats", "saffron_wells"]},
 	{"id": "level_field", "title": "Level Field", "twist": "Everyone drives the same car",
-		"text": "Every team gets the same borrowed car, so your own parts don't matter. Only drivers, pit crews and your decisions do.",
+		"text": "Every team gets the same borrowed car, so your own doesn't matter. Only drivers, pit crews and your decisions do.",
 		"same_cars": true,
-		"keep": "Drivers who finish get calmer under pressure. Your own cars stay at home, so nothing on them is proven.",
+		"keep": "Drivers who finish get calmer under pressure. Your own cars stay at home.",
 		"risk": "The fee is higher because it covers repairs. A weak driver has no strong car to hide in.",
 		"avoid": []},
 	{"id": "all_or_nothing", "title": "All or Nothing", "twist": "A short race, places by lot",
@@ -104,7 +104,7 @@ static func terms(id: String, tier: int) -> Dictionary:
 		"fee": TeamBalance.money(TeamBalance.EVENT_FEES[id], tier),
 		"prizes": TeamBalance.EVENT_PRIZES[id].map(func(share: float) -> int: return TeamBalance.money(share, tier)),
 		"learn": TeamBalance.EVENT_LEARNING.get(id, {}).duplicate(),
-		"proving": int(TeamBalance.EVENT_PROVING.get(id, 0)),
+		"proving": float(TeamBalance.EVENT_PROVING.get(id, 0.0)),
 		"same_cars": find(id).get("same_cars", false),
 	}
 
@@ -137,8 +137,8 @@ static func prepare_entries(event: Dictionary, entries: Array, seed_text := "") 
 	if event.has("grid"):
 		var order := entries.duplicate()
 		order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			var one: float = a.get("best_rating", a["rating"])
-			var two: float = b.get("best_rating", b["rating"])
+			var one: float = a["rating"]
+			var two: float = b["rating"]
 			return one < two if one != two else a["car_id"] < b["car_id"])
 		if event["grid"] == "drawn":
 			order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["car_id"] < b["car_id"])

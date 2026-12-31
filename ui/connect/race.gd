@@ -123,8 +123,7 @@ func _finish() -> void:
 	var series := session.career.player_series()
 	var done := session.finish_live()
 	var earned := {}
-	# The last race also ends the season, which starts a new ledger.
-	var after: Dictionary = team["last_ledger" if session.career.phase == Career.SEASON_OVER else "ledger"]
+	var after: Dictionary = team["ledger"]
 	for source: String in after:
 		var change := int(after[source]) - int(before.get(source, 0))
 		if change != 0:

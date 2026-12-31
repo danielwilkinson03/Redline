@@ -59,7 +59,7 @@ func test_decisions_have_their_own_sounds() -> void:
 	_press_when_asked("sign_sponsor")
 	check_equal(_heard(), ["ui_money"])
 	_hush()
-	app.screen.act("build_part", {"id": "made_up"})
+	app.screen.act("set_budget")
 	check_equal(_heard(), ["ui_upgrade"])
 
 

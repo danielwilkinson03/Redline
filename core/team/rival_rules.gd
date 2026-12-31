@@ -27,7 +27,7 @@ const HABITS := {
 	"stops": ["Usually stops earlier than most.", "Usually runs longer than most before stopping."],
 	"rain": ["Among the first to fit wet tires.", "Among the last to fit wet tires."],
 	"early_pace": ["Pushes hard in the opening laps.", "Takes the opening laps gently."],
-	"late_pace": ["Saves its attack for the end.", "Fades in the closing laps."],
+	"late_pace": ["Saves its push for the end.", "Fades in the closing laps."],
 	"orders": ["Swaps its cars around when it suits the team.", ""],
 }
 
