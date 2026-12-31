@@ -35,12 +35,12 @@ func _tiles(tiles: Array) -> Control:
 			# A darker band behind the figure, so it reads apart from the button's name.
 			inside = Ui.col([title, Ui.panel(value, Look.ACTION_PRESSED, 8, 2)], 6)
 		elif t.get("count", 0) > 0:
-			var accent := Look.lit(Look.col(data.color))
+			# Never the team's color: a red team's count would vanish on the red button.
 			var count := PanelContainer.new()
 			count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			count.add_theme_stylebox_override("panel", Look.box(accent, 40, 26, 4))
-			count.add_child(Ui.text(str(int(t.count)), "strong", Look.ink_on(accent), false))
+			count.add_theme_stylebox_override("panel", Look.box(Look.CREAM, 40, 26, 4))
+			count.add_child(Ui.text(str(int(t.count)), "strong", Look.INK, false))
 			inside = Ui.row([title, count], 8)
 		var tap := Tap.make(inside, "chosen", t.title + (", %d waiting" % t.count if t.get("count", 0) > 0 else ""))
 		tap.custom_minimum_size.x = 10
