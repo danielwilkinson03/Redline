@@ -56,14 +56,14 @@ func on_action(name: String, payload: Dictionary) -> bool:
 
 - `tick(delta)` runs every frame while the screen shows. `closing()` runs before it goes.
 - `app.game` is `ui/connect/game.gd`, shared by every connector. `app.game.session.career` and `.team` hold the rules, and `app.game.track(id)` finds a track.
-- Call `app.game.save()` after each decision and each lap. During a race it writes in the background, so the picture stays smooth. The app also calls it when Android hides the game, and on back or close. In tests, call `save_now()` before letting go of a game, so no write outlives it.
+- Call `app.game.save()` after each decision and each lap. During a race it writes in the background, so the picture stays smooth. The app also calls it when Android hides the game, and on back or close. As the app closes it waits for any save still being written, because Godot crashes on the way out otherwise. A test that drops a game without its app must call `save_now()` or `finish_saving()` itself.
 - `app.game.is_quick()` is true during a quick race from the menu: a throwaway career that is never saved. Pass it to the race screen as `data.quick`.
 - Pass events from the rules to `app.game.news(events)` to show them in the mail.
 - `app.go("home")` is right after any step: it opens the season end or job offers instead when one is due.
 - If the rules turn the player down, such as when money is short, set `refused = true` in `on_action`, so the player hears the "not allowed" sound.
 - Buttons, back, switches, music and decisions that cost money already make their sounds. To give another decision one, add it to `ACTION_SOUNDS` in `ui/app.gd`.
 - The drivers, car, staff, base, sponsors and money connectors extend `TeamConnector` (`ui/connect/team_connector.gd`), which saves, redraws, explains refusals and blocks changes during a race.
-- Before a choice is made, show what it costs and what it is likely to change: `UiScreen.money_effect()` for money and `Ui.shift()` for anything else. Work both out with the rules' own functions (`WhatIf`, `CarRules.project_range` and so on), never with a second formula in `ui/`. `tests/ui/test_team_screens.gd` checks that each promise comes true.
+- Before a choice is made, show what it costs and what it is likely to change: `UiScreen.money_effect()` for money and `Ui.shift()` for anything else. Work both out with the rules' own functions (`WhatIf`, `DepartmentRules.outlook` and so on), never with a second formula in `ui/`. `tests/ui/test_team_screens.gd` checks that each promise comes true.
 - A screen announces what the player did as `action(name, payload)`. Search the screen's file for `act(` to see them all.
 
 ## Help

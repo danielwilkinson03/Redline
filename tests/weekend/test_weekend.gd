@@ -334,6 +334,16 @@ func test_a_what_if_replay_changes_nothing_real() -> void:
 	check(_everything_real() == before, "the reopened career is different")
 
 
+func test_closing_mid_race_waits_for_the_save_being_written() -> void:
+	await _start_race()
+	_game.save()
+	check(_game._store._task >= 0, "the race did not save in the background")
+	_app.free()
+	# Godot crashes on the way out if a background save was never waited for.
+	check_equal(_game._store._task, -1, "the game closed without waiting for its save")
+	await _open_app()
+
+
 func test_dropping_out_is_never_called_better() -> void:
 	var words: Script = load("res://ui/connect/what_if.gd")
 	var tone := func(real: Array, other: Array) -> int:

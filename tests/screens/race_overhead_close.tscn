@@ -4,6 +4,7 @@
 
 [node name="Stage" type="Control"]
 script = ExtResource("1")
-track_id = "cinder_quay"
-camera = "map"
+track_id = "fernhollow"
+camera = "overhead"
 start_time = 30.0
+closer = 0.8

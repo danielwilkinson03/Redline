@@ -170,6 +170,25 @@ func test_the_month_adds_up() -> void:
 	check_equal(app.game.money_a_month(), money.monthly_total)
 
 
+## No screen may look for the player's own team in data/teams.json.
+func test_a_team_of_your_own_opens_every_screen() -> void:
+	var made: Dictionary = app.game.draft().found_team({"name": "Test Pilots", "series_id": "foundry_cup",
+		"colors": {"primary": "#112233", "secondary": "#ffeedd", "ribbon": "#ff8800"}, "badge": {"shape": "shield", "mark": "bolt"}})
+	check(made.ok and app.game.start_career(made.team_id), "the career should start")
+	app.game.session = null
+	check(app.game.open_career(), "and open again")
+	check_equal(_team().name, "Test Pilots")
+	for id: String in SCREENS + ["mail", "calendar", "standings"]:
+		_open(id)
+		await tree.process_frame
+	while app.game.session.career.phase == Career.MANAGE:
+		app.game.next_week()
+	app.go("home")
+	app.game.go_racing()
+	await tree.process_frame
+	check_equal(app.current, "prep")
+
+
 func test_a_dilemma_is_answered_in_the_mail() -> void:
 	_give_money()
 	Dilemmas.open(_world(), _team(), Dilemmas.find("ticket_stand"))
