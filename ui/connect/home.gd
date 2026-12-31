@@ -12,16 +12,17 @@ func get_data() -> Dictionary:
 	var weeks: int = int(career.next_race().get("week", career.week)) - career.week
 	var rounds: int = career.calendar[career.player_series()].size()
 	var racing := career.phase == Career.RACE
-	var letters: int = Mailbox.items(app.game).size()
 	return {
-		"team": mine.name, "team_id": mine.id, "color": mine.colors.ribbon, "series": app.game.series_name(), "money": mine.money,
+		"team": mine.name, "badge": app.game.badge(mine.id), "color": mine.colors.ribbon, "series": app.game.series_name(), "money": mine.money,
 		"top": [
 			{"title": "Calendar", "value": "Season %d" % career.season, "screen": "calendar"},
+			{"title": "Popularity", "value": "%d%%" % roundi(mine.popularity), "screen": "popularity"},
 			{"title": "Standings", "value": Look.ordinal(_place(career)), "screen": "standings"},
 		],
 		"areas": _areas(team, mine),
 		"bottom": [
-			{"title": "Mail", "count": letters, "screen": "mail"},
+			{"title": "Mail", "count": Mailbox.waiting(app.game), "screen": "mail"},
+			{"title": "History", "screen": "history"},
 			{"title": "Sponsors", "screen": "sponsors"},
 		],
 		"next": "Special event: %s" % special.title if not special.is_empty() else "Round %d of %d, %s%s" % [race.get("round", 0), rounds, track.get("name", ""),

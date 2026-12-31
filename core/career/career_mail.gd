@@ -35,6 +35,7 @@ const LETTERS := {
 	"dilemma": ["Team office", "A decision for you"],
 }
 ## Rivals' news worth a letter, if they race in the player's series.
+const PADDOCK_FROM := "Paddock news"
 const PADDOCK := {"driver_signed": "A rival signs a driver", "driver_retired": "A driver retires"}
 
 
@@ -52,7 +53,7 @@ static func file(mail: Array, events: Array, team_id: String, rivals: Array, sea
 		if about in ["", team_id]:
 			heading = LETTERS.get(type, [])
 		elif about in rivals and PADDOCK.has(type):
-			heading = ["Paddock news", PADDOCK[type]]
+			heading = [PADDOCK_FROM, PADDOCK[type]]
 		if not heading.is_empty():
 			_add(mail, {"season": season, "week": week, "type": type, "from": heading[0], "title": heading[1], "text": event["text"]})
 

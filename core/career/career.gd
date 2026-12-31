@@ -38,7 +38,8 @@ var next_series_of := {}
 var last_summary := {}
 ## Race choices made before the start: {grid: {car_id: position}, cars: {car_id: {start_tire, setup, plan}}}.
 var weekend := {}
-## One line per finished season.
+## One line per finished season: {season, champions, player}. Seasons finished before the history page
+## existed have no `wins` or `podiums` in `player`.
 var history := []
 ## Teams the player has run: [{team_id, from_season, from_week}].
 var stints := []
@@ -96,6 +97,15 @@ func read_mail(id: int) -> void:
 ## Best first. kind is "drivers" or "teams".
 func standings(series_id: String, kind: String) -> Array:
 	return Standings.ranked(tables[series_id], kind)
+
+
+## How often the player's cars came home from one place to another this season. 0 is first place.
+func finishes(from: int, to: int) -> int:
+	var count := 0
+	var finishes: Array = tables[player_series()]["teams"][player_team_id]["finishes"]
+	for place in range(from, mini(to + 1, finishes.size())):
+		count += int(finishes[place])
+	return count
 
 
 ## The player's race this week if it is still to be run, or {}. An event they have entered counts.
@@ -526,7 +536,8 @@ func _end_season(team: Object) -> Array:
 		"invitation": SeasonFormat.SERIES_ORDER[tier] if invited else "",
 		"player": {"team_id": player_team_id, "team_name": _name(player_team_id, team),
 			"series_id": player_series(), "position": position,
-			"points": tables[player_series()]["teams"][player_team_id]["points"]},
+			"points": tables[player_series()]["teams"][player_team_id]["points"],
+			"wins": finishes(0, 0), "podiums": finishes(0, 2)},
 	}
 	history.append({"season": season, "champions": champions, "player": {}})
 	_place_teams(false)

@@ -30,7 +30,7 @@ func _ready() -> void:
 	while career.week < weeks or (weeks > 0 and career.phase == Career.RACE):
 		if career.phase == Career.RACE:
 			var setup := career.race_setup(app.game.session.team)
-			app.game.news(career.finish_race(QuickRace.run(career.due_race(), setup.entries, setup.laps, str(setup.seed)), app.game.session.team))
+			career.finish_race(QuickRace.run(career.due_race(), setup.entries, setup.laps, str(setup.seed)), app.game.session.team)
 		else:
 			app.game.next_week()
 	app.go(screen)

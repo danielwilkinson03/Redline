@@ -30,12 +30,11 @@ func test_music_follows_the_screens() -> void:
 		check_equal(sound.current_music(), step[1], step[0])
 
 
-func test_debrief_music_depends_on_the_result() -> void:
-	app.go("debrief")
+func test_the_results_have_their_own_music() -> void:
+	app.go("results")
 	check_equal(sound.current_music(), &"result")
-	check(UiApp._won({"cars": [{"status": "finished", "position": 4}, {"status": "finished", "position": 1.0}]}), "a win was missed")
-	check(not UiApp._won({"cars": [{"status": "out", "position": 1}]}), "a car that stopped cannot win")
-	check(not UiApp._won({}), "no cars is not a win")
+	app.go("debrief")
+	check_equal(sound.current_music(), &"result", "the debrief carries it on")
 
 
 func test_back_sounds_once() -> void:
