@@ -199,6 +199,14 @@ func test_every_round_has_a_page() -> void:
 		check_equal(app.current, "calendar")
 
 
+func test_a_career_that_cannot_start_says_why() -> void:
+	app.go("new_career")
+	app.screen._step = "series"
+	app.game.problem = "The phone may be out of space."
+	app.refresh()
+	check(app.screen.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == app.game.problem), "no reason shown")
+
+
 func test_each_notice_is_dismissed_on_its_own() -> void:
 	app.game.start_career("copper_finch")
 	app.game.notices.assign(["First", "Second"])
@@ -353,6 +361,19 @@ func test_going_broke_offers_other_teams() -> void:
 	await _press("Run ")
 	check_equal(app.game.team_id(), offer)
 	check_equal(app.current, "home")
+
+
+func test_a_question_shows_once_in_the_mail() -> void:
+	app.game.start_career("copper_finch")
+	var team: TeamWorld = app.game.session.team
+	while team.dilemma().is_empty():
+		if app.game.session.career.phase == Career.RACE:
+			_decide_race()
+		else:
+			app.game.next_week()
+	var words: String = team.dilemma().text
+	var shown := Mailbox.items(app.game).filter(func(l: Dictionary) -> bool: return words in l.text)
+	check_equal(shown.size(), 1)
 
 
 func test_every_answer_in_the_mail_leads_somewhere() -> void:

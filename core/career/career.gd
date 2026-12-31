@@ -12,7 +12,7 @@ extends RefCounted
 ## `team` arguments are the TeamWorld, which holds every team's cars, people and money.
 ## Functions that move time on return an array of events: {type, team_id, text, data}.
 
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 
 const MANAGE := "manage"
 const RACE := "race"
@@ -102,9 +102,12 @@ func standings(series_id: String, kind: String) -> Array:
 ## How often the player's cars came home from one place to another this season. 0 is first place.
 func finishes(from: int, to: int) -> int:
 	var count := 0
-	var finishes: Array = tables[player_series()]["teams"][player_team_id]["finishes"]
-	for place in range(from, mini(to + 1, finishes.size())):
-		count += int(finishes[place])
+	for races: Array in calendar.values():
+		for race: Dictionary in races:
+			# The team they ran that day, since a takeover can move them during a season.
+			if race.has("player_team_id"):
+				for car: Dictionary in race["order"].slice(from, to + 1):
+					count += int(car["team_id"] == race["player_team_id"] and not car["dnf"])
 	return count
 
 
@@ -247,6 +250,8 @@ func finish_race(result: Dictionary, team: Object) -> Array:
 	if phase != RACE or race.is_empty() or race["race_id"] != result.get("race_id"):
 		push_warning("finish_race ignored: that race is not due")
 		return []
+	if event.is_empty():
+		race["player_team_id"] = player_team_id
 	var events := _score(player_series(), race, result, team) if event.is_empty() else _finish_event(result, team)
 	weekend = {}
 	events.append_array(_settle(team))
@@ -396,7 +401,24 @@ static func migrate(data: Dictionary, from_version: int) -> Dictionary:
 		data["mail"] = []
 		# Older versions told the teams as soon as the season ended.
 		data["settled"] = true
+	if from_version < 5:
+		# Nothing could show these letters before, so they would all arrive at once as new.
+		for letter: Dictionary in data["mail"]:
+			letter["read"] = true
+		_mark_races(data)
 	return data
+
+
+## Notes which team the player ran in each race of the season under way, for saves from before that was kept.
+static func _mark_races(data: Dictionary) -> void:
+	for races: Array in data["calendar"].values():
+		for race: Dictionary in races:
+			var ran := ""
+			for stint: Dictionary in data["stints"]:
+				if int(stint["from_season"]) < int(data["season"]) or int(stint["from_week"]) <= int(race["week"]):
+					ran = stint["team_id"]
+			if race.get("order", []).any(func(car: Dictionary) -> bool: return car["team_id"] == ran):
+				race["player_team_id"] = ran
 
 
 ## Problems that would stop the career from continuing. Empty when it is sound.

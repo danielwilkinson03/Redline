@@ -2,7 +2,7 @@ class_name CareerMail
 extends RefCounted
 ## The mailbox: what has happened to the player's team, kept until newer letters push it out.
 ## A letter is {id, season, week, type, from, title, text, read}, newest first. `type` is the event's
-## own, so a screen can offer the right next step, such as answering a "dilemma".
+## own. An open dilemma is not a letter: TeamWorld.dilemma() has it until it is answered.
 
 const KEPT := 60
 
@@ -32,7 +32,6 @@ const LETTERS := {
 	"promotion_terms": ["Race control", "Joining a bigger series"],
 	"relegation_terms": ["Race control", "Joining a smaller series"],
 	"sponsor_bonus": ["Sponsors", "A goal met"],
-	"dilemma": ["Team office", "A decision for you"],
 }
 ## Rivals' news worth a letter, if they race in the player's series.
 const PADDOCK_FROM := "Paddock news"

@@ -166,6 +166,8 @@ func _series_page() -> void:
 	header(_name if _name != "" else "Create your team", true)
 	fixed(SeasonPage.subtitle("Step 3 of 3"))
 	var p := page(28)
+	if data.get("problem", "") != "":
+		p.add_child(Ui.text(data.problem, "strong", Look.LIMIT))
 	p.add_child(Ui.text("Championships", "head"))
 	for s: Dictionary in data.own.series:
 		var note := Ui.text("You start here" if s.open else "By invitation. Finish in the top two below it to be asked.", "strong", Look.GAIN if s.open else Look.MUTED)
