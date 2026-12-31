@@ -7,11 +7,15 @@ extends RefCounted
 ## When and why to change a driver straight away. The gain is in overall-rating points.
 const SIGNING_WEEKS := 2
 const SIGNING_GAIN := 4.0
+## How much better, in points, a replacement has to be before someone is let go for them.
+const STAFF_GAIN := 8.0
 
 
 static func run_week(w: TeamWorld, team: Dictionary) -> void:
 	_sponsors(w, team)
 	_staff(w, team)
+	# Drivers come first as a season starts; the departments get what is left.
+	_sign_now(w, team)
 	_budget(w, team)
 	_academy(w, team)
 	_drivers(w, team)
@@ -38,10 +42,12 @@ static func _staff(w: TeamWorld, team: Dictionary) -> void:
 			if current.seasons_left == 1 and w.progress() > 0.6 and current.skill >= good_enough \
 					and StaffRules.ask(w, team, current).salary <= budget:
 				StaffRules.renew(w, team, current.id, 2)
-			continue
+			# Someone from the series below is worth paying off for a clearly better replacement.
+			if current.skill >= good_enough or StaffRules.severance(w, current) > MoneyRules.spare(w, team) / 4:
+				continue
 		var best := {}
 		for s: Dictionary in StaffRules.candidates(w, team, role):
-			if StaffRules.ask(w, team, s).salary <= budget:
+			if StaffRules.ask(w, team, s).salary <= budget and s.skill >= current.get("skill", 0.0) + STAFF_GAIN:
 				best = s
 				break
 		if not best.is_empty():
@@ -134,12 +140,22 @@ static func best_signing(w: TeamWorld, team: Dictionary, spare: int, least_gain:
 	return best
 
 
+## What could go on drivers if the departments made do with half their money.
+static func signing_money(w: TeamWorld, team: Dictionary) -> int:
+	var months_left := float(w.season_weeks() - w.week()) * TeamBalance.MONTHS / w.season_weeks()
+	return mini(team.money, MoneyRules.spare(w, team) + int(team.budget * months_left / 2.0))
+
+
+## As a season starts, a team whose drivers aren't up to its series looks for better ones.
+static func _sign_now(w: TeamWorld, team: Dictionary) -> void:
+	if w.week() > SIGNING_WEEKS or team.tier == 1:
+		return
+	var found := best_signing(w, team, signing_money(w, team), SIGNING_GAIN)
+	if not found.is_empty():
+		DriverMarket.make_offer(w, team, found.driver_id, found.offer)
+
+
 static func _drivers(w: TeamWorld, team: Dictionary) -> void:
-	# As a season starts, a team whose drivers aren't up to its series looks for better ones.
-	if w.week() <= SIGNING_WEEKS:
-		var found := best_signing(w, team, MoneyRules.spare(w, team), SIGNING_GAIN)
-		if not found.is_empty():
-			DriverMarket.make_offer(w, team, found.driver_id, found.offer)
 	if not DriverMarket.market_open(w):
 		return
 	if w.progress() < 0.85 and w.rng.randf() > 0.3:

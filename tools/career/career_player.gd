@@ -195,11 +195,14 @@ func _staff() -> void:
 			if policy["staff"] != "drift" and current["seasons_left"] == 1 and team.progress() > 0.6 \
 					and current["skill"] >= TeamBalance.STAFF_MEAN[mine["tier"]] - 8.0 and StaffRules.ask(team, mine, current)["salary"] <= budget:
 				team.renew_staff(mine["id"], current["id"], 2)
-			continue
+			if policy["staff"] == "drift" or current["skill"] >= TeamBalance.STAFF_MEAN[mine["tier"]] - 8.0 \
+					or StaffRules.severance(team, current) > _spare() / 4:
+				continue
 		var best := {}
 		for s: Dictionary in team.candidates(mine["id"], role):
 			var wants := StaffRules.ask(team, mine, s)
-			if wants["ok"] and wants["salary"] <= budget and (best.is_empty() or s["skill"] > best["skill"]):
+			if wants["ok"] and wants["salary"] <= budget and s["skill"] >= current.get("skill", 0.0) + TeamAI.STAFF_GAIN \
+					and (best.is_empty() or s["skill"] > best["skill"]):
 				best = s
 		if not best.is_empty():
 			team.hire_staff(mine["id"], best["id"], 2)
@@ -255,7 +258,7 @@ func _drivers() -> void:
 			team.join_academy(mine["id"], d["id"])
 	if policy["drivers"] == "drift":
 		return
-	var found := TeamAI.best_signing(team, mine, mine["money"] if policy["reserve"] < 0.0 else _spare(), 4.0)
+	var found := TeamAI.best_signing(team, mine, mine["money"] if policy["reserve"] < 0.0 else TeamAI.signing_money(team, mine), 4.0)
 	if not found.is_empty():
 		team.offer_driver(mine["id"], found["driver_id"], found["offer"])
 	if team.progress() < 0.5:
