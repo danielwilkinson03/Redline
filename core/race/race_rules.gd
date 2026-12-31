@@ -20,8 +20,8 @@ const LOSS_NAMES: Array[String] = [
 enum Loss { TIRES, SURFACE, PACE, FUEL, TRAFFIC, MISTAKE, TROUBLE, PIT, SAFETY_CAR, SETUP }
 
 # Ratings: percent of lap time for each rating point away from 50.
-const DRIVER_PER_POINT := 0.035
-const CAR_PER_POINT := 0.055
+const DRIVER_PER_POINT := 0.063
+const CAR_PER_POINT := 0.1
 const WET_PER_POINT := 0.06
 
 # Tires.

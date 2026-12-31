@@ -4,6 +4,11 @@ extends RefCounted
 ## and go through the same functions, so there is nothing here the player couldn't do.
 
 
+## When and why to change a driver straight away. The gain is in overall-rating points.
+const SIGNING_WEEKS := 2
+const SIGNING_GAIN := 4.0
+
+
 static func run_week(w: TeamWorld, team: Dictionary) -> void:
 	_sponsors(w, team)
 	_staff(w, team)
@@ -50,6 +55,7 @@ static func _budget(w: TeamWorld, team: Dictionary) -> void:
 	var months_left := maxf(0.5, float(w.season_weeks() - w.week()) * TeamBalance.MONTHS / w.season_weeks())
 	# Money already counted for the departments is there to spend again.
 	var free: float = MoneyRules.spare(w, team) + (0.0 if DepartmentRules.stopped(team) else team.budget * months_left)
+	free *= TeamBalance.AI_DRIVE[team.tier]
 	var usual := float(DepartmentRules.usual_budget(team.tier))
 	var monthly := clampf(free / months_left * (0.75 + 0.3 * team.habits.aggression), usual * 0.25, usual * 1.5)
 	var pull := {}
@@ -100,7 +106,40 @@ static func driver_value(team: Dictionary, d: Dictionary, salary: int) -> float:
 	return value - 12.0 * strain - (40.0 * (strain - 1.25) if strain > 1.25 else 0.0)
 
 
+## The free driver who would help most if they took a seat today, after paying off the one they
+## replace: {driver_id, offer}, or {} when nobody is worth it. `spare` has to cover it all.
+static func best_signing(w: TeamWorld, team: Dictionary, spare: int, least_gain: float) -> Dictionary:
+	var left := 1.0 - w.progress()
+	var best := {}
+	var most := least_gain
+	for car: Dictionary in team.cars:
+		if car.driver_id == "":
+			continue
+		var now: Dictionary = w.state.drivers[car.driver_id]
+		var worth := driver_value(team, now, now.contract.salary)
+		for d: Dictionary in w.state.drivers.values():
+			if d.status != "free" or DriverRules.overall(d.skills) < DriverRules.overall(now.skills) + least_gain:
+				continue
+			for seasons in [2, 1]:
+				var offer := {"seasons": seasons, "start": "now", "replaces": now.id}
+				var wants := DriverMarket.quote(w, team, d.id, offer)
+				if not wants.ok:
+					continue
+				var bill: float = wants.cost + maxf(0.0, wants.salary - now.contract.salary) * left
+				var gain: float = driver_value(team, d, wants.salary) - worth - 15.0 * wants.cost / TeamBalance.money(1.0, team.tier)
+				if bill <= spare and gain > most:
+					most = gain
+					best = {"driver_id": d.id, "offer": offer}
+				break
+	return best
+
+
 static func _drivers(w: TeamWorld, team: Dictionary) -> void:
+	# As a season starts, a team whose drivers aren't up to its series looks for better ones.
+	if w.week() <= SIGNING_WEEKS:
+		var found := best_signing(w, team, MoneyRules.spare(w, team), SIGNING_GAIN)
+		if not found.is_empty():
+			DriverMarket.make_offer(w, team, found.driver_id, found.offer)
 	if not DriverMarket.market_open(w):
 		return
 	if w.progress() < 0.85 and w.rng.randf() > 0.3:

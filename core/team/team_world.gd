@@ -423,19 +423,24 @@ func is_broke(team_id: String) -> bool:
 func change_player_team(old_team_id: String, new_team_id: String) -> Array:
 	for team_id: String in [old_team_id, new_team_id]:
 		var t := team(team_id)
+		t.erase("no_loan_until")
 		t.loan = 0
 		t.loan_weekly = 0
 		t.debt_weeks = 0
 		t.month = {}
-		var top_up: int = TeamBalance.money(TeamBalance.START_MONEY, t.tier) - t.money
+		var share := TeamBalance.NEW_JOB_MONEY if team_id == new_team_id else TeamBalance.START_MONEY
+		var top_up: int = TeamBalance.money(share, t.tier) - t.money
 		if top_up > 0:
 			MoneyRules.book(t, top_up, "owner_help")
 	set_player_team(new_team_id)
 	team(new_team_id).budget_set = false
+	team(new_team_id).no_loan_until = state.season + 1
+	# Fans and sponsors remember how the last job ended.
+	PopularityRules.change(team(new_team_id), -TeamBalance.NEW_JOB_DOUBT)
 	Dilemmas.new_season(self)
 	state.dilemma_week += state.week
 	state.posts = []
-	note("new_job", new_team_id, "You are now in charge of %s." % team(new_team_id).name)
+	note("new_job", new_team_id, "You are now in charge of %s. Fans and sponsors will need convincing after how the last job ended." % team(new_team_id).name)
 	return _take_events()
 
 

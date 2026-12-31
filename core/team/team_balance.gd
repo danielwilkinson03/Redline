@@ -39,17 +39,22 @@ const RACE_PURSE := 0.5
 const FINAL_PRIZE := 0.8
 const RUNNING_COST := 0.35
 const START_MONEY := 0.9
+## Share of the money they could put into the car that computer teams do, by series. Small teams play safe.
+const AI_DRIVE := [0.0, 0.45, 0.75, 1.0]
+## Going broke: the least money the player's next team has, and the popularity it loses by hiring them.
+const NEW_JOB_MONEY := 0.2
+const NEW_JOB_DOUBT := 12.0
 const RESERVE := 0.15
 const PARACHUTE := 0.35
 const RELEGATION_PAY_CUT := 0.45
 ## A promoted team gets a grant and standard parts at least this far up the new series' range.
 const PROMOTION_GRANT := 0.4
-const PROMOTION_PARTS := 0.38
+const PROMOTION_PARTS := 0.6
 ## A car built for a higher series is cut back to at most this far up the lower one's range. Without
 ## this, the two teams coming down win both promotion places back every year and nobody else moves.
-const RELEGATION_PARTS := 0.65
+const RELEGATION_PARTS := 0.5
 ## Drivers this far above the lower series' usual level leave a team that is relegated.
-const RELEGATION_LEAVE := 12.0
+const RELEGATION_LEAVE := 8.0
 
 const CRASH_REPAIR := 0.02
 const BREAKDOWN_REPAIR := 0.012
