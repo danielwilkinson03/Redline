@@ -35,7 +35,7 @@ GitHub runs the tests and pictures on every pull request (`.github/workflows/che
 ### Phone and releases
 - Target and test device: Pixel 9 Pro (1280 x 2856 px, 495 ppi).
 - Daniel installs by tapping a download on the phone. Never require a computer or `adb`.
-- Each merge to `main` that passes its checks publishes a signed APK as a GitHub release that installs over the last one. The newest is always at https://github.com/danielwilkinson03/Redline/releases/latest/download/Redline.apk
+- Each merge to `main` that passes its checks publishes a signed APK as a GitHub release that installs over the last one. Its version is `1.0.` and the number of commits on `main`, and `android/release_notes.md` tells players how to install it. The newest is always at https://github.com/danielwilkinson03/Redline/releases/latest/download/Redline.apk
 - Never change the signing key or the app ID after the first install: that forces an uninstall, which erases saved games. The app ID is `app.redline.racestrategy`.
 - Goal: a steady 60 frames per second with a full field. After a change to the 3D race or its artwork, ask Daniel to run the smoothness test in `perf/` on his phone.
 - GitHub saves pictures of the screens at Pixel 9 Pro size on every branch.

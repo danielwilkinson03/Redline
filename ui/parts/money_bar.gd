@@ -26,7 +26,7 @@ static func make(amount: float, a_month: Variant = null, open := false) -> Money
 	coin.add_child(i)
 	var right: Control = Ui.space()
 	if a_month != null:
-		right = _pair("Monthly loss" if a_month < 0 else "Monthly profit", ("+" if a_month > 0 else "") + Look.money(a_month),
+		right = _pair("Monthly loss" if a_month < 0 else "Monthly profit", ("+" if a_month > 0 else "") + Look.money(absf(a_month)),
 			Look.LIMIT if a_month < 0 else Look.GAIN, HORIZONTAL_ALIGNMENT_RIGHT)
 	for side: Control in [left, right]:
 		side.size_flags_horizontal = Control.SIZE_EXPAND_FILL

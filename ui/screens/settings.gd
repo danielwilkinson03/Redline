@@ -1,5 +1,5 @@
 extends UiScreen
-## Settings, licenses, and erasing a career.
+## Settings, updates, licenses, and erasing a career.
 
 const LEVELS := [{"id": "0", "title": "Off"}, {"id": "0.35", "title": "Low"}, {"id": "0.7", "title": "Mid"}, {"id": "1", "title": "Full"}]
 
@@ -18,10 +18,14 @@ func build() -> void:
 		_switch("Less motion", "Turns off fades and moving backgrounds.", "reduce_motion"),
 	], 16))
 	p.add_child(Ui.col([
+		Ui.text("Updates", "strong"),
+		Ui.text("You have version %s. Install a newer one over this one. Your career stays." % data.get("version", "preview"), "small", Look.MUTED),
+		Tap.words("See the newest version").then(func() -> void: act("see_newest")),
+	], 16))
+	p.add_child(Ui.col([
 		Tap.words("Licenses").then(_licenses),
 		Tap.words("Erase career", "limit").set_enabled(data.get("has_career", false)).then(_erase),
 	], 20))
-	p.add_child(Ui.text("Version %s" % data.get("version", "preview"), "small", Look.MUTED))
 
 
 func _level(title: String, key: String) -> Control:
