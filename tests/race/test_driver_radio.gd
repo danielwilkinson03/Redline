@@ -35,7 +35,7 @@ func test_honest_drivers_are_right_more_often() -> void:
 		var right := 0
 		var wrong := 0
 		for race_seed in 14:
-			var sim := _dry(race_seed, honesty, [{"lap": 6, "tire": "steady"}])
+			var sim := _dry(race_seed, honesty)
 			sim.run_to_end()
 			for i in [8, 9]:
 				right += sim.cars[i].radio_right

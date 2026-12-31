@@ -14,6 +14,8 @@ const PRACTICE := {
 	"rain": {"title": "The sky", "note": "See rain coming more clearly", "runs": {"rain": 3}},
 	"pit": {"title": "Pit stops", "note": "Know better where a stop would leave you", "runs": {"pit": 3}},
 }
+## Two cars sent at the same moment would spoil each other's lap.
+const APART_S := 9.0
 const PLAN_NAMES := ["No stops", "One stop", "Two stops", "Three stops"]
 
 
@@ -45,6 +47,23 @@ static func names(entries: Array) -> Dictionary:
 	for entry: Dictionary in entries:
 		found[entry["car_id"]] = surname(entry["driver"]["name"])
 	return found
+
+
+## Plays qualifying to the end for the player's cars. windows is {car_id: a key of RUNS}.
+static func run_qualifying(sim: QualifyingSim, windows: Dictionary) -> void:
+	var last_sent := -APART_S
+	var runs := {}
+	for car_id: String in windows:
+		runs[car_id] = RUNS[windows[car_id]].duplicate()
+	while not sim.is_finished():
+		for car_id: String in runs:
+			if runs[car_id].is_empty() or sim.t < runs[car_id][0] * sim.last_call or sim.t < last_sent + APART_S:
+				continue
+			# Refused until the car is back in the garage and ready.
+			if sim.command({"type": "send", "car_id": car_id}.merged(QualifyingAdvice.run(sim, car_id))):
+				runs[car_id].pop_front()
+				last_sent = sim.t
+		sim.advance(1.0)
 
 
 ## What to call the race engineer.

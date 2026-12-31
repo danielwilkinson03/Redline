@@ -7,8 +7,6 @@ const RainForecast := preload("res://core/insight/rain_forecast.gd")
 const InsightDoubt := preload("res://core/insight/insight_doubt.gd")
 
 const POINTS := 7
-## Two cars sent at the same moment would spoil each other's lap.
-const APART_S := 9.0
 
 const GRID_WORDS := {"weakest_first": "No qualifying: the strongest cars on paper start last.", "drawn": "No qualifying: these places were drawn at random."}
 
@@ -59,19 +57,7 @@ func _run(windows: Dictionary) -> void:
 	var sim: QualifyingSim = session.start_live("qualifying")
 	if sim == null:
 		return
-	var last_sent := -APART_S
-	var runs := {}
-	for car_id: String in windows:
-		runs[car_id] = RaceWeekend.RUNS[windows[car_id]].duplicate()
-	while not sim.is_finished():
-		for car_id: String in runs:
-			if runs[car_id].is_empty() or sim.t < runs[car_id][0] * sim.last_call or sim.t < last_sent + APART_S:
-				continue
-			# Refused until the car is back in the garage and ready.
-			if sim.command({"type": "send", "car_id": car_id}.merged(QualifyingAdvice.run(sim, car_id))):
-				runs[car_id].pop_front()
-				last_sent = sim.t
-		sim.advance(1.0)
+	RaceWeekend.run_qualifying(sim, windows)
 	session.career.weekend["windows"] = windows.duplicate()
 	_finish(sim)
 

@@ -62,8 +62,8 @@ static func _consider_stop(sim: RaceSim, car: Car) -> void:
 	var laps_left := sim.laps - car.laps_done
 	if laps_left < 2:
 		return
-	var expected := _expected_wetness(sim, car)
-	var cost := sim.pit_loss
+	var expected := expected_wetness(sim, car)
+	var cost := sim.pit_loss + Rules.TRAFFIC_S
 	var cost_now := cost * (0.6 if sim.safety_car else 1.0)
 	if car.mate >= 0 and sim.cars[car.mate].pit_tire >= 0:
 		cost_now += 3.0  # both cars in at once means one waits
@@ -166,7 +166,7 @@ static func _order_teammate(sim: RaceSim, car: Car) -> void:
 
 
 ## Where the track seems headed over the next few laps, judging only by what is falling now.
-static func _expected_wetness(sim: RaceSim, car: Car) -> float:
+static func expected_wetness(sim: RaceSim, car: Car) -> float:
 	var trust_rain := 0.5 + 0.5 * car.rain_gamble
 	var soaked := minf(1.0, sim.rain * 1.25)
 	if soaked > sim.wetness:
