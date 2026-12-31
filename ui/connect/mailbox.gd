@@ -35,8 +35,9 @@ static func items(game: UiGame) -> Array:
 			"text": "%s, at %s. This week only, and yours to take or leave." % [event.twist, game.track(offer.track_id).get("name", "")],
 			"options": [{"id": "event", "title": "See the event"}, {"id": "later", "title": "Not now"}]})
 	for job: Dictionary in team.to_do(career.player_team_id):
-		var id := "%s %s" % [job.type, job.id]
-		if _later.get(id) == _this_week(career):
+		# One letter covers every empty sponsor space, since they all lead to the same screen.
+		var id := "sponsor" if job.type == "sponsor" else "%s %s" % [job.type, job.id]
+		if _later.get(id) == _this_week(career) or letters.any(func(l: Dictionary) -> bool: return l.id == id):
 			continue
 		var how: Array = TO_DO.get(job.type, ["staff", "To do", "Have a look"])
 		letters.append({"id": id, "title": how[1], "text": job.text,
