@@ -33,11 +33,15 @@ func get_data() -> Dictionary:
 		podiums += career.finishes(0, 2)
 		seasons.push_front({"season": career.season, "series": series, "series_name": SeasonFormat.SERIES_NAMES[series], "team": app.game.session.team.team(career.player_team_id).name,
 			"place": int(row.position) if raced else 0, "note": "%s, %s so far" % [_count(int(row.points), "point"), _count(now, "win")] if raced else "No races yet", "champions": "", "move": ""})
-	var totals := [{"title": "Seasons", "value": str(career.season)}, {"title": "Titles", "value": str(titles)}]
+	var totals := [_total(career.season, "Season"), _total(titles, "Title")]
 	# Careers from before wins were kept can't be added up, so they aren't.
 	if counted:
-		totals.append_array([{"title": "Wins", "value": str(wins)}, {"title": "Podiums", "value": str(podiums)}])
+		totals.append_array([_total(wins, "Win"), _total(podiums, "Podium")])
 	return {"subtitle": app.game.session.team.team(career.player_team_id).name, "totals": totals, "seasons": seasons, "events": _events(career)}
+
+
+func _total(n: int, one: String) -> Dictionary:
+	return {"title": one if n == 1 else one + "s", "value": str(n)}
 
 
 func _events(career: Career) -> Array:

@@ -5,6 +5,7 @@ extends RefCounted
 ## was left and resumed asks again about anything still undecided.
 ##
 ## A call is {id, car_id, kind, lap, from, text, options: [{id, title, note, commands}], urgent}.
+## The first option is what the engineer or driver suggests.
 ## `commands` is what to pass to RaceSim.command() if that answer is chosen. `id` "stay" is always
 ## the answer that changes the least, and is what happens if nobody answers.
 
@@ -166,6 +167,7 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 		"commands": [{"type": "pit", "car_id": car.car_id, "tire": tire, "crew": "careful"}]}
 	var stay := {"id": "stay", "title": "Stay out", "note": "Hold %s for now" % ordinal(car.position), "commands": []}
 	var text := ""
+	var keep := false
 	match kind:
 		"surface":
 			text = "It is too wet for these tires. I am sliding everywhere." if tire == "wet" \
@@ -182,11 +184,20 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 			pit["title"] = "Stop as planned"
 			if tire == info["booked"]["tire"]:
 				pit["commands"] = []
+			elif _suits(sim, car.tire) and not _worth_stopping(sim, car,
+					sim.pit_loss * (RaceForecast.SAFETY_CAR_COST if sim.safety_car else 1.0), 1):
+				# The tires on the car already suit the track, so a stop now only loses places.
+				text = "The plan says stop now, but %s tires are wrong for this track. The ones I have are still good, so I would stay out." \
+					% Rules.TIRE_WORDS[info["booked"]["tire"]]
+				pit["title"] = "Stop for %s tires" % Rules.TIRE_WORDS[tire]
+				stay["note"] = "Keep these tires. You choose when to stop"
+				keep = true
 			else:
 				text = "The plan says stop now, but %s tires are wrong for this track. I would take %s ones." % [Rules.TIRE_WORDS[info["booked"]["tire"]], Rules.TIRE_WORDS[tire]]
 				pit["title"] = "Stop for %s tires" % Rules.TIRE_WORDS[tire]
 			stay["title"] = "Stay out longer"
-			stay["note"] = "You choose when to stop instead"
+			if not keep:
+				stay["note"] = "You choose when to stop instead"
 			stay["commands"] = [{"type": "cancel_pit", "car_id": car.car_id}]
 		"tires":
 			var spoke: bool = car.asked_tires == car.stops and car.said.get("kind", "") != "silent"
@@ -206,7 +217,7 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 				"commands": [{"type": "pace", "car_id": car.car_id, "value": "save"}]}
 			stay = {"id": "stay", "title": "Keep this pace", "note": "Slow down later instead", "commands": []}
 	return {"id": key, "car_id": car.car_id, "kind": kind, "lap": int(info["lap"]) if kind not in ["trouble", "fuel"] else car.laps_done + 1,
-		"from": "Your engineer" if kind == "tires" else "%s on the radio" % name, "text": text, "options": [pit, stay], "urgent": kind in URGENT}
+		"from": "Your engineer" if kind == "tires" else "%s on the radio" % name, "text": text, "options": [stay, pit] if keep else [pit, stay], "urgent": kind in URGENT}
 
 
 ## What a driver wants, as DriverRadio put it. They may be wrong, so their record comes with it.

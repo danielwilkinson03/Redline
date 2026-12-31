@@ -247,6 +247,7 @@ func test_an_invitation_can_be_turned_down_and_accepted_again() -> void:
 	app.go("home")
 	check_equal(app.current, "season_end")
 	check_equal(app.screen.data.invitation, {"series": "Meridian Series", "accepted": true})
+	check_equal(app.screen.data.headline, "Champions", "the title is hidden behind the invitation")
 	app.screen.act("answer_invitation", {"accept": false})
 	check_equal([app.screen.data.next, app.screen.data.invitation.accepted], ["Foundry Cup", false])
 	app.screen.act("answer_invitation", {"accept": true})
@@ -391,6 +392,27 @@ func test_every_answer_in_the_mail_leads_somewhere() -> void:
 	check(asks.call().is_empty(), "the questions never end")
 
 
+func test_nobody_has_a_place_before_the_first_race() -> void:
+	app.game.start_career("copper_finch")
+	app.go("home")
+	check_equal(app.screen.data.top[2].value, "No races yet", "a place was given: %s" % [app.screen.data])
+
+
+func test_scouts_expect_no_more_from_older_drivers() -> void:
+	app.game.start_career("copper_finch")
+	var drivers: Array = app.game.session.team.team_drivers("copper_finch")
+	for age: int in [18, 32, 38]:
+		drivers[0].age = age
+		app.go("home")
+		app.go("drivers")
+		var shown: Dictionary = app.screen.data.drivers.filter(func(d: Dictionary) -> bool: return d.id == drivers[0].id)[0]
+		if age == 18:
+			check(shown.best_note.contains("is possible"), shown.best_note)
+		else:
+			check(shown.best_note.contains("at their best" if age == 32 else "are over"), shown.best_note)
+			check_equal(shown.best_high, shown.overall)
+
+
 func test_history_adds_up_the_seasons() -> void:
 	app.game.start_career("copper_finch")
 	var career: Career = app.game.session.career
@@ -403,6 +425,7 @@ func test_history_adds_up_the_seasons() -> void:
 			app.game.next_week()
 	app.go("history")
 	check_equal(app.screen.data.seasons.size(), 1)
+	check_equal(app.screen.data.totals[0], {"title": "Season", "value": "1"})
 	check_equal(app.screen.data.totals[2], {"title": "Wins", "value": str(wins)})
 	app.game.next_season()
 	app.refresh()

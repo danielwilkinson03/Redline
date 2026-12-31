@@ -32,7 +32,7 @@ func prepare(over: UiScreen, all: Dictionary, car_id: String, back: Callable) ->
 	_clock = Ui.text("", "strong", Look.CREAM, false)
 	var name_line := DriverPanel._line(who.name, "strong", Look.lit(Look.col(who.color)), HORIZONTAL_ALIGNMENT_LEFT)
 	_sky = Ui.icon(all.weather.icon, 60)
-	_sky_words = DriverPanel._line(all.weather.words, "body", Look.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+	_sky_words = Ui.text(all.weather.words, "body")
 	var about := Ui.col([Ui.row([name_line, _place], 20), Ui.rule(),
 		Ui.row([_sky, _sky_words, _clock], 20)], 16)
 	var top := Ui.row([Portrait.make(who.get("person", who.name), Look.col(who.color), 176), about], 28)

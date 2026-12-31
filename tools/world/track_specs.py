@@ -260,7 +260,7 @@ TRACKS = [
         "Bumps, dust and a plunge to the bottom of an open pit. Only tough cars finish.",
         "Will the car last?",
         "The bumps shake cars apart. Back off and you lose places but reach the flag; push and you gamble on "
-        "parts holding together. New, untested parts are a real risk here.",
+        "parts holding together. A car with poor reliability is a real risk here.",
         [c(400, 0, 32, "Tipping Point", 0), c(440, -200, 38, "Haul Road", -5), c(670, -290, 30, "Blast Wall", -11),
          c(600, -580, 55, "Drill Bench", -20), c(310, -510, 42, "Crusher", -26), c(190, -710, 48, "Sump", -31),
          c(-140, -670, 32, "Pit Floor", -29), c(-100, -350, 34, "Conveyor", -18), c(-420, -300, 60, "Spoil Heap", -8),
