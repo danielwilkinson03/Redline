@@ -12,6 +12,13 @@ var _start := "now"
 var _shown := LIST_SIZE
 
 
+## Talks are another page, so they start at the top, and so does the page they end on.
+func show_data(new_data: Dictionary) -> void:
+	if (data.get("talks") == null) != (new_data.get("talks") == null) and is_instance_valid(_scroll):
+		_scroll.scroll_vertical = 0
+	super(new_data)
+
+
 func build() -> void:
 	if data.get("talks") != null:
 		_show_talks(data.talks)

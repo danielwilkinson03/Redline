@@ -384,6 +384,41 @@ func test_a_young_driver_can_be_offered_a_race_seat() -> void:
 	check_equal([app.current, app.screen.data.talks], ["young", null])
 
 
+func test_a_stand_in_fits_the_page() -> void:
+	Look.text_scale = 1.12
+	_world().team_drivers(_team().id)[0].contract.stand_in = true
+	_open("drivers")
+	await tree.process_frame
+	await tree.process_frame
+	check(app.screen.data.drivers[0].contract.begins_with("Standing in"), app.screen.data.drivers[0].contract)
+	_check_fit("drivers with a stand-in")
+
+
+func test_talks_open_at_the_top() -> void:
+	_give_money()
+	_open("drivers")
+	_press("Recruit a driver")
+	for i in 3:
+		await tree.process_frame
+	app.screen._scroll.scroll_vertical = 3000
+	check(app.screen._scroll.scroll_vertical > 1000, "the list should be long")
+	_press("Open talks")
+	for i in 3:
+		await tree.process_frame
+	check(app.screen.data.talks != null, "talks should be open")
+	check_equal(app.screen._scroll.scroll_vertical, 0)
+
+
+func test_rejecting_a_list_asks_first() -> void:
+	_open("staff")
+	_press("Change Aerodynamics")
+	await tree.process_frame
+	_press("Reject all")
+	check(_job(app.screen.data, "aero").can_reject, "nothing happens before the answer")
+	_press("Reject them all")
+	check(not _job(app.screen.data, "aero").can_reject, "the list is gone")
+
+
 ## Deals signed before sponsors set goals for each race.
 func test_older_sponsor_deals_read_well() -> void:
 	app.screen.act("sign_sponsor", {"id": _open("sponsors").offers[0].id})

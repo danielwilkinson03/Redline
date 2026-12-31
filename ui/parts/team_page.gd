@@ -69,7 +69,10 @@ func card(face: Control, about: Dictionary) -> Control:
 	var panel := Ui.col([_box(body, Look.DEEP, 24)], 0)
 	var foot := Ui.col([], 6)
 	for f: Array in about.get("facts", []):
-		foot.add_child(Ui.fact(f[0], f[1], f[2] if f.size() > 2 else Look.CREAM))
+		# Unlike in Ui.fact, a long value wraps.
+		var value := Ui.text(f[1], "strong", f[2] if f.size() > 2 else Look.CREAM)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		foot.add_child(Ui.row([Ui.text(f[0], "body", Look.MUTED, false), value]))
 	if foot.get_child_count() > 0:
 		panel.add_child(_box(foot, Look.DEEP.darkened(0.45), 16))
 

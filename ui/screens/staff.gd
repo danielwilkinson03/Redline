@@ -54,7 +54,12 @@ func _show_job(s: Dictionary) -> void:
 	if s.out_of_reach > 0:
 		p.add_child(loose(Ui.text("%d more want to work for a stronger team." % s.out_of_reach if s.out_of_reach > 1 else "One more wants to work for a stronger team.", "small", Look.MUTED)))
 	if s.can_reject:
-		footer([Tap.words("Reject all", "main", "", "New names come next month").then(func() -> void: decide("reject_staff", {"role": s.id}))])
+		footer([Tap.words("Reject all", "main", "", "New names come next month").then(_ask_reject.bind(s))])
+
+
+func _ask_reject(s: Dictionary) -> void:
+	ask("Reject everyone on this list?", "It is free, but nobody new can be hired for this job until next month.", [],
+		"Reject them all", func() -> void: decide("reject_staff", {"role": s.id}), "", "limit")
 
 
 func _ask_terms(s: Dictionary, x: Dictionary) -> void:
