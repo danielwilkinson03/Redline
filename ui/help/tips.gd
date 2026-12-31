@@ -88,7 +88,7 @@ static func _car(app: UiApp) -> Dictionary:
 static func _sponsors(app: UiApp) -> Dictionary:
 	if not _first_weeks(app) or app.screen.data.offers.is_empty():
 		return {}
-	return {"id": "sponsor", "title": "Safe money, or a bet?", "done": ["sign_sponsor"],
+	return {"id": "sponsor", "title": "Safe money, or a bet?", "scroll": false, "done": ["sign_sponsor"],
 		"point": ["Sign"],
 		"text": "Some sponsors pay mostly by the month. Others pay mostly for goals they set at each race. How good do you think your team will be?"}
 

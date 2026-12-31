@@ -150,6 +150,9 @@ func _show_talks(t: Dictionary) -> void:
 		terms.add_child(Ui.text(t.old_deal, "small", Look.MUTED))
 	terms.add_child(_ask("Promise number one status?", [{"id": "no", "title": "No"}, {"id": "yes", "title": "Yes"}], "yes" if t.lead else "no", "lead"))
 	terms.add_child(Ui.text(t.lead_note, "small", Look.MUTED))
+	if not t.offers.is_empty() and not t.changes.is_empty():
+		p.add_child(strip("What changes"))
+		p.add_child(loose(Ui.col(shifts(t.changes), 12)))
 	p.add_child(strip("Your offer"))
 	p.add_child(loose(terms))
 	if t.offers.is_empty():
@@ -157,9 +160,6 @@ func _show_talks(t: Dictionary) -> void:
 		return
 	terms.add_child(_ask("Wage for a season", t.offers, t.share, "share", true))
 	terms.add_child(Ui.text(t.tries_note, "small", Look.MUTED))
-	if not t.changes.is_empty():
-		p.add_child(strip("What changes"))
-		p.add_child(loose(Ui.col(shifts(t.changes), 12)))
 	var under: Array = []
 	for c: Dictionary in t.costs:
 		under.append(Ui.fact(c.label, Look.money(c.amount)))
