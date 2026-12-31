@@ -375,9 +375,7 @@ func _update() -> void:
 	var state: Dictionary = data.state
 	_plate.text = plate_words()
 	_weather.text = data.weather.words
-	var pic := "res://ui/assets/icons/%s.svg" % data.weather.icon
-	if ResourceLoader.exists(pic) and _weather_icon.texture.resource_path != pic:
-		_weather_icon.texture = load(pic)
+	Ui.change_icon(_weather_icon, data.weather.icon)
 	if _map != null:
 		_map.put(state.cars.filter(func(c: Dictionary) -> bool: return c.get("status", "racing") != "out" and c.get("on_track", true)).map(func(c: Dictionary) -> Dictionary:
 			return {"t": c.lap_m / data.track_length_m, "color": data.cars[c.car_id].color, "mine": c.car_id in data.mine}))

@@ -3,7 +3,7 @@ extends Control
 ## One place on the starting grid: the car seen from above in its painted box, with its driver
 ## beside it. Odd places stand on the left and even ones on the right.
 
-const TALL := 316
+const TALL := 396
 const CAR_WIDE := 250.0
 const EDGE := 32
 
