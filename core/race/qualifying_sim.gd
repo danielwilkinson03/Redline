@@ -352,7 +352,7 @@ func _finish_lap(i: int, when: float) -> void:
 	var car := _cars[i]
 	var time: float = when - car["lap_from"]
 	car["laps"].append({
-		"run": car["runs"], "lap": car["lap"], "time": time, "sectors": car["sectors"], "top_speed": car["top"],
+		"run": car["runs"], "lap": car["lap"], "run_laps": car["run_laps"], "time": time, "sectors": car["sectors"], "top_speed": car["top"],
 		"tire": Rules.TIRES[car["tire"]], "gears": Rules.GEARS[car["gears"] + 1], "aero": Rules.AEROS[car["aero"] + 1],
 		"pace": Rules.PACES[car["lap_pace"]], "at": when, "sent_at": car["sent_at"],
 		"wetness": (car["wetness"] + wetness) * 0.5, "track_gain": clampf(when / duration, 0.0, 1.0),
@@ -370,11 +370,24 @@ func _finish_lap(i: int, when: float) -> void:
 
 ## Slows down and comes back to the garage the next time round.
 func _head_in(i: int) -> void:
-	var car := _cars[i]
-	car["phase"] = Phase.IN_LAP
-	var ahead := fposmod(track.pit_entry - car["dist"], track.length)
+	_cars[i]["phase"] = Phase.IN_LAP
+	_cars[i]["in_at"] = _cars[i]["dist"] + _way_in(i)
+
+
+## Metres to drive before a car can come in.
+func _way_in(i: int) -> float:
+	var ahead := fposmod(track.pit_entry - _cars[i]["dist"], track.length)
 	# Too close to slow down for the pit lane, so it takes another lap.
-	car["in_at"] = car["dist"] + ahead + (track.length if ahead < 150.0 else 0.0)
+	return ahead + (track.length if ahead < 150.0 else 0.0)
+
+
+## Whether a car giving up its lap now would probably not get out again.
+func cancel_is_final(i: int) -> bool:
+	var car := _cars[i]
+	if car["phase"] != Phase.OUT_LAP and car["phase"] != Phase.FLYING:
+		return false
+	var back := t + _way_in(i) / track.length * track.lap_time / SLOW_LAP
+	return car["runs"] >= ATTEMPTS or back + (0.0 if car["laps"].is_empty() else TURNAROUND_S) > last_call - 3.0
 
 
 func _into_garage(i: int) -> void:
@@ -382,6 +395,9 @@ func _into_garage(i: int) -> void:
 	car["speed"] = 0.0
 	car["phase"] = Phase.DONE if car["runs"] >= ATTEMPTS else Phase.GARAGE
 	car["ready_at"] = t + TURNAROUND_S
+	if car["laps"].is_empty():
+		# The crew hurries when there would be no other chance to set a time.
+		car["ready_at"] = minf(car["ready_at"], last_call - 2.0 * DT)
 	car["go_at"] = QualifyingCrew.next_run(self, i)
 	_log("back_in", i)
 
@@ -449,7 +465,7 @@ func state() -> Dictionary:
 			"sectors": car["sectors"].duplicate() if car["phase"] == Phase.FLYING else [],
 			"laps_set": car["laps"].size(), "run_lap": car["lap"] if car["phase"] == Phase.FLYING else 0, "run_laps": car["run_laps"],
 			"attempts_left": ATTEMPTS - car["runs"], "ready_s": maxf(0.0, car["ready_at"] - t) if car["phase"] == Phase.GARAGE else 0.0,
-			"can_send": can_send(i), "auto": car["auto"],
+			"can_send": can_send(i), "cancel_is_final": cancel_is_final(i), "auto": car["auto"],
 			"gears": Rules.GEARS[car["gears"] + 1], "aero": Rules.AEROS[car["aero"] + 1],
 		})
 	var on_road := 0
@@ -462,7 +478,7 @@ func state() -> Dictionary:
 	}
 
 
-## Every lap a car has finished, in order: [{run, lap, time, sectors, top_speed, tire, gears, aero, pace,
+## Every lap a car has finished, in order: [{run, lap, run_laps, time, sectors, top_speed, tire, gears, aero, pace,
 ## at, sent_at, wetness, track_gain, traffic, mistake}]. A cancelled lap is not in it.
 func laps_of(car_id: String) -> Array[Dictionary]:
 	var laps: Array[Dictionary] = []
@@ -557,7 +573,7 @@ static func from_dict(saved: Dictionary) -> QualifyingSim:
 ## Brings an older save up to date. In version 1 each car had one lap in a session of a few minutes.
 ## Such a session carries on as a full one, with every lap kept and the attempts still unused.
 static func migrate(d: Dictionary, from_version: int) -> Dictionary:
-	if from_version >= 2 or not d.get("cars") is Array or not RaceSim.setup_is_sound(d.get("setup")):
+	if from_version >= 2 or not d.get("cars") is Array or not d.has_all(["tick", "wetness"]) or not RaceSim.setup_is_sound(d.get("setup")):
 		return d
 	d = d.duplicate()
 	var road := RoadModel.new(d["setup"]["track"])
@@ -568,7 +584,7 @@ static func migrate(d: Dictionary, from_version: int) -> Dictionary:
 		if not old is Dictionary or i >= entries.size():
 			return d
 		var car: Dictionary = old.merged(FRESH_CAR.duplicate(true))
-		var chosen := Rules.entry_setup(entries[i], Vector2i.ZERO)
+		var chosen := Rules.entry_setup(entries[i], SetupAdvice.best_guess(road, d["setup"], i, float(d["wetness"])))
 		car["gears"] = chosen.x
 		car["aero"] = chosen.y
 		car["lap_pace"] = car["pace"]
@@ -589,7 +605,7 @@ static func migrate(d: Dictionary, from_version: int) -> Dictionary:
 			car["best"] = 0
 			var part: float = car["time"] / road.length
 			car["laps"] = [{
-				"run": 1, "lap": 1, "time": car["time"], "top_speed": 0.0,
+				"run": 1, "lap": 1, "run_laps": 1, "time": car["time"], "top_speed": 0.0,
 				"sectors": [part * road.sector_ends[0], part * (road.sector_ends[1] - road.sector_ends[0]), part * (road.length - road.sector_ends[1])],
 				"tire": Rules.TIRES[int(car["tire"])], "gears": Rules.GEARS[chosen.x + 1], "aero": Rules.AEROS[chosen.y + 1],
 				"pace": Rules.PACES[int(car["pace"])], "at": car["lap_from"] + car["time"], "sent_at": car["sent_at"],

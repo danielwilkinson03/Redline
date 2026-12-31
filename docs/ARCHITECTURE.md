@@ -76,7 +76,7 @@ One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, drive
 - `style`: a team's signature, such as `late_charge`. `core/race/race_rivals.gd` lists them.
 - `reads`: what a rival has learned about the player, `{sure, stop, rain}`: how sure it is (0 to 1), the share of a tire set the player usually uses, and how the player's rain stops turned out (-1 to 1)
 - `gears`: `acceleration`, `neutral` or `top_speed`. `aero`: `cornering`, `neutral` or `straights`. Left out, the car's engineer picks. Each suits some tracks; see "Car setup" below.
-- `setup`: the single number, -1 to 1, that `gears` and `aero` replaced. Still read, for older saves and the present preparation screen: 0.3 or more means top speed and straights, -0.3 or less means acceleration and cornering. `gears` and `aero` win over it.
+- `setup`: the single number, -1 to 1, that `gears` and `aero` replaced. Still read, for older saves and the present preparation screen: 0.3 or more means `straights`, -0.3 or less `cornering`, and the engineer picks the gears. `gears` and `aero` win over it.
 - `plan`: `[{lap, tire}]`
 - `practice`: practice runs spent on each topic, `{tires, rain, pit}`, up to 3 runs in all. Each run narrows that forecast and changes nothing else in the race.
 
@@ -107,9 +107,9 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 
 ### qualifying_state
 `t, duration, last_call_s, phase, rain, wetness, track_gain, cars_on_track, cars`
-- `phase`: `qualifying` or `finished`. `duration`: 720, about 12 minutes. `last_call_s`: no car can leave after this, and one with no lap yet is sent out then. `track_gain`: 0 to 1, how much of the session has gone. The track gains grip throughout, most of it early.
-- `cars`, fastest first: `{car_id, driver_id, team_id, position, phase, on_track, lap_m, lateral, speed, tire, pace, time_s, gap_best_s, lap_clock_s, last_lap_s, sectors, laps_set, run_lap, run_laps, attempts_left, ready_s, can_send, auto, gears, aero}`. A car's `phase` is `garage`, `out_lap`, `flying`, `in_lap` or `done` (no attempts left). `time_s` is its best lap, 0 until it has one.
-- `sectors`: times of the sectors finished on this flying lap. `run_lap` of `run_laps`: which flying lap of the run it is on, or 0. `ready_s`: seconds until the garage has it ready. `can_send`: a `send` would work now.
+- `phase`: `qualifying` or `finished`. `duration`: 720, about 12 minutes. `last_call_s`: no car can leave after this, and one waiting in the garage with no lap yet is sent out then. `track_gain`: 0 to 1, how much of the session has gone. The track gains grip throughout, most of it early.
+- `cars`, fastest first: `{car_id, driver_id, team_id, position, phase, on_track, lap_m, lateral, speed, tire, pace, time_s, gap_best_s, lap_clock_s, last_lap_s, sectors, laps_set, run_lap, run_laps, attempts_left, ready_s, can_send, cancel_is_final, auto, gears, aero}`. A car's `phase` is `garage`, `out_lap`, `flying`, `in_lap` or `done` (no attempts left). `time_s` is its best lap, 0 until it has one.
+- `sectors`: times of the sectors finished on this flying lap. `run_lap` of `run_laps`: which flying lap of the run it is on, or 0. `ready_s`: seconds until the garage has it ready. `can_send`: a `send` would work now. `cancel_is_final`: a car that cancels now would probably not get out again, so warn the player.
 - Don't show a rival's `gears` and `aero`.
 
 ### event

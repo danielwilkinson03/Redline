@@ -4,8 +4,6 @@ extends RefCounted
 ## These are game balance values, not measurements of real racing.
 
 const TIRES: Array[String] = ["sprint", "steady", "wet"]
-## What the tires are called on screen. Their ids never change, because saved games hold them.
-const TIRE_WORDS := {"sprint": "soft", "steady": "hard", "wet": "wet"}
 const PACES: Array[String] = ["save", "steady", "attack"]
 ## The two setup choices, in the order -1, 0, 1.
 const GEARS: Array[String] = ["acceleration", "neutral", "top_speed"]
@@ -106,11 +104,12 @@ static func setup_step(names: Array[String], value: String, fallback: int) -> in
 
 
 ## An entry's own gears and aero as Vector2i(gears, aero), or `fallback` for what it leaves out.
-## Entries from before there were two choices have one number, `setup`, where 1 meant all for the straights.
+## Entries from before there were two choices have one number, `setup`, from -1 for corners to 1 for
+## straights. That is now the aerodynamics, and the gears are left to `fallback`.
 static func entry_setup(entry: Dictionary, fallback: Vector2i) -> Vector2i:
 	if entry.has("setup"):
-		var both := roundi(signf(float(entry["setup"]))) if absf(float(entry["setup"])) >= 0.3 else 0
-		fallback = Vector2i(both, both)
+		var number := float(entry["setup"])
+		fallback.y = int(signf(number)) if absf(number) >= 0.3 else 0
 	return Vector2i(setup_step(GEARS, str(entry.get("gears", "")), fallback.x),
 		setup_step(AEROS, str(entry.get("aero", "")), fallback.y))
 

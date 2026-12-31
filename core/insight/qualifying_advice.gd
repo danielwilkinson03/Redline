@@ -67,6 +67,9 @@ static func compare(sim: QualifyingSim, car_id: String, a: int, b: int) -> Dicti
 		reasons.append({"id": "tire", "helped": "", "text": "Different tires"})
 	elif one["lap"] != two["lap"]:
 		reasons.append({"id": "tire_age", "helped": "", "text": "Tires at a different point in their life"})
+	if one["run_laps"] - one["lap"] != two["run_laps"] - two["lap"]:
+		var lighter: bool = one["run_laps"] - one["lap"] < two["run_laps"] - two["lap"]
+		reasons.append({"id": "fuel", "helped": "a" if lighter else "b", "text": "One lap carried less fuel"})
 	if one["pace"] != two["pace"]:
 		var harder := Rules.PACES.find(one["pace"]) > Rules.PACES.find(two["pace"])
 		reasons.append({"id": "pace", "helped": "a" if harder else "b", "text": "One lap was pushed harder"})

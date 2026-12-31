@@ -137,7 +137,7 @@ func _options(stops: Array[Dictionary], which: int) -> Array[Dictionary]:
 		if lap > after and lap < before and lap >= 2:
 			options.append({"title": "Stopping on lap %d" % lap, "stops": _changed(stops, which, {"lap": lap})})
 	var swap: String = {"sprint": "steady", "steady": "sprint", "wet": "steady"}[here["tire"]]
-	options.append({"title": "Taking %s tires instead" % Rules.TIRE_WORDS[swap], "stops": _changed(stops, which, {"tire": swap})})
+	options.append({"title": "Taking %s tires instead" % swap, "stops": _changed(stops, which, {"tire": swap})})
 	if which + 1 < stops.size():
 		var rest := stops.duplicate(true)
 		rest.remove_at(which)

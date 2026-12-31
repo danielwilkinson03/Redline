@@ -240,6 +240,35 @@ func test_cars_never_jump_sideways() -> void:
 	check_between(worst, 0.001, 0.05)
 
 
+func test_cars_never_leave_the_garage_in_a_pile() -> void:
+	for case: Array in [[5, "highglass_pass", 0.0], [5, "mirewater", 1.0], [3, "cinder_quay", 1.0]]:
+		var setup := Field.setup(case[0], case[1])
+		Field.set_weather(setup, case[2])
+		var sim := QualifyingSim.create(setup)
+		sim.run_to_end()
+		var last := -99.0
+		for event in sim.events:
+			if event["type"] == "sent_out":
+				check(event["t"] - last >= 2.5, "%s: two cars left within %.2f s at %.0f" % [case, event["t"] - last, event["t"]])
+				last = event["t"]
+
+
+func test_a_late_cancel_still_leaves_a_chance_or_a_warning() -> void:
+	var sim := _alone()
+	sim.advance(sim.last_call - 60.0)
+	_send(sim)
+	sim.advance(1.0)
+	check(not _car(sim)["cancel_is_final"], "there was time to come back")
+	sim.command({"type": "cancel_lap", "car_id": "t1_1"})
+	sim.run_to_end()
+	check_equal(sim.laps_of("t1_1").size(), 1, "it was not sent again")
+	sim = _alone()
+	sim.advance(sim.last_call - 20.0)
+	_send(sim)
+	sim.advance(1.0)
+	check(_car(sim)["cancel_is_final"], "no warning")
+
+
 func test_leaving_during_a_players_run_changes_nothing() -> void:
 	var results: Array[String] = []
 	for reopen: bool in [false, true]:
@@ -282,7 +311,7 @@ func test_a_session_from_version_1_carries_on() -> void:
 		return
 	check_equal(sim.t, 110.0)
 	check_shape("qualifying_state", sim.state())
-	check_equal(_car(sim)["gears"], "top_speed", "the old setup number is understood")
+	check_equal(_car(sim)["aero"], "straights", "the old setup number is understood")
 	check_equal(_car(sim, "t2_2")["time_s"], 33.03, "a time already set is kept")
 	check_equal(_car(sim, "t2_2")["attempts_left"], 2)
 	check_equal(_car(sim)["attempts_left"], 3)

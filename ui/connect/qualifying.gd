@@ -97,7 +97,8 @@ func _choices() -> Dictionary:
 	var low := []
 	var high := []
 	for i in POINTS:
-		var gain := 0.2 + 0.7 * i / (POINTS - 1.0)
+		var to_go := 1.0 - i / (POINTS - 1.0)
+		var gain := 0.9 - 0.7 * to_go * to_go
 		var doubt := (0.02 + 0.07 * (1.0 - skill / 100.0)) * (0.4 + i / (POINTS - 1.0))
 		low.append(clampf(gain - doubt - 0.7 * rain["high"][i], 0.02, 1.0))
 		high.append(clampf(gain + doubt - 0.7 * rain["low"][i], 0.05, 1.0))
@@ -113,7 +114,9 @@ func _choices() -> Dictionary:
 	return {
 		"phase": "choose", "headline": headline,
 		"grip": {"low": low, "high": high, "words": words,
-			"marks": [{"x": 0, "text": "Early"}, {"x": 3, "text": "Middle"}, {"x": 6, "text": "Late"}]},
+			"marks": [["early", "Early"], ["middle", "Middle"], ["late", "Late"]].map(func(m: Array) -> Dictionary:
+				# Where the last of that choice's three runs begins.
+				return {"x": RaceWeekend.RUNS[m[0]][-1] * (POINTS - 1.0), "text": m[1]})},
 		"cars": mine.map(func(e: Dictionary) -> Dictionary:
 			return {"car_id": e["car_id"], "driver": RaceWeekend.surname(e["driver"]["name"]), "color": e["color"], "window": ""}),
 		"windows": [

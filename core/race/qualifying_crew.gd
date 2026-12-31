@@ -15,6 +15,7 @@ const WORSE_TRACK := 0.8  # percent of a lap
 const LOOK_AGAIN_S := 15.0
 const GAP_WAIT_S := 20.0  # longest wait for a gap in the traffic
 const GAP_M := 130.0
+const APART_S := 2.5  # cars never leave closer together than this, unless one has no time yet
 
 
 ## When a car means to go out next. Teams that gamble on the weather leave it later.
@@ -34,8 +35,10 @@ static func think(sim: QualifyingSim, i: int) -> void:
 	var no_time: bool = car["laps"].is_empty()
 	var last_chance: bool = sim.t > sim.last_call - sim.DT
 	var hurry: bool = no_time and sim.rain > 0.03 and sim.wetness < 0.15
-	if not last_chance:
+	if not (no_time and last_chance):
 		if sim.t < car["go_at"] and not hurry:
+			return
+		if _just_sent(sim):
 			return
 		if not no_time and _track_loss(sim, sim.best_tire(), sim.wetness, sim.t) > _best_lap_loss(sim, car) + WORSE_TRACK:
 			car["go_at"] = sim.t + LOOK_AGAIN_S
@@ -71,6 +74,10 @@ static func _track_loss(sim: QualifyingSim, tire: int, wetness: float, when: flo
 static func _best_lap_loss(sim: QualifyingSim, car: Dictionary) -> float:
 	var best: Dictionary = car["laps"][car["best"]]
 	return _track_loss(sim, Rules.tire_index(best["tire"]), best["wetness"], best["at"])
+
+
+static func _just_sent(sim: QualifyingSim) -> bool:
+	return sim._cars.any(func(car: Dictionary) -> bool: return car["sent_at"] >= 0.0 and sim.t - car["sent_at"] < APART_S)
 
 
 static func _busy_exit(sim: QualifyingSim) -> bool:

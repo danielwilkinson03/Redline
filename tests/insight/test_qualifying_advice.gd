@@ -71,6 +71,16 @@ func test_comparing_laps_says_what_was_different() -> void:
 	check_equal(QualifyingAdvice.compare(sim, "t1_1", 0, 9), {})
 
 
+func test_fuel_for_more_laps_is_not_mistaken_for_setup() -> void:
+	var sim := _session()
+	for laps in [3, 1]:
+		check(sim.command({"type": "send", "car_id": "t1_1", "laps": laps}), "sent out")
+		sim.advance(260.0)
+	var seen := QualifyingAdvice.compare(sim, "t1_1", 0, 3)
+	check(seen["reasons"].any(func(r: Dictionary) -> bool: return r["id"] == "fuel" and r["helped"] == "b"), str(seen))
+	check(not seen["fair"], "the fuel was different")
+
+
 func test_asking_changes_nothing() -> void:
 	var a := _session()
 	var b := _session()
@@ -93,7 +103,6 @@ func test_the_race_setup_is_the_one_chosen() -> void:
 	setup["entries"][2]["setup"] = 0.0
 	var sim := RaceSim.create(setup)
 	check_equal([sim.cars[0].gears, sim.cars[0].aero], [1, -1])
-	check_equal([sim.cars[1].gears, sim.cars[1].aero], [-1, -1], "a setup number from an older game")
-	check_equal([sim.cars[2].gears, sim.cars[2].aero], [0, 0])
+	check_equal([sim.cars[1].aero, sim.cars[2].aero], [-1, 0], "a setup number from an older game")
 	var again := RaceSim.from_dict(sim.to_dict())
 	check_equal([again.cars[0].gears, again.cars[0].aero], [1, -1], "after reopening")

@@ -57,7 +57,7 @@ const SHAPES := {
 		"lateral": "signed", "speed": "number", "tire": "text", "pace": "save|steady|attack",
 		"time_s": "number", "gap_best_s": "number", "lap_clock_s": "number", "last_lap_s": "number",
 		"sectors": "list", "laps_set": "whole", "run_lap": "whole", "run_laps": "whole", "attempts_left": "whole",
-		"ready_s": "number", "can_send": "flag", "auto": "flag", "gears": "acceleration|neutral|top_speed",
+		"ready_s": "number", "can_send": "flag", "cancel_is_final": "flag", "auto": "flag", "gears": "acceleration|neutral|top_speed",
 		"aero": "cornering|neutral|straights",
 	},
 	"qualifying_state": {
