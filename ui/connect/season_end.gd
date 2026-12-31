@@ -8,7 +8,7 @@ func get_data() -> Dictionary:
 	var me: Dictionary = end.player
 	var move := SeasonFormat.tier(me.next_series_id) - SeasonFormat.tier(me.series_id)
 	var place: int = me.position
-	var headline := "Invited up" if move > 0 else "Relegated" if move < 0 else "Champions" if place == 1 else "%s place" % Look.ordinal(place)
+	var headline := "Champions" if place == 1 else "Invited up" if move > 0 else "Relegated" if move < 0 else "%s place" % Look.ordinal(place)
 	var next_name: String = SeasonFormat.SERIES_NAMES[me.next_series_id]
 	var text := "%s finished %s in the %s with %d points." % [me.team_name, Look.ordinal(place), SeasonFormat.SERIES_NAMES[me.series_id], int(me.points)]
 	if move != 0:

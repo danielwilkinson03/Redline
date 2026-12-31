@@ -29,7 +29,7 @@ static func items(game: UiGame, fresh: Array = []) -> Array:
 	for letter: Dictionary in game.session.career.mail:
 		var is_new: bool = not letter.read or letter.id in fresh
 		(found if is_new else old).append({"id": str(int(letter.id)), "part": "new" if is_new else "old", "from": letter.from, "title": letter.title,
-			"text": letter.text, "when": "season %d, week %d" % [letter.season, letter.week], "options": []})
+			"text": letter.text, "when": Look.date(letter.season, letter.week).to_lower(), "options": []})
 	return found + old.slice(0, OLD_SHOWN)
 
 

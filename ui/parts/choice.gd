@@ -36,6 +36,7 @@ func _build() -> void:
 		var lines := Ui.col([], 4)
 		lines.alignment = BoxContainer.ALIGNMENT_CENTER
 		var title := Ui.text(o.title, "button")
+		title.resized.connect(_keep_words_whole.bind(title))
 		lines.add_child(title)
 		if o.get("note", "") != "":
 			lines.add_child(Ui.text(o.note, "small", soft))
@@ -61,6 +62,15 @@ func _build() -> void:
 		if not vertical:
 			t.custom_minimum_size.x = 10
 		add_child(t)
+
+
+## With large text a long word can be wider than its option: make it smaller, never split it.
+func _keep_words_whole(title: Label) -> void:
+	var widest := 0.0
+	for word in title.text.split(" "):
+		widest = maxf(widest, Look.font("button").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.size("button")).x)
+	var fits := minf(1.0, title.size.x / maxf(widest + 2.0, 1.0))
+	title.add_theme_font_size_override("font_size", maxi(1, floori(Look.size("button") * fits)))
 
 
 func _pick(id: String) -> void:

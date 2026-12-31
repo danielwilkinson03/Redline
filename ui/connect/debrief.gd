@@ -33,9 +33,10 @@ func get_data() -> Dictionary:
 		if not race["earned"].has("event_prizes"):
 			earned.append({"title": "Event prize", "value": "None"})
 	for source: String in EARNED:
-		if race["earned"].has(source):
+		# A quick race has no career to pay.
+		if not app.game.is_quick() and race["earned"].has(source):
 			earned.append({"title": EARNED[source], "value": Look.money(race["earned"][source])})
-	data.merge({"learned": "", "earned": earned})
+	data.merge({"learned": race.get("learned", ""), "earned": earned})
 	return data
 
 

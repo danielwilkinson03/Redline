@@ -412,9 +412,11 @@ func _watch(sim: RaceSim, mine: Array) -> void:
 		var call_ := calls.next(sim, sim.state(), names)
 		if call_.is_empty():
 			continue
-		# The first answer is always what the engineer or driver suggests, the second is to carry on.
+		# The first answer is always what the engineer or driver suggests, the second is to ignore it.
 		var answer := 0
-		if policy["answers"] == "stay" or luck.randf() < policy["slips"]:
+		if policy["answers"] == "stay":
+			answer = 0 if call_["options"][0]["id"] == "stay" else 1
+		elif luck.randf() < policy["slips"]:
 			answer = 1
 		elif policy["answers"] == "random":
 			answer = luck.randi_range(0, 1)

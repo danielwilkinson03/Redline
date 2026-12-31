@@ -17,7 +17,7 @@ func get_data() -> Dictionary:
 		"top": [
 			{"title": "Calendar", "value": "Season %d" % career.season, "screen": "calendar"},
 			{"title": "Popularity", "value": "%d%%" % roundi(mine.popularity), "screen": "popularity"},
-			{"title": "Standings", "value": Look.ordinal(_place(career)), "screen": "standings"},
+			{"title": "Standings", "value": _place(career), "screen": "standings"},
 		],
 		"areas": _areas(team, mine),
 		"bottom": [
@@ -31,8 +31,12 @@ func get_data() -> Dictionary:
 	}
 
 
-func _place(career: Career) -> int:
-	return Standings.ranked_ids(career.tables[career.player_series()], "teams").find(career.player_team_id) + 1
+## Before the first race the table is only in order of name.
+func _place(career: Career) -> String:
+	var series := career.player_series()
+	if not career.calendar[series].any(func(r: Dictionary) -> bool: return r.has("order")):
+		return "No races yet"
+	return Look.ordinal(Standings.ranked_ids(career.tables[series], "teams").find(career.player_team_id) + 1)
 
 
 ## How good each part of the team is, out of 100. -1 where there is nothing to score yet.

@@ -93,11 +93,12 @@ func _person(d: Dictionary) -> Dictionary:
 	var report := world().driver_report(team_id(), d.id)
 	var low := maxi(roundi(report.overall), roundi(report.potential.low))
 	var high := roundi(report.potential.high)
+	var growing := DriverRules.growth_rate(d.age) > 0.0 and high > low
 	var p := {
 		"id": d.id, "name": d.name, "age": d.age, "summary": _summary(d),
-		"overall": report.overall, "best_high": maxf(report.overall, report.potential.high),
+		"overall": report.overall, "best_high": maxf(report.overall, report.potential.high) if growing else report.overall,
 		"radio_note": _radio_note(d),
-		"best_note": "Your scouts think %d to %d is possible." % [low, high] if high > low else "Your scouts think they are at their best.",
+		"best_note": "Your scouts think %d to %d is possible." % [low, high] if growing else "Your scouts think their best years are over." if DriverRules.decline_rate(d.age) > 0.0 else "Your scouts think they are at their best.",
 	}
 	p.merge(d.skills)
 	return p

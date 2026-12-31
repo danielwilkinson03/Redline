@@ -52,7 +52,7 @@ func about() -> String:
 	var facts := GameSession.describe(_store, SLOT)
 	if facts.is_empty():
 		return "A saved career that could not be read" if has_career() else ""
-	var line := "%s, season %d, week %d" % [facts.get("team_name", ""), int(facts.get("season", 1)), int(facts.get("week", 0))]
+	var line := "%s, %s" % [facts.get("team_name", ""), Look.date(int(facts.get("season", 1)), int(facts.get("week", 0))).to_lower()]
 	return line + ", mid-race" if facts.get("in_race", false) else line
 
 
@@ -239,7 +239,7 @@ func next_week() -> void:
 
 
 ## last_race is {result, setup, event, tier, points: {driver_id: points}, earned: {category: money},
-## goals: [{sponsor, text, pay, met}], popularity: [before, after]}.
+## goals: [{sponsor, text, pay, met}], popularity: [before, after], learned: text}.
 func finish_race() -> void:
 	if session.live == null or not session.live.is_finished():
 		return
@@ -250,6 +250,7 @@ func finish_race() -> void:
 	var goals: Array = session.team.race_goals(team_id())
 	var setup: Dictionary = session.live.setup
 	var series := career.player_series()
+	var known := _rival_habits()
 	var last_letter: int = career.mail[0].id if not career.mail.is_empty() else 0
 	var done := session.finish_live()
 	var earned := {}
@@ -265,7 +266,7 @@ func finish_race() -> void:
 	var met: Array = done.events.filter(func(e: Dictionary) -> bool: return e.type == "sponsor_bonus") \
 		.map(func(e: Dictionary) -> String: return e.data.get("slot", ""))
 	last_race = {"result": done.result, "setup": setup, "earned": earned, "points": points,
-		"event": setup.get("event", ""), "tier": SeasonFormat.tier(series), "popularity": [liked, mine.popularity],
+		"learned": _new_habits(known), "event": setup.get("event", ""), "tier": SeasonFormat.tier(series), "popularity": [liked, mine.popularity],
 		# Sponsors set no goals for a special event.
 		"goals": [] if setup.has("event") else goals.map(func(goal: Dictionary) -> Dictionary:
 			return goal.merged({"met": goal.slot in met}))}
@@ -274,6 +275,27 @@ func finish_race() -> void:
 		if int(letter.id) > last_letter and letter.type == "sponsor_bonus":
 			career.read_mail(int(letter.id))
 	save()
+
+
+## {team_id: what the notebook says about that rival}, for the player's series.
+func _rival_habits() -> Dictionary:
+	var career := session.career
+	var habits := {}
+	for id: String in career.teams_in(career.player_series()):
+		if id != team_id():
+			habits[id] = session.team.rival_notes(id).notes
+	return habits
+
+
+## What this race has just added to the notebook, or "".
+func _new_habits(known: Dictionary) -> String:
+	var lines := PackedStringArray()
+	var now := _rival_habits()
+	for id: String in now:
+		for note: String in now[id]:
+			if note not in known.get(id, []):
+				lines.append("%s: %s" % [session.team.team_info(id).name, note])
+	return "\n".join(lines)
 
 
 func next_season() -> void:

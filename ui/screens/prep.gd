@@ -134,7 +134,7 @@ func _plans() -> void:
 		var on: bool = _plan[_car] == plan.id
 		var name_row := Ui.row([Ui.text(plan.title, "head")])
 		if on:
-			name_row.add_child(Ui.text("Main plan", "strong", Look.CREAM, false))
+			name_row.add_child(Ui.text("Your plan", "strong", Look.CREAM, false))
 		var body := Ui.col([name_row, Ui.text(plan.note, "body", Look.CREAM if on else Look.MUTED)], 10)
 		p.add_child(Ui.col([
 			Tap.make(body, "chosen" if on else "plain", plan.title).then(func() -> void:
