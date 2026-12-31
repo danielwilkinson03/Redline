@@ -12,6 +12,10 @@ extends Control
 @export var press := ""
 ## Play on to the week of a special event.
 @export var to_event := false
+## Run out of money after those weeks and take over another team.
+@export var go_broke := false
+## Show the bottom of a long screen.
+@export var to_end := false
 
 const Game := preload("res://ui/connect/game.gd")
 const ROOT := "user://career_pictures"
@@ -35,6 +39,13 @@ func _ready() -> void:
 		_play(app, career, SeasonFormat.WEEKS)
 		app.game.next_season()
 	_play(app, career, weeks)
+	if go_broke:
+		while career.phase != Career.TEAM_LOST:
+			if career.phase == Career.RACE:
+				_play(app, career, career.week)
+			app.game.session.team.team(career.player_team_id).money = -9_000_000
+			app.game.next_week()
+		app.game.take_over(career.team_offers()[0])
 	app.go(screen)
 	if app.current == "menu" and screen == "menu":
 		app.refresh()
@@ -44,6 +55,11 @@ func _ready() -> void:
 		app.refresh()
 	if press != "":
 		_press.call_deferred(app)
+	if to_end:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		for box: ScrollContainer in app.screen.find_children("*", "ScrollContainer", true, false):
+			box.scroll_vertical = 100_000
 
 
 func _play(app: UiApp, career: Career, to_week: int) -> void:

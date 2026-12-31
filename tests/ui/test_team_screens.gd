@@ -107,6 +107,7 @@ func test_every_promise_about_money_is_kept() -> void:
 	app.screen.act("take_loan")
 	_check_money(promised, "the loan")
 	check(app.screen.data.loan.owed > 0, "the loan should show")
+	check(app.screen.data.loan.refusal != "", "a second loan was offered")
 
 	for id: String in TeamBalance.FACILITIES:
 		_team().building = {}
