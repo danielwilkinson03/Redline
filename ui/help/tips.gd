@@ -88,8 +88,8 @@ static func _car(app: UiApp) -> Dictionary:
 static func _sponsors(app: UiApp) -> Dictionary:
 	if not _first_weeks(app) or app.screen.data.offers.is_empty():
 		return {}
-	return {"id": "sponsor", "title": "Safe money, or a bet?", "done": ["sign_sponsor"],
-		"point": app.screen.data.offers.map(func(o: Dictionary) -> String: return o.name),
+	return {"id": "sponsor", "title": "Safe money, or a bet?", "scroll": false, "done": ["sign_sponsor"],
+		"point": ["Sign"],
 		"text": "Some sponsors pay mostly by the month. Others pay mostly for goals they set at each race. How good do you think your team will be?"}
 
 
@@ -126,7 +126,7 @@ static func _qualifying(s: UiScreen) -> Dictionary:
 		return {}
 	return {"id": "windows", "title": "When should each car go out?", "done": ["start_qualifying"],
 		"point": s.data.windows.map(func(w: Dictionary) -> String: return w.title),
-		"text": "One fast lap decides where you start. Late, the track is at its quickest but full of cars. Early, it is slower but clear. Rain can change everything."}
+		"text": "Your fastest lap decides where you start. Late, the track is at its quickest but full of cars. Early, it is slower but clear. Rain can change everything."}
 
 
 static func _race(s: UiScreen, seen: Array) -> Dictionary:

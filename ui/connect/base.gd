@@ -1,5 +1,5 @@
 extends TeamConnector
-## Home base: what each building does now, and what one more level would change.
+## Headquarters: what each building does now, and what one more level would change.
 
 const ICONS := {"wind_tunnel": "grip", "design_studio": "power", "factory": "wrench", "simulator": "monitor", "academy": "academy"}
 

@@ -4,5 +4,4 @@
 
 [node name="Stage" type="Control"]
 script = ExtResource("1")
-screen = "drivers"
-setup = {"_view": "academy"}
+screen = "young"

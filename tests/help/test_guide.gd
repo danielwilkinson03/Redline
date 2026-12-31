@@ -1,9 +1,9 @@
 extends HelpCase
 ## The "?" button: every choice on every screen has a plain explanation.
 
-const VARIANTS := {"drivers": ["get_data", "get_talks"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"]}
+const VARIANTS := {"drivers": ["get_data", "get_talks"], "young": ["get_data", "get_none"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"]}
 ## How to bring up the parts of a screen that a sample does not open on.
-const STATES := {"prep": [{"_step": "cars"}, {"_step": "plan"}], "drivers": [{"_view": "market"}, {"_view": "academy"}], "staff": [{"_role": "race_engineer"}, {"_role": "aero"}], "base": [{"_pick": "simulator"}]}
+const STATES := {"prep": [{"_step": "cars"}, {"_step": "plan"}], "drivers": [{"_view": "market"}, {"_who": "vrel"}], "staff": [{"_role": "race_engineer"}, {"_role": "aero"}]}
 ## Screens whose choices are teams, tables or settings that already say what they do.
 const PLAIN: Array[String] = ["settings", "job_offers", "standings"]
 
@@ -91,14 +91,20 @@ func _heading(choice: Choice) -> String:
 func test_the_help_button_above_a_panel_can_be_pressed() -> void:
 	for text_scale: float in [1.0, 1.12]:
 		Look.text_scale = text_scale
-		for open: Array in [["race", "_open_pit"], ["race", "_open_orders"], ["race", "_open_pause"], ["replay", "_open_pause"], ["money", "_ask"], ["new_career", "_show_team"], ["drivers", "_open"], ["drivers", "_open_training"]]:
+		for open: Array in [["race", "_open_pit"], ["race", "_open_orders"], ["race", "_open_pause"], ["replay", "_open_pause"], ["money", "_ask"], ["new_career", "_show_team"], ["drivers", "_open_training"], ["young", "_ask_join"], ["base", "_ask_expand"], ["sponsors", "_ask_sign"], ["staff", "_ask_terms"]]:
 			var s := UiApp.new_screen(open[0])
 			_frame.add_child(s)
 			s.show_data(load("res://ui/sample/%s.gd" % open[0]).get_data())
 			if open[1] == "_show_team":
 				s._show_team(s.data.teams[0])
-			elif open[1] == "_open":
-				s._open(s.data.market[0])
+			elif open[1] == "_ask_join":
+				s._ask_join(s.data.academy.could_join[0])
+			elif open[1] == "_ask_expand":
+				s._ask_expand(s.data.buildings[2])
+			elif open[1] == "_ask_sign":
+				s._ask_sign(s.data.offers[0])
+			elif open[1] == "_ask_terms":
+				s._ask_terms(s.data.staff[0], s.data.staff[0].candidates[1])
 			elif open[1] == "_open_training":
 				s._open_training(s.data.drivers[0])
 			else:

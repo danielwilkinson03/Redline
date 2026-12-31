@@ -3,7 +3,7 @@ extends TestCase
 ## and survives every button being pressed.
 
 const PHONE := Vector2(1280, 2856)
-const VARIANTS := {"drivers": ["get_data", "get_talks"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"], "round": ["get_data", "get_result"]}
+const VARIANTS := {"drivers": ["get_data", "get_talks"], "young": ["get_data", "get_none"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"], "round": ["get_data", "get_result"]}
 
 var _frame: SubViewport
 
@@ -171,18 +171,17 @@ func test_fuel_does_not_run_short_during_a_lap() -> void:
 
 
 func test_paying_twice_is_not_possible() -> void:
-	for step: Array in [["base", "simulator", "Expand for $700k"], ["sponsors", "voltane", "Sign for this season"]]:
+	for step: Array in [["base", "Expand Simulator", "Expand for $700k"], ["sponsors", "Sign Voltane", "Sign for this season"]]:
 		var s := await _open(step[0], "get_data")
 		var sent := []
 		s.action.connect(func(n: String, _p: Dictionary) -> void: sent.append(n))
-		s._pick = step[1]
-		s.refresh()
+		_press(s, step[1])
 		await tree.process_frame
+		# Two taps before the game has had time to redraw.
+		_press(s, step[2])
 		_press(s, step[2])
 		await tree.process_frame
-		for b in _buttons(s):
-			if b.accessibility_name == step[2]:
-				check(b.disabled, "%s can be pressed again" % step[2])
+		check(not _buttons(s).any(func(b: Button) -> bool: return b.accessibility_name == step[2]), "%s can be pressed again" % step[2])
 		check_equal(sent.size(), 1)
 
 

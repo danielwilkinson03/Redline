@@ -1,7 +1,7 @@
 extends SceneTree
 ## Runs many races without a screen and reports whether they are balanced.
 ##   tools/godot.sh --headless --script res://tools/race/balance.gd -- [races] [track ids...]
-## ONLY=overview, plans, calls or qualifying runs one part.
+## ONLY=overview, plans, calls, setup or qualifying runs one part.
 ## For each track: lap and race time, what usually happens, and how fixed strategies compare
 ## when an average car uses each one against the same field with the same luck.
 
@@ -22,6 +22,8 @@ func _initialize() -> void:
 			_strategies(id, races)
 		if only in ["", "calls"]:
 			_calls(id, races)
+		if only in ["", "setup"]:
+			_setups(id, races)
 		if only in ["", "qualifying"]:
 			_qualifying(id, races)
 	quit()
@@ -157,28 +159,68 @@ func _calls(id: String, races: int) -> void:
 	print("   one call changed from plan %s %s: " % [advice["start_tire"], advice["stops"]], "; ".join(text))
 
 
-## Where an average car qualifies when sent out early, midway or late.
+## The same car and plan with every setup, against the one its engineer picks.
+func _setups(id: String, races: int) -> void:
+	var advice: Dictionary = RaceSim.create(Field.setup(1, id)).suggest_plans("t5_2")[0]
+	var text: Array[String] = []
+	for gears: String in RaceSim.Rules.GEARS:
+		for aero: String in RaceSim.Rules.AEROS:
+			var total := 0.0
+			var places := 0.0
+			var finished := 0
+			for i in races:
+				var setup := Field.setup(7000 + i, id)
+				Field.set_weather(setup, 0.0)
+				Field.give_player(setup, CAR, advice["start_tire"], advice["stops"])
+				setup["entries"][CAR].merge({"gears": gears, "aero": aero})
+				var sim := RaceSim.create(setup)
+				sim.run_to_end()
+				var car: RefCounted = sim.cars[CAR]
+				if car.done:
+					finished += 1
+					total += car.finish_time + (sim.laps - car.laps_done) * sim.track.lap_time
+					places += car.position
+			text.append("%s/%s %.1f s, place %.1f" % [gears, aero, total / maxi(1, finished), places / maxi(1, finished)])
+	var road := RaceSim.create(Field.setup(1, id)).track
+	print("   setups at %s (ideal gears %.1f, aero %.1f): " % [id, RaceSim.Rules.ideal_gears(road.gear_need, 0.0), RaceSim.Rules.ideal_aero(road.power_share, 0.0)], "; ".join(text))
+
+
+## Where an average car qualifies when its runs start at these shares of the session, and whether
+## leaving it to the engineer or picking the wrong setup changes that.
 func _qualifying(id: String, races: int) -> void:
+	var ways := {"early": [0.02, 0.2, 0.45], "middle": [0.06, 0.4, 0.7], "late": [0.1, 0.5, 0.93], "two runs": [0.1, 0.9],
+		"middle, pushing": [0.06, 0.4, 0.7], "middle, neutral setup": [0.06, 0.4, 0.7], "middle, setup reversed": [0.06, 0.4, 0.7], "engineer": []}
 	for rain: float in [0.0, 1.0]:
-		var places := {"early": 0.0, "middle": 0.0, "late": 0.0}
-		var best := {"early": 0, "middle": 0, "late": 0}
-		var share := {"early": 0.08, "middle": 0.5, "late": 0.93}
-		for i in races:
-			var low := 99
-			var pick := ""
-			for slot: String in share:
+		var places := {}
+		for way: String in ways:
+			for i in races:
 				var setup := Field.setup(9000 + i, id)
 				Field.set_weather(setup, rain)
 				Field.give_player(setup, CAR)
 				var sim := QualifyingSim.create(setup)
-				sim.advance(sim.last_call * share[slot])
-				sim.command({"type": "send", "car_id": "t5_2"})
+				if way == "engineer":
+					sim.command({"type": "auto", "car_id": "t5_2", "value": "on"})
+				if way == "middle, pushing":
+					sim.command({"type": "pace", "car_id": "t5_2", "value": "attack"})
+				var runs: Array = ways[way].duplicate()
+				while not runs.is_empty() and not sim.is_finished():
+					if sim.t >= runs[0] * sim.last_call:
+						var call_ := {"type": "send", "car_id": "t5_2"}.merged(QualifyingAdvice.run(sim, "t5_2"))
+						var advice := QualifyingAdvice.setup(sim, "t5_2")
+						if way.contains("reversed"):
+							advice = {"gears": _far_from(sim.Rules.GEARS, advice["gears"]), "aero": _far_from(sim.Rules.AEROS, advice["aero"])}
+						if way.contains("neutral"):
+							call_.merge({"gears": "neutral", "aero": "neutral"})
+						else:
+							call_.merge({"gears": advice["gears"], "aero": advice["aero"]})
+						if sim.command(call_):
+							runs.pop_front()
+					sim.advance(1.0)
 				sim.run_to_end()
-				var place: int = sim.result()["grid"].find("t5_2") + 1
-				places[slot] += float(place) / races
-				if place < low:
-					low = place
-					pick = slot
-			best[pick] += 1
+				places[way] = places.get(way, 0.0) + float(sim.result()["grid"].find("t5_2") + 1) / races
 		print("   qualifying, %s: " % ("rain about" if rain > 0.0 else "dry"),
-			", ".join(share.keys().map(func(slot: String) -> String: return "%s place %.1f (best %d)" % [slot, places[slot], best[slot]])))
+			", ".join(places.keys().map(func(way: String) -> String: return "%s place %.1f" % [way, places[way]])))
+
+
+static func _far_from(names: Array[String], value: String) -> String:
+	return names[0] if value == names[2] else names[2]

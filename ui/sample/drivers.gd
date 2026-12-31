@@ -26,11 +26,6 @@ static func get_data() -> Dictionary:
 			{"id": "hollis", "start": "next", "name": "Greer Hollis", "age": 31, "summary": "Hard to pass", "speed": 64, "tire_care": 66, "racecraft": 85, "wet": 52, "nerve": 73, "pay": 470_000, "fee": 210_000,
 				"overall": 68, "best_high": 70, "radio_note": "Right 7 of 9 times", "best_note": "Your scouts think 68 to 70 is possible.", "versus": "Vrel", "change": {}},
 		],
-		"academy": {
-			"level": 2, "title": "1 of 1 places taken", "note": "Young drivers learn faster here. A place costs $30k a season.",
-			"drivers": [_young("moss", "Ada Moss", true, "Could race for you now")],
-			"could_join": [_young("finch", "Leo Finch", false, "Will wait 5 more weeks")],
-		},
 	}
 
 
@@ -50,14 +45,6 @@ static func get_talks() -> Dictionary:
 		"share": "1.0", "odds": "Certain to be accepted", "tries_note": "2 more refusals and they end talks for 5 weeks.",
 		"changes": [["Your team on paper", "6th", "5th", 1]],
 		"costs": [{"label": "Paid now to Vrel", "amount": 190_000}],
-		"effect": {"now": 1_650_000, "expected": 1_840_000, "before": 2_150_000}, "refusal": "",
+		"effect": {"now": 1_650_000, "expected": 1_840_000, "before": 2_150_000}, "refusal": "", "old_deal": "",
 	}
 	return d
-
-
-static func _young(id: String, name: String, joined: bool, line: String) -> Dictionary:
-	return {"id": id, "name": name, "age": 18, "summary": "Hard to pass, weaker on speed",
-		"speed": 34, "tire_care": 40, "racecraft": 47, "wet": 38, "nerve": 41, "overall": 38, "best_high": 74, "radio_note": "Right 7 of 9 times", "best_note": "Your scouts think 58 to 74 is possible.",
-		"joined": joined, "line": line, "no_talks": "", "start": "now", "focus": "", "blocked": "" if joined else "The academy is full",
-		"effect": {"now": 1_840_000, "expected": 2_132_000, "before": 2_150_000},
-		"release": {"title": "Let them go?", "text": "They leave straight away, and any team can sign them.", "cost": 0, "effect": {"now": 1_840_000, "expected": 2_168_000, "before": 2_150_000}} if joined else null}

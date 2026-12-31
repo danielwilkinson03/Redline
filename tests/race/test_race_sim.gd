@@ -450,12 +450,14 @@ func test_lap_log_credits_the_tires_the_lap_was_driven_on() -> void:
 
 func test_places_lost_on_the_road_are_all_logged() -> void:
 	# Replays the overtakes and checks that they explain each change of order between two running cars.
-	for race_seed in [3, 8]:
+	# A car can slip past two at once and log only one. Measured over 60 races that is 1.3% of passes,
+	# so several races are counted together: a single one has too few passes to judge a rate.
+	var missed := 0
+	var changes := 0
+	for race_seed in [3, 5, 8, 11]:
 		var sim := RaceSim.create(_dry(race_seed))
 		sim.advance(10.0)
 		var place := {}
-		var missed := 0
-		var changes := 0
 		while sim.flag_time < 0.0:
 			for car in sim.cars:
 				place[car.index] = car.dist
@@ -471,8 +473,8 @@ func test_places_lost_on_the_road_are_all_logged() -> void:
 						if not fresh.any(func(e: Dictionary) -> bool:
 								return e["type"] == "overtake" and e["car_id"] == a.car_id and e["other_id"] == b.car_id):
 							missed += 1
-		check(changes > 20, "some passes to check")
-		check(missed <= changes / 20, "%d of %d passes not logged" % [missed, changes])
+	check(changes > 100, "some passes to check")
+	check(missed <= changes / 25, "%d of %d passes not logged" % [missed, changes])
 
 
 func test_hold_stops_a_pass_already_under_way() -> void:

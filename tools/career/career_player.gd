@@ -321,7 +321,7 @@ func _prepare() -> void:
 		var setup := "balanced"
 		if policy["setup"] == "ideal":
 			for id: String in RaceWeekend.SETUPS:
-				var ideal := RaceSim.Rules.ideal_setup(sim.track.power_share, sim.wetness)
+				var ideal := RaceSim.Rules.ideal_aero(sim.track.power_share, sim.wetness)
 				if absf(RaceWeekend.SETUPS[id] - ideal) < absf(RaceWeekend.SETUPS[setup] - ideal):
 					setup = id
 		RaceWeekend.choose(session, entry["car_id"], {"setup_id": setup, "setup": RaceWeekend.SETUPS[setup],
@@ -344,10 +344,10 @@ func _qualify(mine: Array) -> void:
 		slot = ["early", "middle", "late"][luck.randi_range(0, 2)]
 	elif slot == "sky":
 		slot = "late" if float(sim.track.weather.get("rain_chance", 0.0)) < 0.45 and sim.wetness < 0.15 else "middle"
-	sim.advance(RaceWeekend.WINDOWS[slot] * sim.last_call)
+	var windows := {}
 	for car_id: String in mine:
-		sim.command({"type": "send", "car_id": car_id})
-		sim.advance(9.0)
+		windows[car_id] = slot
+	RaceWeekend.run_qualifying(sim, windows)
 	sim.run_to_end()
 	session.finish_live()
 

@@ -25,8 +25,8 @@ static func make(chart_lines: Array, top: float, bottom: float, tall := 380) -> 
 	return c
 
 
-func _spot(i: int, count: int, value: float, area: Rect2) -> Vector2:
-	var x := area.position.x + area.size.x * (float(i) / maxi(count - 1, 1))
+func _spot(i: float, count: int, value: float, area: Rect2) -> Vector2:
+	var x := area.position.x + area.size.x * (i / maxi(count - 1, 1))
 	var y := area.position.y + area.size.y * clampf(inverse_lerp(top_value, bottom_value, value), 0.0, 1.0)
 	return Vector2(x, y)
 
