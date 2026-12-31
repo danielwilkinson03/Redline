@@ -97,7 +97,8 @@ static func box(fill: Color, radius := RADIUS, pad_x := 40, pad_y := 32) -> Styl
 
 ## Words that stay readable on any team's color.
 static func ink_on(fill: Color) -> Color:
-	return INK if fill.get_luminance() > 0.3 else CREAM
+	# Where dark and light words stand out equally, by the usual contrast formula.
+	return INK if fill.srgb_to_linear().get_luminance() > 0.18 else CREAM
 
 
 ## A team color light enough to show on a dark page.
@@ -124,6 +125,11 @@ static func money(amount: float) -> String:
 	if a >= 1000.0:
 		return "%s$%dk" % [sign_text, roundi(a / 1000.0)]
 	return "%s$%d" % [sign_text, roundi(a)]
+
+
+## "Season 2, week 5". Week 0 is the time before the season begins.
+static func date(season: int, week: int) -> String:
+	return "Season %d, week %d" % [season, week] if week > 0 else "Season %d, preseason" % season
 
 
 static func ordinal(n: int) -> String:

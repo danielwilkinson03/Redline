@@ -407,9 +407,33 @@ func test_a_quick_race_plays_through_and_ends_at_the_menu() -> void:
 	await _press("See the result")
 	await _press("See what decided it")
 	check_equal(_app.current, "debrief")
+	check(not _app.screen.data.earned.any(func(line: Dictionary) -> bool: return line.title == "Prize money"), "a quick race paid money")
 	await _leave_results()
 	check_equal(_app.current, "menu")
 	check(_game.session.career.to_dict() == before, "the career changed")
+
+
+## A habit counts as learned once, in the race that made it clear.
+func test_the_debrief_tells_what_was_learned_about_a_rival() -> void:
+	var known := _game._rival_habits()
+	check_equal(_game._new_habits(known), "")
+	var rival: String = known.keys()[0]
+	_game.session.team.state.rival_book[rival] = {"races": 6, "stops": {"n": 6, "sum": 0.0}}
+	check(_game._new_habits(known).contains(": Usually stops earlier than most."), _game._new_habits(known))
+	check_equal(_game._new_habits(_game._rival_habits()), "")
+
+
+## With large text the longest word must be made smaller, not split.
+func test_long_words_in_a_choice_stay_whole() -> void:
+	Look.text_scale = 1.3
+	var choice := Choice.make([{"id": "a", "title": "Acceleration"}, {"id": "b", "title": "Neutral"}, {"id": "c", "title": "Top speed"}])
+	choice.size = Vector2(1000, 200)
+	_frame.add_child(choice)
+	for i in 4:
+		await tree.process_frame
+	var title: Label = choice.find_children("*", "Label", true, false)[0]
+	check_equal(title.get_line_count(), 1, "Acceleration was split")
+	Look.text_scale = 1.0
 
 
 func test_practice_is_one_choice_and_narrows_that_forecast() -> void:

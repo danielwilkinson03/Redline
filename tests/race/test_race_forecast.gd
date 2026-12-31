@@ -82,6 +82,27 @@ func test_a_planned_stop_for_the_wrong_tires_offers_the_right_ones() -> void:
 	check(offered >= 2, "only came up %d times" % offered)
 
 
+## A stop called early for rain must not be followed by advice to swap the same good tires again.
+func test_good_tires_are_kept_when_the_planned_ones_are_wrong() -> void:
+	var sim: RaceSim
+	for worn: bool in [false, true]:
+		var setup := Field.setup(3, "mirewater")
+		Field.set_weather(setup, 1.0)
+		Field.give_player(setup, 6, "wet", [{"lap": 3, "tire": "steady"}])
+		sim = RaceSim.create(setup)
+		var car := RaceForecast.car_of(sim, "t4_1")
+		while car.pit_tire < 0:
+			sim.advance(0.5)
+		sim.wetness = 0.7
+		sim.rain = 0.7
+		car.wear = 1.2 if worn else 0.3
+		var call_ := RaceCalls._put("plan", "test", sim, car, sim.state(), "Test")
+		check_equal(call_["options"][0]["id"], "pit" if worn else "stay")
+		check_equal(call_["text"].contains("I would stay out"), not worn, call_["text"])
+		check(sim.command(call_["options"][0]["commands"][0]), "refused")
+		check_equal(car.pit_tire, RaceCalls.Rules.Tire.WET if worn else -1)
+
+
 func test_a_safety_car_call_closes_when_it_goes_in() -> void:
 	var setup := Field.setup(4)
 	Field.give_player(setup, 6)
@@ -107,7 +128,7 @@ func test_calls_are_few_and_every_answer_is_a_real_command() -> void:
 			if call_.is_empty():
 				continue
 			asked += 1
-			check_equal(call_["options"][1]["id"], "stay")
+			check_equal(call_["options"].filter(func(option: Dictionary) -> bool: return option["id"] == "stay").size(), 1)
 			check(calls.still_open(call_, sim), "%s was closed as it opened" % call_["kind"])
 			for command: Dictionary in call_["options"][i % 2]["commands"]:
 				check_shape("command", command)

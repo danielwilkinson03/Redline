@@ -45,9 +45,6 @@ func _ask_sign(o: Dictionary) -> void:
 	], "Sign for this season", func() -> void: decide("sign_sponsor", {"id": o.id}))
 
 
-## The first letters of the first two words, on a made-up company's behalf.
+## The company's first two initials, as its letters show them.
 func _logo(company: String) -> Control:
-	var letters := ""
-	for word in company.split(" ", false).slice(0, 2):
-		letters += word.left(1).to_upper()
-	return emblem("", letters)
+	return emblem("", Avatar.initials(company))

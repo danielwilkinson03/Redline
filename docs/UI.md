@@ -11,6 +11,7 @@ Screens follow the structure and feel of the original 2014 mobile game: a hub wi
 - **Pale red** (`LIMIT`) is bad news, **green** (`GAIN`) good news, **blue** (`WET`) rain.
 - **`Gauge`** shows every quantity. A paler part is the engineer's range.
 - Nothing relies on color alone: tires carry a letter, and gauges have words beside them.
+- Write a date in the season with `Look.date(season, week)`, so every screen words it the same way.
 - One decision at a time. Buttons are at least 150 px each way. The main button is the bottom bar, by the thumb.
 - Plain words, sentence case, no jargon.
 - Tires read **Soft, Hard, Wet** and pace reads **Conserve, Neutral, Push**. Their ids stay `sprint, steady, wet` and `save, steady, attack`, because saved games use them.

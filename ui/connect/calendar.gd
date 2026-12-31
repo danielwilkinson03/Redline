@@ -22,7 +22,7 @@ func get_data() -> Dictionary:
 	for planned: Dictionary in career.planned_events():
 		rounds.append(_event(career, planned))
 	rounds.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.week < b.week)
-	return {"title": "Calendar", "subtitle": "%s, season %d, week %d" % [app.game.series_name(), career.season, career.week], "rounds": rounds, "rules": _rules(career)}
+	return {"title": "Calendar", "subtitle": "%s, %s" % [app.game.series_name(), Look.date(career.season, career.week).to_lower()], "rounds": rounds, "rules": _rules(career)}
 
 
 func _event(career: Career, planned: Dictionary) -> Dictionary:
