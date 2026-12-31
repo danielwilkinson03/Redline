@@ -118,7 +118,7 @@ func test_pit_choice_becomes_a_command() -> void:
 	s.action.connect(func(n: String, p: Dictionary) -> void: sent.append([n, p]))
 	_press(s, "Pit stop")
 	await tree.process_frame
-	_press(s, "Sprint")
+	_press(s, "Soft")
 	await tree.process_frame
 	_press(s, "Quick")
 	await tree.process_frame
@@ -186,19 +186,38 @@ func test_paying_twice_is_not_possible() -> void:
 		check_equal(sent.size(), 1)
 
 
-func test_a_new_season_and_a_plain_message_on_the_home_screen() -> void:
-	var d := _sample("home", "get_data")
-	d.season.places = []
-	d.inbox.pop_front()
-	var s := UiApp.new_screen("home")
-	_frame.add_child(s)
-	s.show_data(d)
-	await tree.process_frame
+func test_mail_can_be_read_and_answered() -> void:
+	var s := await _open("mail", "get_data")
+	var plain: Dictionary = s.data.items.filter(func(i: Dictionary) -> bool: return i.options.is_empty())[0]
+	var asks: Dictionary = s.data.items.filter(func(i: Dictionary) -> bool: return not i.options.is_empty())[0]
 	var sent := []
 	s.action.connect(func(n: String, p: Dictionary) -> void: sent.append([n, p]))
 	_press(s, "OK")
-	check_equal(sent, [["answer", {"id": "part", "option": ""}]])
-	_press(s, "Go to")
+	_press(s, asks.options[0].title)
+	check_equal(sent, [["answer", {"id": plain.id, "option": ""}], ["answer", {"id": asks.id, "option": asks.options[0].id}]])
+
+
+func test_the_hub_leads_to_every_part_of_the_team() -> void:
+	var s := await _open("home", "get_data")
+	var opened := []
+	s.action.connect(func(n: String, p: Dictionary) -> void:
+		if n == "go":
+			opened.append(p.screen))
+	for b in _buttons(s):
+		b.pressed.emit()
+	for id: String in UiApp.SCREENS:
+		if UiApp.SCREENS[id]:
+			check(id in opened, "nothing on the hub opens %s" % id)
+
+
+func test_standings_before_the_first_race() -> void:
+	var d := _sample("standings", "get_data")
+	d.season.places = []
+	var s := UiApp.new_screen("standings")
+	_frame.add_child(s)
+	s.show_data(d)
+	await tree.process_frame
+	check(_controls(s).any(func(c: Control) -> bool: return c is Label and c.text == d.season.headline), "the headline is missing")
 
 
 func test_back_from_the_debrief_goes_home() -> void:
@@ -228,7 +247,7 @@ func test_very_long_names_still_fit() -> void:
 
 
 func test_empty_lists_do_not_break() -> void:
-	for change: Array in [["home", "inbox"], ["drivers", "drivers"], ["drivers", "market"], ["car", "parts"], ["car", "projects"],
+	for change: Array in [["mail", "items"], ["drivers", "drivers"], ["drivers", "market"], ["car", "parts"], ["car", "projects"],
 			["staff", "staff"], ["base", "buildings"], ["sponsors", "offers"], ["sponsors", "deals"], ["calendar", "rounds"], ["debrief", "moments"], ["debrief", "learned"]]:
 		var d := _sample(change[0], "get_data")
 		d[change[1]] = [] if d[change[1]] is Array else ""
@@ -293,7 +312,7 @@ func test_moving_around() -> void:
 	app.go("home")
 	app.go("car")
 	app.back()
-	check_equal(app.current, "home", "back from a tab")
+	check_equal(app.current, "home", "back from a part of the team")
 	app.go("prep")
 	app.screen._to("cars")
 	await tree.process_frame

@@ -8,9 +8,9 @@ extends UiScreen
 
 const ROWS := 5
 const PACES := [
-	{"id": "save", "title": "Save", "note": "Spare the tires"},
-	{"id": "steady", "title": "Steady", "note": "Hold the plan"},
-	{"id": "attack", "title": "Attack", "note": "Spend the tires"},
+	{"id": "save", "title": "Conserve", "note": "Spare the tires"},
+	{"id": "steady", "title": "Neutral", "note": "Hold the plan"},
+	{"id": "attack", "title": "Push", "note": "Spend the tires"},
 ]
 
 var car := ""
@@ -35,9 +35,9 @@ var _rows: Array[TimingRow] = []
 var _tabs: CarTabs
 var _tire: TireMark
 var _tire_words: Label
-var _tire_gauge: TickGauge
+var _tire_gauge: Gauge
 var _fuel_words: Label
-var _fuel_gauge: TickGauge
+var _fuel_gauge: Gauge
 var _pace: Choice
 var _pit: Tap
 var _pit_title: Label
@@ -156,9 +156,9 @@ func build() -> void:
 	_pace = Choice.make(PACES, "")
 	_pace.picked.connect(func(id: String) -> void: act("command", {"type": "pace", "car_id": car, "value": id}))
 	_controls.add_child(_pace)
-	_pit_title = Ui.text("", "button", Look.INK)
-	_pit_note = Ui.text("", "small", Look.INK_MUTED)
-	_pit = Tap.make(Ui.row([Ui.icon("pit", 72, Look.INK), Ui.col([_pit_title, _pit_note], 0)], 28), "main", "Pit stop")
+	_pit_title = Ui.text("", "button", Look.CREAM)
+	_pit_note = Ui.text("", "small", Look.CREAM)
+	_pit = Tap.make(Ui.row([Ui.icon("pit", 72, Look.CREAM), Ui.col([_pit_title, _pit_note], 0)], 28), "main", "Pit stop")
 	_pit.size_flags_stretch_ratio = 2.6
 	_pit.tapped.connect(_open_pit)
 	var orders := Tap.words("Orders").then(_open_orders)
@@ -219,10 +219,9 @@ func _timing() -> Control:
 func _condition() -> Control:
 	_tire = TireMark.make("steady", 72)
 	_tire_words = Ui.text("", "strong")
-	_tire_gauge = TickGauge.make(0, -1, 0.2, true, 56)
+	_tire_gauge = Gauge.make(0, -1, 0.2, true, 56)
 	_fuel_words = Ui.text("", "strong", Look.CREAM, false)
-	_fuel_gauge = TickGauge.make(0, -1, 0.0, true, 56)
-	_fuel_gauge.ticks = 20
+	_fuel_gauge = Gauge.make(0, -1, 0.0, true, 56)
 	var fuel := Ui.col([_fuel_words, _fuel_gauge], 8)
 	fuel.size_flags_stretch_ratio = 0.5
 	return Ui.row([_tire, Ui.col([_tire_words, _tire_gauge], 8), fuel], 32)
@@ -248,7 +247,7 @@ func _where(s: Dictionary) -> String:
 		"pit_lane", "pit_box": return "In the pits"
 		"out": return "Out of the race"
 		"finished": return "Finished"
-	return {"save": "Saving", "steady": "Steady", "attack": "Attacking"}.get(s.get("pace", ""), "")
+	return {"save": "Conserving", "steady": "Neutral", "attack": "Pushing"}.get(s.get("pace", ""), "")
 
 
 func _update() -> void:
@@ -272,12 +271,13 @@ func _update() -> void:
 			var c: Dictionary = state.cars[first + i]
 			var who: Dictionary = data.cars[c.car_id]
 			_rows[i].put({"pos": c.position, "name": who.name, "color": who.color, "tire": c.tire,
+				"tire_left": 1.0 - c.tire_wear if c.car_id in data.mine else -1.0,
 				"mine": c.car_id in data.mine, "gap": _gap(c)})
 	_tabs.put(_tab_data())
 
 	if not me.is_empty():
 		var running: bool = me.status == "racing"
-		_tire.put(me.tire)
+		_tire.put(me.tire, 1.0 - me.tire_wear)
 		var low := floori(me.tire_laps_low)
 		var high := ceili(me.tire_laps_high)
 		_tire_words.text = "Tires worn out" if high <= 0 else ("%d laps left" % low if low == high else "%d to %d laps left" % [low, high])

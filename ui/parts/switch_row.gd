@@ -20,8 +20,8 @@ static func make(title: String, note: String, on: bool, changed: Callable) -> Ta
 	var state := [on]
 	var paint := func() -> void:
 		tap.button.accessibility_name = "%s, %s" % [title, "on" if state[0] else "off"]
-		track.add_theme_stylebox_override("panel", Look.box(Look.CREAM if state[0] else Look.LINE, 42))
-		knob.add_theme_stylebox_override("panel", Look.box(Look.INK if state[0] else Look.MUTED, 32))
+		track.add_theme_stylebox_override("panel", Look.box(Look.ACTION if state[0] else Look.LINE, 42))
+		knob.add_theme_stylebox_override("panel", Look.box(Look.CREAM if state[0] else Look.MUTED, 32))
 		knob.position = Vector2(74 if state[0] else 10, 10)
 	paint.call()
 	tap.tapped.connect(func() -> void:

@@ -29,5 +29,7 @@ func on_action(name: String, _payload: Dictionary) -> bool:
 			app.go("home")
 			if app.game.session.live != null:
 				app.game.go_racing()
+			elif not app.game.notices.is_empty():
+				app.go("mail")
 			return true
 	return false

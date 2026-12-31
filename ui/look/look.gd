@@ -1,42 +1,43 @@
 class_name Look
 ## Redline's visual language: every color, type style and box comes from here.
 ##
-## The idea: a night race under floodlights. Racing green so dark it reads as
-## night, floodlight cream for words and for the one thing to press next, and red
-## kept for bad news: something is at its limit, or was lost. Team colors are data,
-## and appear as ribbons of light.
+## The idea: a pit wall screen. Dark slate pages, narrow lettering, slanted edges, and one
+## red for everything the player can act on. The team's own color marks what is theirs.
+## Teams and tires bring their own colors from data.
 
-const NIGHT := Color("0a1a15")   # page
-const PANEL := Color("132c24")   # quiet surface
-const RAISED := Color("1e4035")  # something you can press
-const PRESSED := Color("2b5648")
-const LINE := Color("2c5144")    # hairlines, empty ticks
-const CREAM := Color("f6edd8")   # words, main button
-const CREAM_PRESSED := Color("d9ceb4")
-const MUTED := Color("a8beb2")   # secondary words
-const INK := Color("0a1a15")     # words on cream
-const INK_MUTED := Color("40544b")
-const LIMIT := Color("ff5f45")   # at the limit, or lost. Never decoration.
-const WET := Color("82ccf5")
-const GAIN := Color("8be3a8")
+const NIGHT := Color("1b202c")   # page
+const DEEP := Color("12161f")    # strips and bars that sit on the page
+const PANEL := Color("262d3c")   # quiet surface
+const RAISED := Color("333c4f")  # something you can press
+const PRESSED := Color("465069")
+const LINE := Color("465069")    # hairlines, empty gauges
+const CREAM := Color("f4f1ea")   # words
+const MUTED := Color("aeb6c5")   # secondary words
+const INK := Color("141822")     # words on a light team color
+const ACTION := Color("c93a34")  # buttons, and the option that is chosen
+const ACTION_PRESSED := Color("9f2a26")
+const LIMIT := Color("ff8478")   # at the limit, or lost. Never decoration.
+const WET := Color("5bb8f0")
+const GAIN := Color("7fd694")
 
 const PAGE_WIDTH := 1280.0
 const MARGIN := 64
 const GAP := 32
 const TAP := 156  # smallest height or width of anything you press (about 50 dp)
-const RADIUS := 20
+const RADIUS := 6
+const SLANT := 40.0  # how far a slanted edge leans
 
 ## name: [size, weight, width, tabular figures]
 const STYLES := {
-	"hero": [168, 850, 125, false],
-	"title": [88, 800, 116, false],
-	"head": [62, 720, 104, false],
-	"body": [48, 460, 100, true],
-	"strong": [48, 700, 100, true],
-	"small": [42, 520, 98, true],
-	"button": [54, 740, 104, false],
-	"num": [56, 700, 90, true],
-	"bignum": [136, 800, 92, true],
+	"hero": [168, 820, 92, false],
+	"title": [84, 480, 76, false],
+	"head": [66, 640, 78, false],
+	"body": [50, 430, 82, true],
+	"strong": [50, 660, 80, true],
+	"small": [44, 500, 82, true],
+	"button": [58, 640, 78, false],
+	"num": [58, 620, 76, true],
+	"bignum": [136, 640, 76, true],
 }
 
 ## 1.0 normally, larger when the player picks large text. Screens must be
@@ -44,8 +45,8 @@ const STYLES := {
 static var text_scale := 1.0
 static var reduce_motion := false
 
-## Paint for drivers' helmets.
-const HELMETS := ["#f6edd8", "#e0483a", "#2f6f9f", "#ffc53d", "#8be3a8", "#7f8cff", "#ff8fb3", "#40304f", "#ff8a3d", "#2aa198"]
+## The color of the team being played, for accents. The app sets it.
+static var accent := CREAM
 
 static var _fonts := {}
 static var _base: FontFile
@@ -92,6 +93,19 @@ static func box(fill: Color, radius := RADIUS, pad_x := 40, pad_y := 32) -> Styl
 	b.content_margin_top = pad_y
 	b.content_margin_bottom = pad_y
 	return b
+
+
+## Words that stay readable on any team's color.
+static func ink_on(fill: Color) -> Color:
+	return INK if fill.get_luminance() > 0.3 else CREAM
+
+
+## A team color light enough to show on a dark page.
+static func lit(color: Color) -> Color:
+	var out := color
+	while out.get_luminance() < 0.22:
+		out = out.lightened(0.12)
+	return out
 
 
 static func outline(color: Color, width := 4, radius := RADIUS) -> StyleBoxFlat:

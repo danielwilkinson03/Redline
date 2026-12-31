@@ -41,5 +41,4 @@ func build() -> void:
 		under.append(Tap.words("Enter for %s" % Look.money(data.fee), "main").then(func() -> void: act("enter_event")))
 	else:
 		under.append(Ui.text("The entry fee is %s, more than the team has." % Look.money(data.fee), "body", Look.LIMIT))
-	under.append(Tap.words("Not this time").then(func() -> void: act("back")))
 	footer(under)

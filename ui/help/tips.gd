@@ -116,8 +116,8 @@ static func _prep(s: UiScreen) -> Dictionary:
 				"point": s.data.practice.options.map(func(o: Dictionary) -> String: return o.title),
 				"text": "Read what makes this one tricky and check the chance of rain. Then, further down, pick the one thing you most want to know more about."}
 		"cars":
-			return {"id": "prep_tires", "title": "Fast now, or lasting longer?", "point": ["Sprint", "Steady"],
-				"text": "Sprint tires are quickest but wear out first. Steady tires last about half as long again. Choose for each car. They need not match."}
+			return {"id": "prep_tires", "title": "Fast now, or lasting longer?", "point": ["Soft", "Hard"],
+				"text": "Soft tires are quickest but wear out first. Hard tires last about half as long again. Choose for each car. They need not match."}
 		"plan":
 			return {"id": "prep_plan", "title": "How often will you stop?",
 				"point": s.data.plans[s._car].map(func(p: Dictionary) -> String: return p.title),
@@ -142,5 +142,5 @@ static func _race(s: UiScreen, seen: Array) -> Dictionary:
 			"text": "The race waits while this card is open. Compare what each answer gives you and what it costs. Neither one is always right."}
 	if state.t < AFTER_START or "race_pace" in seen or s._state_of(s.car).get("status", "") != "racing":
 		return {}
-	return {"id": "race_pace", "title": "How hard should %s push?" % s.data.cars[s.car].name, "point": ["Save", "Steady", "Attack"], "done": ["command pace"], "tap": true,
-		"text": "The race is waiting for you. Attack is faster but wears out the tires. Save makes them last. Change it whenever you like."}
+	return {"id": "race_pace", "title": "How hard should %s push?" % s.data.cars[s.car].name, "point": ["Conserve", "Neutral", "Push"], "done": ["command pace"], "tap": true,
+		"text": "The race is waiting for you. Push is faster but wears out the tires. Conserve makes them last. Change it whenever you like."}

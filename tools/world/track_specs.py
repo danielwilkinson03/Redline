@@ -112,7 +112,7 @@ TRACKS = [
         "longfall", "Longfall", "Tarn Verity", ["meridian_series", "world_title"], 11,
         "Two enormous straights beside a dam wall, joined by the hardest braking of the year.",
         "Fuel against speed",
-        "Flat out most of the lap, so fuel runs low before tires do. Attack early and you must save later, "
+        "Flat out most of the lap, so fuel runs low before tires do. Push early and you must save later, "
         "but a car tucked in behind another burns less.",
         [c(900, 0, 28, "Spillway", 0), c(870, -130, 42, "Turbine", 0), c(1260, -340, 60, "Dam Head", 4),
          c(1130, -590, 190, "Penstock", 8), c(-300, -800, 45, "Long Drop", 2), c(-430, -540, 38, "Sluice", 2),
@@ -144,7 +144,7 @@ TRACKS = [
         "ember_flats", "Ember Flats", "Qasira Basin", ["meridian_series", "world_title"], 12,
         "A wide ribbon across a salt desert that stays hot long after sunset.",
         "Too hot to follow",
-        "Sitting close behind another car cooks your engine and your tires. Attack and pass quickly, or drop "
+        "Sitting close behind another car cooks your engine and your tires. Push and pass quickly, or drop "
         "back, cool down and pass in the pits.",
         [c(-610, 0, 65, "Salt Gate", 0), c(-650, -270, 50, "Dune Foot", 2), c(-330, -350, 45, "Kiln", 3),
          c(-410, -640, 65, "Dry Well", 1), c(0, -800, 260, "The Pan", 0), c(440, -670, 85, "Mirage", 2),
@@ -276,7 +276,7 @@ TRACKS = [
         "kestrel_downs", "Kestrel Downs", "Albrey", ["meridian_series", "world_title"], 12,
         "Sweeping bends over open chalk hills, taken at speeds that make drivers hold their breath.",
         "Bravery costs tires",
-        "The long fast bends punish tires whenever a driver attacks. Choose your moments: a few hard laps "
+        "The long fast bends punish tires whenever a driver pushes. Choose your moments: a few hard laps "
         "around a pit stop are worth it, and a whole race of them is not.",
         [c(660, 0, 115, "Windsock", 0), c(760, -370, 180, "Skylark", 8), c(1090, -540, 110, "Chalk Face", 14),
          c(930, -900, 185, "Kestrel", 10), c(460, -830, 210, "Barrow", 16), c(150, -1060, 160, "Hollow Way", 6),
