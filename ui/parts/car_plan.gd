@@ -5,6 +5,8 @@ extends Control
 
 var paint := Look.CREAM
 var area := ""
+## The wings' color. See-through means a darker shade of `paint`.
+var trim := Color.TRANSPARENT
 
 const AREAS := {
 	"power": [Rect2(-60, 60, 120, 150)],
@@ -38,7 +40,7 @@ func _draw() -> void:
 	for i in range(half.size() - 2, 0, -1):
 		hull.append(Vector2(-half[i].x, half[i].y))
 	for wing: Rect2 in AREAS.grip:
-		draw_style_box(Look.box(paint.darkened(0.35), 10), wing)
+		draw_style_box(Look.box(trim if trim.a > 0.0 else paint.darkened(0.35), 10), wing)
 	draw_colored_polygon(hull, paint)
 	draw_polyline(PackedVector2Array([Vector2(0, -325), Vector2(0, -110)]), paint.darkened(0.45), 8.0, true)
 	draw_style_box(Look.box(Look.INK, 26), Rect2(-28, -86, 56, 104))

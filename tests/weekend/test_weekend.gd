@@ -54,6 +54,7 @@ func test_a_whole_weekend_from_preparation_to_results() -> void:
 	var asked := _race_to_the_end()
 	check(asked > 0, "the player was never asked anything")
 	check(_labels().any(func(t: String) -> bool: return t.contains("finished") or t.contains("is out")), "no finish words")
+	await _press("See the result")
 	await _press("See what decided it")
 	check_equal(_app.current, "debrief")
 	check(_game.session.live == null, "the race is still open")
@@ -255,6 +256,7 @@ func test_leaving_and_reopening_at_every_stage_loses_nothing() -> void:
 	# Closed after the flag but before the results.
 	await _reopen()
 	_app.go("race")
+	await _press("See the result")
 	await _press("See what decided it")
 	check_equal(_app.current, "debrief")
 
@@ -331,6 +333,7 @@ func test_the_last_race_of_a_season_shows_what_it_earned() -> void:
 	await _start_race()
 	_game.session.live.run_to_end()
 	_app.connector.step(0.1)
+	await _press("See the result")
 	await _press("See what decided it")
 	check_equal(career.phase, Career.SEASON_OVER)
 	check(_app.screen.data.earned.any(func(e: Dictionary) -> bool: return e.title == "Prize money"), "no prize money: %s" % [_app.screen.data.earned])
@@ -346,9 +349,10 @@ func test_a_quick_race_plays_through_and_ends_at_the_menu() -> void:
 	await _press("Start now")
 	check(_app.screen.data.quick, "the race screen was not told")
 	_race_to_the_end()
+	await _press("See the result")
 	await _press("See what decided it")
 	check_equal(_app.current, "debrief")
-	await _press("Back to the team")
+	await _leave_results()
 	check_equal(_app.current, "menu")
 	check(_game.session.career.to_dict() == before, "the career changed")
 
@@ -378,6 +382,7 @@ func test_skipping_practice_studies_everything_a_little() -> void:
 func test_what_if_answers_arrive_after_the_debrief_opens() -> void:
 	await _start_race()
 	_race_to_the_end()
+	await _press("See the result")
 	await _press("See what decided it")
 	var asking: RaceWhatIf = _app.connector._debrief.what_if
 	check(not asking.questions.is_empty(), "nothing to ask about this race")
@@ -388,12 +393,13 @@ func test_what_if_answers_arrive_after_the_debrief_opens() -> void:
 	check(not _labels().has(RaceWhatIf.WAITING), "the answers never came")
 	for question in asking.questions:
 		check(_labels().has(asking.answer(question["car_id"], question["stop"])), "an answer is missing")
-	await _press("Back to the team")
+	await _leave_results()
 
 
 func test_a_what_if_replay_changes_nothing_real() -> void:
 	await _start_race()
 	_race_to_the_end()
+	await _press("See the result")
 	await _press("See what decided it")
 	_game.save_now()
 	var before := _everything_real()
@@ -451,7 +457,7 @@ func test_a_what_if_replay_changes_nothing_real() -> void:
 	check_equal(_app.current, "debrief")
 	# Android can close the app at any moment: saving now must still hold only the real career.
 	_game.save_now()
-	await _press("Back to the team")
+	await _leave_results()
 	await _reopen()
 	check(_everything_real() == before, "the reopened career is different")
 
@@ -484,6 +490,7 @@ func test_a_quick_race_can_be_replayed_too() -> void:
 	await _qualify()
 	await _press("Start now")
 	_race_to_the_end()
+	await _press("See the result")
 	await _press("See what decided it")
 	await _press("Replay with a different call")
 	await _wait_for("Take over from lap", 60.0)
@@ -492,13 +499,14 @@ func test_a_quick_race_can_be_replayed_too() -> void:
 	_race_to_the_end()
 	await _press("See how it compares")
 	_app.back()
-	await _press("Back to the team")
+	await _leave_results()
 	check_equal(_app.current, "menu")
 
 
 func test_leaving_while_a_replay_is_being_made_ready_is_safe() -> void:
 	await _start_race()
 	_race_to_the_end()
+	await _press("See the result")
 	await _press("See what decided it")
 	_app.go("what_if")
 	await tree.process_frame
@@ -552,6 +560,7 @@ func test_every_screen_fits_with_real_data() -> void:
 	_run(30.0)
 	await _check_fits("race")
 	_race_to_the_end()
+	await _press("See the result")
 	await _press("See what decided it")
 	await _check_fits("debrief")
 	Look.text_scale = 1.0
@@ -573,6 +582,7 @@ func test_very_long_driver_names_fit() -> void:
 		await _check_fits("prep " + step)
 	_app.go("race")
 	_race_to_the_end()
+	await _press("See the result")
 	await _press("See what decided it")
 	await _check_fits("debrief")
 
@@ -589,6 +599,7 @@ func test_a_weekend_saved_before_practice_existed_carries_on() -> void:
 	await _reopen()
 	_app.go("race")
 	_race_to_the_end()
+	await _press("See the result")
 	await _press("See what decided it")
 	check(not _app.screen.data.moments.is_empty(), "the debrief is empty")
 
@@ -729,3 +740,14 @@ func _check_fits(where: String) -> void:
 			var what: String = part.text if part is Label else part.accessibility_name
 			check(box.position.x >= -1 and box.end.x <= 1281, "%s: %s runs off the side" % [where, what])
 			check(not what.contains("%"), "%s shows a raw %s" % [where, what])
+
+
+## From the debrief or the results, through every page after a race, to wherever that leads.
+func _leave_results() -> void:
+	if _app.current == "debrief":
+		await _press("Back to the result")
+	for i in 5:
+		if _app.current != "results":
+			return
+		await _press(_app.screen.data.done if _app.screen._page == _app.screen.data.pages.size() - 1 else "Continue")
+	check(false, "the results never end")

@@ -5,8 +5,8 @@ extends LiveScreen
 const PACE_WORDS := {"save": "Conserving", "steady": "Neutral", "attack": "Pushing"}
 
 ## The button once the race is over, and the screen it opens.
-var done_words := "See what decided it"
-var done_screen := "debrief"
+var done_words := "See the result"
+var done_screen := "results"
 
 var _strategy: StrategyPanel
 var _strategy_sheet: Sheet

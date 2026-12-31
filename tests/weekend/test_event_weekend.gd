@@ -58,6 +58,7 @@ func test_an_event_from_invitation_to_prize() -> void:
 	_app.go("race")
 	_race_to_the_end()
 	money = _mine().money
+	await _press("See the result")
 	await _press("See what decided it")
 	career = _game.session.career
 	check_equal(career.phase, Career.MANAGE)
@@ -66,7 +67,7 @@ func test_an_event_from_invitation_to_prize() -> void:
 	check(_labels().has("Entry fee, already paid"), "the debrief hides the fee")
 	check(not _labels().has("Points"), "the debrief talks of points")
 	await _check_fits("debrief")
-	await _press("Back to the team")
+	await _leave_results()
 	_app.go("calendar")
 	await _check_fits("calendar")
 	check(not _names().has("See the event"), "a finished event is still offered")
@@ -109,6 +110,7 @@ func test_every_event_can_be_raced_and_explained() -> void:
 		_app.go("race")
 		_game.session.live.run_to_end()
 		_app.connector.step(0.1)
+		await _press("See the result")
 		await _press("See what decided it")
 		check_equal(_app.current, "debrief", special.id)
 		check(not _app.screen.data.moments.is_empty(), "%s: nothing decided the race" % special.id)
@@ -251,3 +253,14 @@ func _check_fits(where: String) -> void:
 			if (part is Label or part is Button) and part.is_visible_in_tree() and part.size.x > 0:
 				var box := part.get_global_rect()
 				check(box.position.x >= -1 and box.end.x <= 1281, "%s: %s runs off the side" % [where, part.text if part is Label else part.accessibility_name])
+
+
+## From the debrief or the results, through every page after a race, to wherever that leads.
+func _leave_results() -> void:
+	if _app.current == "debrief":
+		await _press("Back to the result")
+	for i in 5:
+		if _app.current != "results":
+			return
+		await _press(_app.screen.data.done if _app.screen._page == _app.screen.data.pages.size() - 1 else "Continue")
+	check(false, "the results never end")

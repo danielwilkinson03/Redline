@@ -4,9 +4,14 @@ extends UiScreen
 
 func build() -> void:
 	header(data.title)
-	var p := page()
+	fixed(SeasonPage.subtitle(data.subtitle))
+	var p := page(40)
+	p.add_child(SeriesCrest.make(data.series, 260))
 	var color := Look.GAIN if data.good else Look.LIMIT if data.bad else Look.CREAM
-	p.add_child(Ui.col([Ui.text(data.headline, "hero" if data.headline.length() < 10 else "title", color), Ui.text(data.text)], 16))
+	var words := [Ui.text(data.headline, "hero" if data.headline.length() < 10 else "title", color), Ui.text(data.text)]
+	for l: Label in words:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(Ui.col(words, 16))
 	if data.get("invitation") != null:
 		var answer := Choice.make([
 			{"id": "yes", "title": "Join them", "note": "Faster rivals, and more money"},
@@ -14,23 +19,13 @@ func build() -> void:
 		], "yes" if data.invitation.accepted else "no")
 		answer.picked.connect(func(id: String) -> void: act("answer_invitation", {"accept": id == "yes"}))
 		p.add_child(Ui.col([Ui.text("The %s invites you" % data.invitation.series, "head"), answer], 16))
-	var table := Ui.col([], 0)
-	for r: Dictionary in data.table:
-		table.add_child(TimingRow.make(r.merged({"gap": "%d" % r.points})))
-		table.add_child(Ui.rule())
-	p.add_child(table)
-	var champions := Ui.col([Ui.text("Champions", "head")], 24)
+	p.add_child(SeasonPage.band("Final standings"))
+	p.add_child(SeasonTable.make("Team", [{"title": "Points", "wide": 200}],
+		data.table.map(func(r: Dictionary) -> Dictionary: return r.merged({"cells": ["%d" % r.points]}))))
+	p.add_child(SeasonPage.band("Champions"))
 	for c: Dictionary in data.champions:
-		var ribbon := ColorRect.new()
-		ribbon.color = Look.col(c.color)
-		ribbon.custom_minimum_size.x = 16
-		ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		champions.add_child(Ui.row([ribbon, Ui.col([
-			Ui.text(c.series, "small", Look.MUTED),
-			Ui.text(c.team, "strong"),
-			Ui.text(c.driver),
-		], 2)], 28))
-	p.add_child(champions)
+		p.add_child(Ui.panel(Ui.row([SeriesCrest.make(c.series_id, 170), Ui.col([
+			Ui.text(c.series, "small", Look.MUTED), Ui.text(c.team, "head"), Ui.text(c.driver)], 0)], 32), Look.PANEL, 32, 20))
 	for r: Dictionary in data.rules:
 		p.add_child(Ui.panel(Ui.col([Ui.text("New rule: %s" % r.title, "head"), Ui.text(r.text, "body", Look.MUTED)], 12)))
 	footer([Tap.words(data.button, "main", "season", data.next).then(func() -> void: act("next_season"))])

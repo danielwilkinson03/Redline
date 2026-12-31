@@ -114,29 +114,8 @@ func _begin() -> bool:
 
 
 func _finish() -> void:
-	var session := app.game.session
-	if session.live != _sim or not _sim.is_finished():
-		return
-	var team: Dictionary = session.team.team(session.career.player_team_id)
-	var before: Dictionary = team["ledger"].duplicate()
-	var race_id: String = _sim.setup["race_id"]
-	var series := session.career.player_series()
-	var done := session.finish_live()
-	var earned := {}
-	var after: Dictionary = team["ledger"]
-	for source: String in after:
-		var change := int(after[source]) - int(before.get(source, 0))
-		if change != 0:
-			earned[source] = change
-	var points := {}
-	for race: Dictionary in session.career.calendar[series]:
-		if race["race_id"] == race_id:
-			for row: Dictionary in race.get("order", []):
-				points[row["driver_id"]] = int(row["points"])
-	app.game.last_race = {"result": done["result"], "setup": _sim.setup, "earned": earned, "points": points,
-		"event": _sim.setup.get("event", ""), "tier": SeasonFormat.tier(series)}
-	app.game.news(done["events"])
-	_keep()
+	if app.game.session.live == _sim:
+		app.game.finish_race()
 
 
 # --- Decisions ----------------------------------------------------------------------------------

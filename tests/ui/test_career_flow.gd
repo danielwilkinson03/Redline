@@ -37,6 +37,7 @@ func test_a_career_starts_saves_and_reopens() -> void:
 	check(not _has("Continue"), "nothing to continue yet")
 	await _press("New career")
 	check_equal(app.current, "new_career")
+	await _press("Choose an existing team")
 	await _press("Copper Finch")
 	await _press("Take charge")
 	check_equal(app.current, "home")
@@ -60,6 +61,7 @@ func test_a_new_career_asks_before_replacing_one() -> void:
 	app.go("menu")
 	app.go("new_career")
 	await tree.process_frame
+	await _press("Choose an existing team")
 	await _press("Gorsebank Racing")
 	await _press("Take charge")
 	check_equal(app.game.team_id(), "copper_finch", "replaced without asking")
@@ -100,6 +102,7 @@ func test_a_full_phone_never_costs_the_old_career() -> void:
 	var block := FileAccess.open(ROOT.path_join(Game.NEXT_SLOT), FileAccess.WRITE)
 	block.close()
 	app.go("new_career")
+	await _press("Choose an existing team")
 	await _press("Gorsebank Racing")
 	await _press("Take charge")
 	await _press("Erase it and start")
@@ -121,31 +124,87 @@ func test_closing_halfway_through_replacing_a_career() -> void:
 	check_equal(app.game.team_id(), "gorsebank")
 
 
-func test_news_is_never_lost_and_your_own_driver_leaving_is_news() -> void:
+func test_mail_stays_new_until_the_player_has_left_it() -> void:
 	app.game.start_career("copper_finch")
-	var mine: String = app.game.session.team.team_drivers("copper_finch")[0].id
-	var events := []
-	for i in 8:
-		events.append({"type": "driver_signed", "team_id": "gorsebank", "text": "News %d" % i, "data": {"driver_id": "x"}})
-	events.append({"type": "driver_signed", "team_id": "solenne", "text": "Yours", "data": {"driver_id": mine}})
-	events.append({"type": "driver_signed", "team_id": "solenne", "text": "Far away", "data": {"driver_id": "x"}})
-	app.game.news(events)
-	app.go("mail")
-	check(app.screen.data.items[0].text.begins_with("Yours"), "own news is not first")
-	await _press("OK")
-	check_equal(app.screen.data.items[0].text, "News 5\nNews 6\nNews 7")
-
-func test_news_waits_until_it_has_been_seen() -> void:
-	app.game.start_career("copper_finch")
-	app.game.session.career.news.clear()
+	var career: Career = app.game.session.career
+	CareerMail.file(career.mail, [{"type": "rules_announced", "team_id": "", "text": "New rules"}], "copper_finch", [], 1, 1)
 	app.go("home")
-	app.game.news([{"type": "rules_announced", "team_id": "", "text": "New rules", "data": {}}])
 	app.game.next_week()
-	check(app.game.session.career.news.any(func(n: Dictionary) -> bool: return n.text == "New rules"), "unread news was thrown away")
 	check(Mailbox.has_news(app.game), "news for everyone does not open the mail")
+	var waiting := Mailbox.waiting(app.game)
 	app.go("mail")
-	app.game.next_week()
-	check(not app.game.session.career.news.any(func(n: Dictionary) -> bool: return n.text == "New rules"), "news already shown came back")
+	app.refresh()
+	var found: Array = app.screen.data.items.filter(func(l: Dictionary) -> bool: return l.text == "New rules")
+	check_equal(found[0].part, "new")
+	app.go("home")
+	check(Mailbox.waiting(app.game) < waiting, "read letters still count")
+	app.go("mail")
+	found = app.screen.data.items.filter(func(l: Dictionary) -> bool: return l.text == "New rules")
+	check_equal(found[0].part, "old")
+
+
+func test_a_rivals_news_alone_does_not_open_the_mail() -> void:
+	app.game.start_career("copper_finch")
+	var career: Career = app.game.session.career
+	for letter: Dictionary in career.mail:
+		letter.read = true
+	check(not Mailbox.has_news(app.game), "nothing has happened yet")
+	CareerMail.file(career.mail, [{"type": "driver_signed", "team_id": "gorsebank", "text": "Signed"}], "copper_finch", ["gorsebank"], 1, 1)
+	check(not Mailbox.has_news(app.game), "a rival's news opened the mail")
+	check_equal(career.unread_mail(), 1)
+
+
+func test_a_team_of_your_own_starts_and_reopens() -> void:
+	await tree.process_frame
+	await _press("New career")
+	app.screen._name = "Copper Finch"
+	await _press("Colors and badge")
+	check_equal(app.screen._step, "name", "a taken name was allowed")
+	app.screen._name = "Test Pilots"
+	await _press("Colors and badge")
+	await _check_fits()
+	await _press("Purple")
+	await _press("Championship")
+	await _check_fits()
+	await _press("Start your career")
+	check_equal(app.current, "home")
+	check_equal(app.game.team_id(), OwnTeam.ID)
+	check(_controls(app.screen).any(func(c: Control) -> bool: return c is Label and c.text == "Test Pilots"), "the hub has another name")
+	_open_app()
+	await tree.process_frame
+	await _press("Continue")
+	check_equal(app.game.badge(app.game.team_id()), {"shape": "shield", "mark": "bolt"})
+	for id: String in UiApp.SCREENS:
+		if UiApp.SCREENS[id]:
+			app.go(id)
+			await _check_fits()
+
+
+func test_every_round_has_a_page() -> void:
+	app.game.start_career("copper_finch")
+	var career: Career = app.game.session.career
+	while career.calendar[career.player_series()].filter(func(r: Dictionary) -> bool: return r.has("order")).size() < 2:
+		if career.phase == Career.RACE:
+			_decide_race()
+		else:
+			app.game.next_week()
+	for race: Dictionary in career.calendar[career.player_series()]:
+		app.go("calendar")
+		await _press(app.game.track(race.track_id).name + ", Round %d" % race.round)
+		check_equal(app.current, "round")
+		check_equal(app.screen.data.title, app.game.track(race.track_id).name)
+		check_equal(app.screen.data.order.size(), 20 if race.has("order") else 0)
+		await _check_fits()
+		app.back()
+		check_equal(app.current, "calendar")
+
+
+func test_a_career_that_cannot_start_says_why() -> void:
+	app.go("new_career")
+	app.screen._step = "series"
+	app.game.problem = "The phone may be out of space."
+	app.refresh()
+	check(app.screen.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == app.game.problem), "no reason shown")
 
 
 func test_each_notice_is_dismissed_on_its_own() -> void:
@@ -265,7 +324,7 @@ func test_two_seasons_on_real_screens() -> void:
 		await tree.process_frame
 		var career: Career = app.game.session.career
 		if step % 7 == 0:
-			for id: String in ["calendar", "standings", "mail"]:
+			for id: String in ["calendar", "standings", "mail", "popularity", "history"]:
 				app.go(id)
 				await _check_fits()
 			app.go("home")
@@ -304,19 +363,54 @@ func test_going_broke_offers_other_teams() -> void:
 	check_equal(app.current, "home")
 
 
+func test_a_question_shows_once_in_the_mail() -> void:
+	app.game.start_career("copper_finch")
+	var team: TeamWorld = app.game.session.team
+	while team.dilemma().is_empty():
+		if app.game.session.career.phase == Career.RACE:
+			_decide_race()
+		else:
+			app.game.next_week()
+	var words: String = team.dilemma().text
+	var shown := Mailbox.items(app.game).filter(func(l: Dictionary) -> bool: return words in l.text)
+	check_equal(shown.size(), 1)
+
+
 func test_every_answer_in_the_mail_leads_somewhere() -> void:
 	app.game.start_career("copper_finch")
 	app.go("mail")
+	var asks := func() -> Array: return app.screen.data.items.filter(func(l: Dictionary) -> bool: return l.part == "asks")
 	for i in 20:
 		await tree.process_frame
-		var inbox: Array = app.screen.data.items
-		if inbox.is_empty():
+		if asks.call().is_empty():
 			break
-		var item: Dictionary = inbox[0]
+		var item: Dictionary = asks.call()[0]
 		for option: Dictionary in item.options:
 			check(option.id == "later" or UiApp.SCREENS.has(option.id), "%s goes nowhere" % option.id)
 		await _press("OK" if item.options.is_empty() else "Not now")
-	check(app.screen.data.items.is_empty(), "the mail never empties")
+	check(asks.call().is_empty(), "the questions never end")
+
+
+func test_history_adds_up_the_seasons() -> void:
+	app.game.start_career("copper_finch")
+	var career: Career = app.game.session.career
+	var wins := 0
+	while career.phase != Career.SEASON_OVER:
+		if career.phase == Career.RACE:
+			_decide_race()
+			wins = career.finishes(0, 0)
+		else:
+			app.game.next_week()
+	app.go("history")
+	check_equal(app.screen.data.seasons.size(), 1)
+	check_equal(app.screen.data.totals[2], {"title": "Wins", "value": str(wins)})
+	app.game.next_season()
+	app.refresh()
+	check_equal(app.screen.data.seasons.map(func(s: Dictionary) -> int: return s.season), [2, 1])
+	check_equal(app.screen.data.totals[2], {"title": "Wins", "value": str(wins)})
+	career.history[0].player.erase("wins")
+	app.refresh()
+	check_equal(app.screen.data.totals.size(), 2, "wins nobody counted are shown")
 
 
 func test_the_chart_agrees_with_the_standings() -> void:
@@ -347,7 +441,7 @@ func _decide_race() -> void:
 	var game := app.game
 	var setup: Dictionary = game.session.career.race_setup(game.session.team)
 	var result := QuickRace.run(game.session.career.due_race(), setup.entries, setup.laps, str(setup.seed))
-	game.news(game.session.career.finish_race(result, game.session.team))
+	game.session.career.finish_race(result, game.session.team)
 	game.save()
 	app.go("home")
 	if app.current == "home":

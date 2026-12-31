@@ -219,7 +219,7 @@ func _weeks(n: int) -> void:
 		if career.phase == Career.RACE:
 			var setup := career.race_setup(_app.game.session.team)
 			var result := QuickRace.run(career.due_race(), setup.entries, setup.laps, str(setup.seed))
-			_app.game.news(career.finish_race(result, _app.game.session.team))
+			career.finish_race(result, _app.game.session.team)
 			_app.game.save()
 		if career.phase != Career.MANAGE:
 			break

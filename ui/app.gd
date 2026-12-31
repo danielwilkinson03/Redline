@@ -15,10 +15,14 @@ const SCREENS := {
 	"mail": true,
 	"calendar": true,
 	"standings": true,
+	"popularity": true,
+	"history": true,
+	"round": false,
 	"event": false,
 	"prep": false,
 	"qualifying": false,
 	"race": false,
+	"results": false,
 	"debrief": false,
 	"what_if": false,
 	"replay": false,
@@ -29,7 +33,7 @@ const SCREENS := {
 }
 
 ## The music for each screen; see assets/audio/sound.gd.
-const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "replay": "race", "debrief": "", "what_if": "", "season_end": ""}
+const MUSIC := {"prep": "weekend", "qualifying": "weekend", "settings": "", "race": "race", "replay": "race", "results": "", "debrief": "", "what_if": "", "season_end": ""}
 
 ## Sounds for decisions that spend money or start work, in place of the button's own.
 const ACTION_SOUNDS := {
@@ -108,7 +112,7 @@ func go(id: String, view := "") -> void:
 		_history.assign(["menu", "home"])
 	elif id == "menu":
 		_history.clear()
-	elif id == "debrief":
+	elif id == "results":
 		# The race is over, so back must not reopen it.
 		_history.assign(["menu"])
 	elif id in _history:
@@ -177,8 +181,8 @@ func _open(asked: String, view := "") -> void:
 	next.action.connect(_on_action.bind(next))
 	refresh()
 	help.opened()
-	if id == "debrief":
-		UiSound.music("win" if _won(next.data) else "result")
+	if id == "results":
+		UiSound.music("win" if next.data.won else "result")
 	elif id == "season_end":
 		UiSound.music("win" if next.data.good else "result")
 	if old != null:
@@ -186,11 +190,6 @@ func _open(asked: String, view := "") -> void:
 	if not Look.reduce_motion:
 		next.modulate.a = 0.0
 		next.create_tween().tween_property(next, "modulate:a", 1.0, 0.12)
-
-
-static func _won(debrief: Dictionary) -> bool:
-	return debrief.get("cars", []).any(func(car: Dictionary) -> bool:
-		return car.status == "finished" and int(car.position) == 1)
 
 
 func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> void:

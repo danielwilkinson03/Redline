@@ -5,6 +5,10 @@ extends Control
 @export var screen := "home"
 ## Play this many weeks first. Races are decided from the ratings.
 @export var weeks := 0
+## Properties to set on the screen, such as {"_step": "teams"}.
+@export var setup := {}
+## Whole seasons to play before those weeks.
+@export var seasons := 0
 @export var press := ""
 ## Play on to the week of a special event.
 @export var to_event := false
@@ -27,17 +31,31 @@ func _ready() -> void:
 	var career: Career = app.game.session.career
 	if to_event:
 		weeks = career.planned_events()[0].week
-	while career.week < weeks or (weeks > 0 and career.phase == Career.RACE):
-		if career.phase == Career.RACE:
-			var setup := career.race_setup(app.game.session.team)
-			app.game.news(career.finish_race(QuickRace.run(career.due_race(), setup.entries, setup.laps, str(setup.seed)), app.game.session.team))
-		else:
-			app.game.next_week()
+	for i in seasons:
+		_play(app, career, SeasonFormat.WEEKS)
+		app.game.next_season()
+	_play(app, career, weeks)
 	app.go(screen)
 	if app.current == "menu" and screen == "menu":
 		app.refresh()
+	for key: String in setup:
+		app.screen.set(key, setup[key])
+	if not setup.is_empty():
+		app.refresh()
 	if press != "":
 		_press.call_deferred(app)
+
+
+func _play(app: UiApp, career: Career, to_week: int) -> void:
+	while career.week < to_week or (to_week > 0 and career.phase == Career.RACE):
+		if career.phase == Career.RACE:
+			var setup := career.race_setup(app.game.session.team)
+			career.finish_race(QuickRace.run(career.due_race(), setup.entries, setup.laps, str(setup.seed)), app.game.session.team)
+		else:
+			# Nobody is signing sponsors here, so keep the team from running out of money.
+			var mine: Dictionary = app.game.session.team.team(career.player_team_id)
+			mine.money = maxi(int(mine.money), 500_000)
+			app.game.next_week()
 
 
 func _press(app: UiApp) -> void:

@@ -39,7 +39,7 @@ func get_data() -> Dictionary:
 		"no_qualifying": event.has("grid"),
 		"track": {"name": track["name"], "points": track["points"], "laps": _setup["laps"]},
 		"problem": {"title": track.get("strategy", {}).get("title", track["name"]), "text": track.get("strategy", {}).get("problem", "")},
-		"demands": _demands(track),
+		"demands": TrackFacts.demands(track),
 		"forecast": _forecast(),
 		"practice": _practice(),
 		"cars": cars,
@@ -202,29 +202,6 @@ func _run_practice(focus: String) -> void:
 	# New ranges can move or remove the plan that waits for rain, so book each car's plan again.
 	for entry: Dictionary in RaceWeekend.mine(_setup):
 		_use_tire(entry["car_id"], app.game.session.career.weekend["cars"][entry["car_id"]]["start_tire"])
-
-
-func _demands(track: Dictionary) -> Array:
-	var demands: Dictionary = track["demands"]
-	var ease := 0.0
-	for zone: Dictionary in track["overtaking_zones"]:
-		ease = maxf(ease, zone["ease"])
-	ease = clampf(ease - (float(demands["dirty_air"]) - 1.0) * 0.4, 0.05, 1.0)
-	var found := [
-		_level("Tire wear", (float(demands["tire_wear"]) - 0.6) / 1.1, ["Low", "Medium", "High"]),
-		{"title": "What counts", "word": "Power" if demands["power"] > 0.55 else ("Grip" if demands["power"] < 0.45 else "Power and grip"), "value": demands["power"]},
-		_level("Passing", ease, ["Hard", "Possible", "Easy"]),
-	]
-	# Only worth a line when this track is unusual.
-	for extra: Array in [["fuel_use", "Fuel use"], ["cooling", "Engine heat"], ["reliability", "Strain on the car"]]:
-		if float(demands[extra[0]]) >= 1.15:
-			found.append(_level(extra[1], clampf(float(demands[extra[0]]) - 0.4, 0.0, 1.0), ["High", "High", "Very high"]))
-	return found
-
-
-static func _level(title: String, value: float, words: Array) -> Dictionary:
-	value = clampf(value, 0.05, 1.0)
-	return {"title": title, "word": words[0 if value < 0.36 else (1 if value < 0.62 else 2)], "value": value}
 
 
 ## The one thing that sets this driver apart from their own average.
