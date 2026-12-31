@@ -410,13 +410,15 @@ static func migrate(data: Dictionary, from_version: int) -> Dictionary:
 
 
 ## Notes which team the player ran in each race of the season under way, for saves from before that was kept.
+## A race in the very week of a takeover is left out: the save can't say who ran it, or if anyone did.
 static func _mark_races(data: Dictionary) -> void:
 	for races: Array in data["calendar"].values():
 		for race: Dictionary in races:
 			var ran := ""
 			for stint: Dictionary in data["stints"]:
-				if int(stint["from_season"]) < int(data["season"]) or int(stint["from_week"]) <= int(race["week"]):
-					ran = stint["team_id"]
+				var began := int(stint["from_week"]) if int(stint["from_season"]) == int(data["season"]) else -1
+				if began <= int(race["week"]):
+					ran = "" if began == int(race["week"]) else String(stint["team_id"])
 			if race.get("order", []).any(func(car: Dictionary) -> bool: return car["team_id"] == ran):
 				race["player_team_id"] = ran
 

@@ -1,37 +1,63 @@
 extends TeamConnector
-## Drivers: the two racing, the market, the academy and contract talks.
+## Drivers: the two racing, the market and contract talks. The young drivers' connector builds on it.
 
+## Well above, above and below the drivers racing in the player's series.
 const SKILL_WORDS := {
-	"speed": ["Very fast", "short on speed"], "tire_care": ["Gentle on tires", "hard on tires"], "racecraft": ["Hard to pass", "easy to pass"],
-	"wet": ["Best in the rain", "weak in the rain"], "nerve": ["Calm under pressure", "shaky under pressure"],
+	"speed": ["Very fast", "Fast", "short on speed"], "tire_care": ["Very gentle on tires", "Gentle on tires", "hard on tires"],
+	"racecraft": ["Very hard to pass", "Hard to pass", "easy to pass"], "wet": ["Excellent in the rain", "Good in the rain", "weak in the rain"],
+	"nerve": ["Very calm under pressure", "Calm under pressure", "shaky under pressure"],
 }
+## Points from the average before a skill is worth a word, and before it is outstanding.
+const NOTABLE := 5.0
+const OUTSTANDING := 12.0
 ## Shares of the asking price the player can offer.
 const SHARES := ["1.0", "0.95", "0.9", "0.85"]
 
 ## The offer being put together: {driver_id, start, seasons, lead, replaces, share, message}. Empty outside talks.
 var _talk := {}
+## The average of each skill among the drivers racing in the player's series.
+var _usual := {}
 
 
 func get_data() -> Dictionary:
+	var t := team()
+	var data := shared()
+	data.drivers = []
+	for i: int in t.cars.size():
+		if t.cars[i].driver_id != "":
+			data.drivers.append(_mine(world().driver(t.cars[i].driver_id), i))
+	data.market = []
+	data.market_notes = {"now": "", "next": ""}
+	# The talks page covers the list, so don't work it out while it shows.
+	if _talk.is_empty():
+		_add_market(data)
+	return data
+
+
+## What every page about drivers needs.
+func shared() -> Dictionary:
 	var w := world()
 	var t := team()
 	if not _talk.is_empty() and w.driver(_talk.driver_id).is_empty():
 		_talk = {}
-	var mine := []
-	for i: int in t.cars.size():
-		if t.cars[i].driver_id != "":
-			mine.append(_mine(w.driver(t.cars[i].driver_id), i))
-	var data := {
-		"color": t.colors.ribbon, "money": t.money, "drivers": mine, "talks": null if _talk.is_empty() else _talks(),
+	_usual = _series_average()
+	return {
+		"color": t.colors.ribbon, "money": t.money, "talks": null if _talk.is_empty() else _talks(),
 		"training_note": "One skill learns %d%% faster, and the others %d%% slower. It costs nothing." % [
 			roundi((DriverRules.FOCUS_BOOST - 1.0) * 100.0), roundi((1.0 - DriverRules.FOCUS_COST) * 100.0)],
-		"market": [], "market_notes": {"now": "", "next": ""}, "academy": {},
 	}
-	# The talks page covers the lists, so don't work them out while it shows.
-	if _talk.is_empty():
-		_add_market(data)
-		data.academy = _academy()
-	return data
+
+
+func _series_average() -> Dictionary:
+	var sum := {}
+	var racing := []
+	for t: Dictionary in world().teams_in(team().series_id):
+		racing.append_array(world().team_drivers(t.id))
+	for skill: String in TeamBalance.SKILLS:
+		sum[skill] = 0.0
+		for d: Dictionary in racing:
+			sum[skill] += d.skills[skill] / racing.size()
+	return sum
 
 
 func on_action(name: String, payload: Dictionary) -> bool:
@@ -68,7 +94,7 @@ func _person(d: Dictionary) -> Dictionary:
 	var low := maxi(roundi(report.overall), roundi(report.potential.low))
 	var high := roundi(report.potential.high)
 	var p := {
-		"id": d.id, "name": d.name, "age": d.age, "summary": _summary(d), 
+		"id": d.id, "name": d.name, "age": d.age, "summary": _summary(d),
 		"overall": report.overall, "best_high": maxf(report.overall, report.potential.high),
 		"radio_note": _radio_note(d),
 		"best_note": "Your scouts think %d to %d is possible." % [low, high] if high > low else "Your scouts think they are at their best.",
@@ -82,15 +108,28 @@ func _radio_note(d: Dictionary) -> String:
 	return "No calls yet" if all == 0 else "Right %d of %d times" % [d.radio.right, all]
 
 
+## The driver's best and worst sides against the drivers in this series, not against each other.
 func _summary(d: Dictionary) -> String:
 	var best := ""
 	var worst := ""
+	var gap := {}
 	for skill: String in TeamBalance.SKILLS:
-		if best == "" or d.skills[skill] > d.skills[best]:
+		gap[skill] = d.skills[skill] - _usual[skill]
+		if best == "" or gap[skill] > gap[best]:
 			best = skill
-		if worst == "" or d.skills[skill] < d.skills[worst]:
+		if worst == "" or gap[skill] < gap[worst]:
 			worst = skill
-	var words := "%s, %s" % [SKILL_WORDS[best][0], SKILL_WORDS[worst][1]]
+	var words := ""
+	if gap[best] >= NOTABLE:
+		words = SKILL_WORDS[best][0 if gap[best] >= OUTSTANDING else 1]
+	elif gap[best] <= -NOTABLE:
+		words = "Below this series in everything"
+	elif gap[worst] > -NOTABLE:
+		words = "About average for this series"
+	else:
+		words = "No great strengths"
+	if gap[worst] <= -NOTABLE and gap[best] > -NOTABLE:
+		words += ", %s" % SKILL_WORDS[worst][2]
 	if DriverRules.decline_rate(d.age) > 0.0:
 		words += ", slowing with age"
 	return words
@@ -99,7 +138,7 @@ func _summary(d: Dictionary) -> String:
 func _mine(d: Dictionary, car: int) -> Dictionary:
 	var p := _person(d)
 	var c: Dictionary = d.contract
-	var contract := _sentence(contract_words(c.seasons_left))
+	var contract := contract_words(c.seasons_left)
 	var no_talks := ""
 	var hint := ""
 	if c.stand_in:
@@ -115,10 +154,6 @@ func _mine(d: Dictionary, car: int) -> Dictionary:
 		"pay": c.salary, "contract": contract, "contract_hint": hint, "no_talks": no_talks, "release": _release(d),
 	})
 	return p
-
-
-func _sentence(words: String) -> String:
-	return words.left(1).to_upper() + words.substr(1)
 
 
 func _trust_word(trust: float) -> String:
@@ -202,51 +237,6 @@ func _weakest() -> Dictionary:
 	return pick
 
 
-# --- The academy ---
-
-func _academy() -> Dictionary:
-	var w := world()
-	var t := team()
-	var level := BaseRules.level(t, "academy")
-	var places: int = TeamBalance.ACADEMY_SLOTS[level]
-	var inside := w.academy_drivers(t.id)
-	var a := {"level": level, "drivers": [], "could_join": [],
-		"title": "%d of %s taken" % [inside.size(), count(places, "place")],
-		"note": "They learn %d%% faster here, and only your team can sign them. A place costs %s a season." % [
-			roundi(DriverRules.ACADEMY_BOOST * level * 100.0), Look.money(TeamBalance.ACADEMY_PAY)]}
-	if level < 1:
-		a.title = "No academy yet"
-		a.note = "Build one at your home base to find young drivers before anyone else and train them for a race seat."
-		return a
-	for d: Dictionary in inside:
-		var p := _young(d, true)
-		p.line = "Signed for next season" if not d.next.is_empty() else "In your academy"
-		p.no_talks = "Already signed for next season." if not d.next.is_empty() else ""
-		p.release = _release(d)
-		a.drivers.append(p)
-	for d: Dictionary in w.state.drivers.values():
-		var found: bool = d.status == "prospect" and d.team_id == t.id
-		if not found and not (d.status == "free" and d.age <= TeamBalance.ACADEMY_MAX_AGE and d.next.is_empty()):
-			continue
-		var p := _young(d, false)
-		p.line = "Found by your academy. Will wait %s" % count(d.prospect_weeks, "more week") if found else "Has no team"
-		p.first = found
-		p.blocked = "The academy is full" if inside.size() >= places else ""
-		p.effect = effect({"season_pay": TeamBalance.ACADEMY_PAY})
-		a.could_join.append(p)
-	a.could_join.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
-		if x.first != y.first:
-			return x.first
-		return x.best_high > y.best_high if x.best_high != y.best_high else x.id < y.id)
-	return a
-
-
-func _young(d: Dictionary, joined: bool) -> Dictionary:
-	var p := _person(d)
-	p.merge({"joined": joined, "start": "now", "focus": d.focus, "no_talks": "", "blocked": "", "release": null, "effect": {}, "line": ""})
-	return p
-
-
 # --- Contract talks ---
 
 func _open_talks(driver_id: String, start: String) -> void:
@@ -310,7 +300,7 @@ func _talks() -> Dictionary:
 		"seats": w.team_drivers(t.id).map(func(x: Dictionary) -> Dictionary: return {"id": x.id, "title": x.name.get_slice(" ", 1)}),
 		"replaces": _talk.replaces, "seasons": _talk.seasons, "lead": _talk.lead, "share": _talk.share,
 		"lead_note": "Number one status makes them %d%% cheaper, but ordering them to let the other car by costs twice the trust." % roundi((1.0 - DriverMarket.LEAD_DISCOUNT) * 100.0),
-		"offers": [], "refusal": "" if quote.ok else quote.reason, "odds": "", "tries_note": "", "changes": [], "costs": [], "effect": {},
+		"offers": [], "refusal": "" if quote.ok else quote.reason, "odds": "", "tries_note": "", "changes": [], "costs": [], "effect": {}, "old_deal": "",
 	}
 	if not asked.ok:
 		return talks
@@ -336,11 +326,11 @@ func _talks() -> Dictionary:
 		if asked.payoff > 0:
 			talks.costs.append({"label": "Paid now to %s" % leaving.name, "amount": asked.payoff})
 	elif d.team_id == t.id and d.status == "race":
-		talks.changes.append(["Pay from next season", Look.money(d.contract.salary), Look.money(pay), signf(d.contract.salary - pay)])
+		talks.changes.append(["Wage from next season", Look.money(d.contract.salary), Look.money(pay), signf(d.contract.salary - pay)])
 		if d.contract.seasons_left > 1:
-			talks.changes.append(["Later seasons in the old deal", "%d" % (d.contract.seasons_left - 1), "replaced", 0.0])
+			talks.old_deal = "This replaces the %s left in the old deal after this one." % count(d.contract.seasons_left - 1, "season")
 	else:
-		talks.costs.append({"label": "Pay from next season", "amount": pay})
+		talks.costs.append({"label": "Wage from next season", "amount": pay})
 	if asked.fee > 0:
 		talks.costs.append({"label": "Paid now to %s" % w.team(d.team_id).name, "amount": asked.fee})
 	talks.effect = effect({"cost": asked.fee + asked.payoff, "season_pay": pay - old_pay if _talk.start == "now" else 0, "rank": rank})

@@ -18,14 +18,14 @@ func get_data() -> Dictionary:
 	for key: String in month.lines:
 		if month.lines[key] != 0:
 			monthly.append({"label": LABELS[key], "amount": month.lines[key]})
-	monthly.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.amount > b.amount)
+	monthly.sort_custom(_biggest_first)
 	var season := []
 	var total := 0
 	for key: String in t.ledger:
 		if t.ledger[key] != 0:
 			season.append({"label": LABELS.get(key, key.capitalize()), "amount": t.ledger[key]})
 			total += t.ledger[key]
-	season.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.amount > b.amount)
+	season.sort_custom(_biggest_first)
 	var terms := WhatIf.loan(world(), t)
 	return {
 		"money": t.money, "forecast": f,
@@ -36,6 +36,13 @@ func get_data() -> Dictionary:
 		"season": season, "season_total": total,
 		"loan": {"owed": t.loan, "weekly": t.loan_weekly if t.loan > 0 else terms.weekly, "amount": terms.amount, "repay": terms.owed, "effect": terms},
 	}
+
+
+## What came in, then what went out.
+func _biggest_first(a: Dictionary, b: Dictionary) -> bool:
+	if (a.amount > 0) != (b.amount > 0):
+		return a.amount > 0
+	return absi(a.amount) > absi(b.amount)
 
 
 func on_action(name: String, _payload: Dictionary) -> bool:

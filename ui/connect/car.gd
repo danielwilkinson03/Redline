@@ -2,6 +2,7 @@ extends TeamConnector
 ## The car: what the departments may spend each month, how they share it, and what that brings.
 
 const TITLES := {"aero": "Aerodynamics", "design": "Design", "manufacturing": "Manufacturing"}
+const ICONS := {"aero": "grip", "design": "power", "manufacturing": "wrench"}
 ## Percent of the budget moved by one press.
 const SHARE_STEP := 5
 ## Presses from nothing to a usual budget.
@@ -64,7 +65,7 @@ func _department(t: Dictionary, id: String, view: Dictionary) -> Dictionary:
 	return {
 		"id": id, "title": TITLES[id], "share": _split[id], "spend": view.spend,
 		"can_raise": _split[id] < 100, "can_lower": _split[id] > 0,
-		"engineer": "Nobody runs it" if engineer.is_empty() else engineer.name,
+		"icon": ICONS[id], "engineer_id": engineer.get("id", ""), "engineer": "Nobody runs it" if engineer.is_empty() else engineer.name,
 		"note": "%s level %d" % [BUILDING_NAMES[building], BaseRules.level(t, building)],
 		"areas": TeamBalance.DEPARTMENT_AREAS[id],
 	}

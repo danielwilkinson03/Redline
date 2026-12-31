@@ -131,22 +131,71 @@ func test_going_broke_leads_to_a_smaller_team() -> void:
 func test_wins_stay_with_the_player_after_changing_team() -> void:
 	team = FakeTeam.make()
 	career = Career.create(3, "team_2_5", CareerWorld.tracks(), team)
-	CareerWorld.play_to_phase(career, team, Career.RACE)
-	team.teams["team_2_5"]["money"] = -1
-	career.finish_race(CareerWorld.quick_result(career, team), team)
+	for i in 2:
+		CareerWorld.play_to_phase(career, team, Career.RACE)
+		if i == 1:
+			team.teams["team_2_5"]["money"] = -1
+		career.finish_race(CareerWorld.quick_result(career, team), team)
 	var counted := career.finishes(0, 99)
 	check(counted > 0, "nobody finished")
 	career.take_over(career.team_offers()[0], team)
 	check_equal(career.finishes(0, 99), counted, "the new team's earlier races were counted")
-	# A save from before each race kept its team works it out from the career's stints.
-	var saved := career.to_dict()
+	check_equal(_ran(career.to_dict()).values(), ["team_2_5", "team_2_5"])
+
+
+func test_an_older_save_works_out_who_ran_each_race() -> void:
+	for broke_racing: bool in [true, false]:
+		team = FakeTeam.make()
+		career = Career.create(3, "team_2_5", CareerWorld.tracks(), team)
+		CareerWorld.play_to_phase(career, team, Career.RACE)
+		career.finish_race(CareerWorld.quick_result(career, team), team)
+		if broke_racing:
+			CareerWorld.play_to_phase(career, team, Career.RACE)
+			team.teams["team_2_5"]["money"] = -1
+			career.finish_race(CareerWorld.quick_result(career, team), team)
+		else:
+			var next: int = career.next_race()["week"]
+			while career.week < next - 1:
+				career.advance_week(team)
+			team.teams["team_2_5"]["money"] = -1
+			career.advance_week(team)
+		check_equal(career.phase, Career.TEAM_LOST)
+		var moved := career.week
+		career.take_over(career.team_offers()[0], team)
+		CareerWorld.play_to_phase(career, team, Career.RACE)
+		career.finish_race(CareerWorld.quick_result(career, team), team)
+		var saved := career.to_dict()
+		var truth := _ran(saved)
+		for races: Array in saved["calendar"].values():
+			for race: Dictionary in races:
+				race.erase("player_team_id")
+		saved["mail"] = [{"id": 1, "read": false}]
+		saved = Career.migrate(saved, 4)
+		check_equal(saved["mail"][0]["read"], true, "old letters would all arrive as new")
+		# The week of the takeover is the one the save can't be sure of, so it claims nothing.
+		for race_id: String in truth.keys():
+			if _week_of(saved, race_id) == moved:
+				truth.erase(race_id)
+		check_equal(truth.size(), 2)
+		check_equal(_ran(saved), truth)
+
+
+## {race_id: the team the player ran in it}
+func _ran(saved: Dictionary) -> Dictionary:
+	var found := {}
 	for races: Array in saved["calendar"].values():
 		for race: Dictionary in races:
-			race.erase("player_team_id")
-	saved["mail"] = [{"id": 1, "read": false}]
-	saved = Career.migrate(saved, 4)
-	check_equal(saved["mail"][0]["read"], true, "old letters would all arrive as new")
-	check_equal(Career.from_dict(saved, CareerWorld.tracks()).finishes(0, 99), counted)
+			if race.has("player_team_id"):
+				found[race["race_id"]] = race["player_team_id"]
+	return found
+
+
+func _week_of(saved: Dictionary, race_id: String) -> int:
+	for races: Array in saved["calendar"].values():
+		for race: Dictionary in races:
+			if race["race_id"] == race_id:
+				return race["week"]
+	return -1
 
 
 func test_going_broke_in_any_week_never_skips_a_race() -> void:

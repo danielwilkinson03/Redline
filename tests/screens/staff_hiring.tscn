@@ -5,4 +5,5 @@
 [node name="Stage" type="Control"]
 script = ExtResource("1")
 screen = "staff"
-setup = {"_role": "aero", "_pick": "a1"}
+setup = {"_role": "aero"}
+press = "Hire Tilde Varga"
