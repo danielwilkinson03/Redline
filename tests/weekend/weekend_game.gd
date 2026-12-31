@@ -26,6 +26,16 @@ static func clean_up() -> void:
 	Game.fixed_seed = -1
 
 
+## Lets the engineers run qualifying to the end, and shows the grid.
+static func qualify(app: UiApp) -> void:
+	app.go("qualifying")
+	if app.screen.is_live():
+		app.screen.act("skip")
+		app.connector.run_ahead(60000)
+		app.screen.act("qualifying_done")
+		app.refresh()
+
+
 ## Closes the game and opens the save again, as if Android had ended the app.
 func reopen() -> void:
 	save_now()

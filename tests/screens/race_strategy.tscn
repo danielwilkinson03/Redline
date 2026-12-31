@@ -5,4 +5,4 @@
 [node name="Stage" type="Control"]
 script = ExtResource("1")
 screen = "race"
-then_call = "_open_pit"
+then_call = "_open_strategy"

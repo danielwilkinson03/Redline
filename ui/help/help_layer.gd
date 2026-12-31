@@ -22,7 +22,6 @@ var _targets: Array[Button] = []
 var _marked := Rect2()
 var _wait := 0.0
 var _holding := false
-var _button: Tap  # the race has no header to put a "?" in
 var _sheet: Sheet
 var _page: VBoxContainer
 var _found: Array[String] = []
@@ -41,9 +40,6 @@ func _ready() -> void:
 	var kept := UiSettings.get_all()
 	_on = kept.tips
 	_seen = kept.tips_seen
-	_button = Tap.glyph("help", "Help").then(open_guide)
-	_button.visible = false
-	add_child(_button)
 
 
 func _process(delta: float) -> void:
@@ -99,7 +95,7 @@ func look() -> void:
 	if app == null or app.screen == null:
 		return
 	# A panel over the screen is the player's own business: change nothing until it closes.
-	if _top_sheet() == null and not is_instance_valid(_sheet):
+	if not _covered() and not is_instance_valid(_sheet):
 		var tip := Tips.next(app, _seen) if _on and not muted else {}
 		if tip.get("id", "") != _tip.get("id", ""):
 			if not _tip.is_empty() and not _tip.get("stays", false):
@@ -178,7 +174,7 @@ func _remember(id: String) -> void:
 func _find_targets() -> void:
 	_targets.clear()
 	var names: Array = _tip.get("point", [])
-	if names.is_empty() or _top_sheet() != null or is_instance_valid(_sheet):
+	if names.is_empty() or _covered() or is_instance_valid(_sheet):
 		return
 	for b: Button in app.screen.find_children("*", "Button", true, false):
 		if b.is_visible_in_tree() and names.any(func(n: String) -> bool: return b.accessibility_name.begins_with(n)):
@@ -206,18 +202,10 @@ func _bring_into_view() -> void:
 
 
 func _place() -> void:
-	var racing := app != null and _on_pit_wall() and app.screen is UiScreen
-	var clear := racing and _top_sheet() == null and not is_instance_valid(_sheet)
-	_button.visible = clear
-	if racing:
-		var view: Rect2 = app.screen.view_rect()
-		_button.position = Vector2(view.position.x, view.get_center().y - _button.size.y / 2.0)
-		if is_instance_valid(_card):
-			_card.visible = clear
-			_card.size = Vector2(view.size.x - 64.0, 0.0)
-			# Low enough to hide the camera button behind it, rather than cut it in half.
-			_card.position = Vector2(32.0, maxf(view.position.y + app.screen.strip_height() + 24.0, view.get_center().y + 96.0 - _card.size.y))
-			_button.visible = false  # It would be behind the card.
+	if is_instance_valid(_card) and _on_pit_wall():
+		_card.visible = not _covered() and not is_instance_valid(_sheet)
+		_card.size = Vector2(app.screen.size.x - 64.0, 0.0)
+		_card.position = Vector2(32.0, app.screen.card_bottom() - _card.size.y)
 	var mark := Rect2()
 	for b in _targets:
 		if not is_instance_valid(b) or not b.is_visible_in_tree():
@@ -250,7 +238,7 @@ func _draw() -> void:
 func _hold() -> void:
 	if not _on_pit_wall():
 		return
-	var reading := is_instance_valid(_sheet) or (is_instance_valid(_card) and _top_sheet() == null)
+	var reading := is_instance_valid(_sheet) or (is_instance_valid(_card) and not _covered())
 	if reading and not app.screen.data.get("paused", false):
 		_holding = true
 		app.screen.act("pause", {"on": true})
@@ -261,9 +249,14 @@ func _hold() -> void:
 			app.screen.act("pause", {"on": false})
 
 
-## A what-if replay is the race screen too.
+## The race, a what-if replay of one, and live qualifying.
 func _on_pit_wall() -> bool:
-	return app.current in ["race", "replay"]
+	return app != null and app.screen is LiveScreen and app.screen.is_live()
+
+
+## True while a panel or page of the screen's own lies over what a card would be about.
+func _covered() -> bool:
+	return _top_sheet() != null or (app.screen is LiveScreen and app.screen.is_busy())
 
 
 func _top_sheet() -> Sheet:

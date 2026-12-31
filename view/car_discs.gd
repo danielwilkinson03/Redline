@@ -55,7 +55,7 @@ func show_cars(cars: Array, spots: Dictionary, followed: String, pixels_per_m: f
 	for own: bool in [false, true]:
 		for i in range(cars.size() - 1, -1, -1):
 			var id: String = cars[i]["car_id"]
-			if _own.get(id, false) != own or not spots.has(id):
+			if _own.get(id, false) != own or not spots.has(id) or cars[i]["status"] == "garage":
 				continue
 			var out: bool = cars[i]["status"] == "out"
 			_discs.append({"at": spots[id], "color": _colors[id], "own": own, "out": out})

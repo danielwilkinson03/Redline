@@ -49,12 +49,10 @@ func test_an_event_from_invitation_to_prize() -> void:
 	check_equal(RaceWeekend.screen_for(_game.session), "prep")
 	_app.go("home")
 	await _press("Go to %s" % _app.game.track(career.event.track_id).name)
-	for button: String in ["Set up the cars", "Make the plan", "Go to qualifying"]:
-		await _press(button)
-	var cars: Array = _app.screen.data.cars
-	_app.screen.act("start_qualifying", {"windows": {cars[0].car_id: "late", cars[1].car_id: "middle"}})
+	await _press("Go to qualifying")
+	WeekendGame.qualify(_app)
 	await tree.process_frame
-	await _press("Start the race")
+	await _press("Start now")
 	await _reopen()
 	check_equal(RaceWeekend.screen_for(_game.session), "race", "the event was lost by closing the app")
 	_app.go("race")
@@ -81,18 +79,16 @@ func test_an_event_without_qualifying_goes_straight_to_the_grid() -> void:
 		_app.go("event")
 		await _check_fits(id)
 		await _press("Enter for %s" % Look.money(_app.screen.data.fee))
-		for button: String in ["Set up the cars", "Make the plan", "See the grid"]:
-			await _press(button)
+		await _press("See the grid")
 		check_equal(_app.screen.data.phase, "results", id)
-		check(_labels().has("The grid"), "the page is still called qualifying")
+		check(_labels().has("Starting grid"), "the grid is not shown")
 		var grid: Dictionary = _game.session.career.weekend.grid
 		var places := grid.values()
 		places.sort()
 		check_equal(places, range(1, 21), id)
 		await _check_fits("grid")
-		await _press("Change tires and plan")
+		await _press("Set up for the race")
 		await _press("Make the plan")
-		await _press("Back to the grid")
 		await _press("Start the race")
 		for car: Dictionary in _game.session.live.setup.entries:
 			check_equal(int(car.grid), grid[car.car_id], id)

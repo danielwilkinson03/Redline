@@ -26,6 +26,7 @@ const CRASH_S := 0.9
 
 var _fleet: CarFleet
 var _own: Array[String] = []
+var _voices := {}
 var _before := {}
 var _phase := ""
 var _raining := false
@@ -43,7 +44,8 @@ func build(entries: Array, places: CarPlaces, fleet: CarFleet) -> void:
 	_fleet = fleet
 	var teams := places.boxes.keys()
 	for entry: Dictionary in entries:
-		Sound.add_engine(fleet.node_of(entry["car_id"]), teams.find(entry["team_id"]) % TEAM_VOICES)
+		_voices[entry["car_id"]] = teams.find(entry["team_id"]) % TEAM_VOICES
+		Sound.add_engine(fleet.node_of(entry["car_id"]), _voices[entry["car_id"]])
 		if entry["is_player"]:
 			_own.append(entry["car_id"])
 	Sound.play_music(&"race")
@@ -62,6 +64,13 @@ func show_state(state: Dictionary, followed: String, at_garage: bool, rate: floa
 	for car: Dictionary in state["cars"]:
 		var id: String = car["car_id"]
 		var before: Dictionary = _before.get(id, car)
+		if car["status"] == "garage":
+			if first or before["status"] != "garage":
+				Sound.remove_engine(_fleet.node_of(id))  # Its engine is off.
+			_before[id] = car
+			continue
+		if before["status"] == "garage":
+			Sound.add_engine(_fleet.node_of(id), _voices[id])
 		if rate > 0.0:
 			var throttle := 0.0 if car["status"] == "out" else (1.0 if car["speed"] >= before["speed"] else 0.15)
 			Sound.set_engine(_fleet.node_of(id), revs_at(float(car["speed"])), throttle)

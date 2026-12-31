@@ -5,4 +5,5 @@
 [node name="Stage" type="Control"]
 script = ExtResource("1")
 screen = "prep"
+sample = "get_grid_set"
 setup = {"_step": "cars"}

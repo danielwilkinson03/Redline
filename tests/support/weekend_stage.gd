@@ -1,7 +1,7 @@
 extends Control
 ## Shows a real race weekend, stopped at one moment, for a picture.
 
-@export_enum("prep", "practice", "cars", "plan", "qualifying", "grid", "race", "call", "driver", "results", "debrief", "what_if", "replay", "compare") var moment := "prep"
+@export_enum("prep", "practice", "cars", "plan", "qualifying", "setup", "grid", "race", "call", "driver", "results", "debrief", "what_if", "replay", "compare") var moment := "prep"
 ## Which page of the results to show, from 0.
 @export var page := 0
 ## Which made-up career to use, so a picture can be of a race worth seeing.
@@ -25,16 +25,17 @@ func _ready() -> void:
 	if moment == "practice":
 		_app.screen._scroll.set_deferred.call_deferred("scroll_vertical", 9999)
 		return
-	if moment in ["cars", "plan"]:
-		_app.screen._to(moment)
-	if moment in ["prep", "cars", "plan"]:
+	if moment == "prep":
 		return
-	_app.go("qualifying")
-	if moment == "qualifying":
+	if moment in ["qualifying", "setup"]:
+		_session()
 		return
-	var cars: Array = _app.screen.data.cars
-	_app.screen.act("start_qualifying", {"windows": {cars[0].car_id: "late", cars[1].car_id: "middle"}})
+	WeekendGame.qualify(_app)
 	if moment == "grid":
+		return
+	if moment in ["cars", "plan"]:
+		_app.go("prep")
+		_app.screen._to(moment)
 		return
 	_app.go("race")
 	# Run without the 3D race, which then opens on the moment wanted.
@@ -73,6 +74,23 @@ func _ready() -> void:
 	_app.connector._open_view()
 	if is_instance_valid(_app.screen._pause_sheet):
 		_app.screen._pause_sheet.close()
+
+
+## Qualifying partway, with both cars sent out. The Setup page opens once the first is back.
+func _session() -> void:
+	_app.go("qualifying")
+	for id: String in _app.screen.data.mine:
+		var garage: Dictionary = _app.screen.data.garage[id]
+		_app.screen.act("command", {"type": "send", "car_id": id, "laps": 2, "tire": garage.tire, "gears": garage.gears, "aero": garage.aero})
+		for i in 60:
+			_app.connector.step(0.1)
+	while _app.game.session.live.t < seconds or (moment == "setup" and not _app.screen._state_of(_app.screen.car).can_send):
+		_app.connector.step(0.1)
+	_app.connector.away_ms = 1 << 40
+	_app.connector._open_view()
+	_app.screen._pause_sheet.close()
+	if moment == "setup":
+		_app.screen._open_setup()
 
 
 ## Finishes the race, then replays it from partway with an early stop for the first car.

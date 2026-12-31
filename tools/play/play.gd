@@ -198,7 +198,7 @@ func _run(how: String) -> void:
 		if _app.screen.data.state.phase == "finished":
 			_say("  finished: %s" % _app.screen.data.finish)
 			return
-		var call_: Variant = _app.screen.data.call
+		var call_: Variant = _app.screen.data.get("call")
 		if call_ != null and how == "call":
 			_say("  %d:%02d lap %d call: %s / %s" % [int(c._sim.t) / 60, int(c._sim.t) % 60, _app.screen.data.state.lap, call_.text, call_.options.map(func(o: Dictionary) -> String: return "%s (%s)" % [o.title, o.note])])
 			return

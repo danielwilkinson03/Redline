@@ -1,11 +1,11 @@
 extends UiScreen
-## Race preparation in three steps: read the track, set up each car, pick a plan.
+## Race preparation. Before qualifying: read the track and choose what to practice. Once the grid
+## is known: set up each car for the race and pick a plan.
 
 const STEPS := [{"id": "track", "title": "Track"}, {"id": "cars", "title": "Cars"}, {"id": "plan", "title": "Plan"}]
 
 var _step := "track"
 var _car := ""
-var _setup := {}
 var _tire := {}
 var _plan := {}
 
@@ -13,20 +13,20 @@ var _plan := {}
 func build() -> void:
 	if _car == "":
 		for c: Dictionary in data.cars:
-			_setup[c.car_id] = c.setup
 			_tire[c.car_id] = c.start_tire
 			_plan[c.car_id] = c.plan
 		_car = data.cars[0].car_id
-		if data.get("setup_locked", false):
-			_step = "cars"  # Only tires and the plan are left to change.
-	# New starting tires can bring new plans.
+		if data.grid_set:
+			_step = "cars"
+	# A new setup or new starting tires can bring new plans.
 	for c: Dictionary in data.cars:
 		if not data.plans[c.car_id].any(func(p: Dictionary) -> bool: return p.id == _plan[c.car_id]):
 			_plan[c.car_id] = c.plan
 	header(data.track.name, true)
-	var t := Tabs.make(STEPS, _step)
-	t.picked.connect(_to)
-	fixed(t)
+	if data.grid_set:
+		var t := Tabs.make(STEPS, _step)
+		t.picked.connect(_to)
+		fixed(t)
 	match _step:
 		"track": _track()
 		"cars": _cars()
@@ -42,10 +42,9 @@ func _to(step: String) -> void:
 func handle_back() -> bool:
 	if super():
 		return true
-	var i := STEPS.find_custom(func(s: Dictionary) -> bool: return s.id == _step)
-	if i <= 0:
+	if _step != "plan":
 		return false
-	_to(STEPS[i - 1].id)
+	_to("cars")
 	return true
 
 
@@ -65,7 +64,12 @@ func _track() -> void:
 	p.add_child(demands)
 	p.add_child(_forecast())
 	p.add_child(_practice())
-	footer([Tap.words("Set up the cars", "main").then(_to.bind("cars"))])
+	if data.grid_set:
+		footer([Tap.words("Set up the cars", "main").then(_to.bind("cars"))])
+	else:
+		footer([Tap.words("See the grid" if data.get("no_qualifying", false) else "Go to qualifying", "main").then(func() -> void:
+			act("ready")
+			go("qualifying"))])
 
 
 func _forecast() -> Control:
@@ -108,14 +112,11 @@ func _pick_car() -> CarTabs:
 func _cars() -> void:
 	var p := page()
 	p.add_child(_pick_car())
-	if data.get("setup_locked", false):
-		p.add_child(Ui.text("Setup is fixed once %s. Tires and plans can still change." % ("the grid is set" if data.get("no_qualifying", false) else "qualifying is over"), "body", Look.MUTED))
-	else:
-		var s := Choice.make(data.setups, _setup[_car], true)
-		s.picked.connect(func(id: String) -> void:
-			_setup[_car] = id
-			act("setup", {"car_id": _car, "setup": id}))
-		p.add_child(Ui.col([Ui.text("Setup", "head"), s], 20))
+	var me: Dictionary = data.cars.filter(func(c: Dictionary) -> bool: return c.car_id == _car)[0]
+	var setup := SetupChoices.make(me, me.advice)
+	setup.changed.connect(func(gears: String, aero: String) -> void:
+		act("setup", {"car_id": _car, "gears": gears, "aero": aero}))
+	p.add_child(setup)
 	var t := Choice.make(data.tires[_car], _tire[_car])
 	t.picked.connect(func(id: String) -> void:
 		_tire[_car] = id
@@ -141,6 +142,6 @@ func _plans() -> void:
 			StintBar.make(plan.stints),
 		], 24))
 	p.add_child(Ui.text("Stops in the plan are booked for you, and you can change or cancel any of them during the race.", "small", Look.MUTED))
-	footer([Tap.words("Back to the grid" if data.get("setup_locked", false) else ("See the grid" if data.get("no_qualifying", false) else "Go to qualifying"), "main").then(func() -> void:
-		act("ready", {"setup": _setup, "start_tire": _tire, "plan": _plan})
-		go("qualifying"))])
+	footer([Tap.words("Start the race", "main", "play").then(func() -> void:
+		act("ready")
+		go("race"))])

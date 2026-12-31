@@ -78,13 +78,18 @@ func test_cards_fit_are_short_and_leave_the_screen_usable() -> void:
 		while _app.game.session.career.phase == Career.MANAGE:
 			_app.game.next_week()
 		_app.go("prep")
-		for step: String in ["track", "cars", "plan"]:
+		await _settle()
+		_look()
+		await _check_card("track")
+		_app.go("qualifying")
+		await _check_card("qualifying")
+		WeekendGame.qualify(_app)
+		_app.go("prep")
+		for step: String in ["cars", "plan"]:
 			_app.screen._to(step)
 			await _settle()
 			_look()
 			await _check_card(step)
-		_app.go("qualifying")
-		await _check_card("qualifying")
 
 
 func test_marks_point_at_the_choice() -> void:
@@ -108,7 +113,7 @@ func _check_card(where: String) -> void:
 	check(card.size.y < 640.0, "%s: the card is %s tall" % [where, card.size.y])
 	# The hub has no page to scroll. Its middle shrinks instead.
 	check(_app.screen._root.get_combined_minimum_size().y <= _app.screen.size.y + 1.0, "%s: the bottom bar is pushed off the screen" % where)
-	var page: float = _app.screen._scroll.size.y if _app.screen._scroll != null else _app.screen.find_children("*", "HubWheel", true, false)[0].size.y
+	var page: float = _app.screen.view_rect().size.y if _app.help._on_pit_wall() else _app.screen._scroll.size.y if _app.screen._scroll != null else _app.screen.find_children("*", "HubWheel", true, false)[0].size.y
 	check(page > 500.0, "%s: only %s is left for the page" % [where, page])
 	for b: Button in _app.help._card.find_children("*", "Button", true, false):
 		check(b.size.x >= 150 and b.size.y >= 150, "%s: button %s is only %s" % [where, b.accessibility_name, b.size])

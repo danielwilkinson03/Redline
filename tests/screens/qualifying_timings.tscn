@@ -4,5 +4,5 @@
 
 [node name="Stage" type="Control"]
 script = ExtResource("1")
-screen = "race"
-then_call = "_open_orders"
+screen = "qualifying"
+then_call = "_open_timings"

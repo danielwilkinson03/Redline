@@ -1,7 +1,7 @@
 extends HelpCase
 ## The "?" button: every choice on every screen has a plain explanation.
 
-const VARIANTS := {"drivers": ["get_data", "get_talks"], "young": ["get_data", "get_none"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"]}
+const VARIANTS := {"drivers": ["get_data", "get_talks"], "young": ["get_data", "get_none"], "race": ["get_data", "get_call"], "prep": ["get_data", "get_grid_set"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"]}
 ## How to bring up the parts of a screen that a sample does not open on.
 const STATES := {"prep": [{"_step": "cars"}, {"_step": "plan"}], "drivers": [{"_view": "market"}, {"_who": "vrel"}], "staff": [{"_role": "race_engineer"}, {"_role": "aero"}]}
 ## Screens whose choices are teams, tables or settings that already say what they do.
@@ -23,8 +23,9 @@ func test_every_choice_on_every_screen_is_explained() -> void:
 				_frame.add_child(s)
 				s.show_data(load("res://ui/sample/%s.gd" % id).call(sample))
 				if id == "race" and sample == "get_data":
-					s._open_pit()
-					s._open_orders()
+					s._open_strategy()
+				if id == "qualifying" and sample == "get_data":
+					s._open_setup()
 				await tree.process_frame
 				for c: Control in s.find_children("*", "", true, false):
 					if c is Choice:
@@ -91,7 +92,7 @@ func _heading(choice: Choice) -> String:
 func test_the_help_button_above_a_panel_can_be_pressed() -> void:
 	for text_scale: float in [1.0, 1.12]:
 		Look.text_scale = text_scale
-		for open: Array in [["race", "_open_pit"], ["race", "_open_orders"], ["race", "_open_pause"], ["replay", "_open_pause"], ["money", "_ask"], ["new_career", "_show_team"], ["drivers", "_open_training"], ["young", "_ask_join"], ["base", "_ask_expand"], ["sponsors", "_ask_sign"], ["staff", "_ask_terms"]]:
+		for open: Array in [["race", "_open_strategy"], ["race", "_open_pause"], ["replay", "_open_pause"], ["money", "_ask"], ["new_career", "_show_team"], ["drivers", "_open_training"], ["young", "_ask_join"], ["base", "_ask_expand"], ["sponsors", "_ask_sign"], ["staff", "_ask_terms"]]:
 			var s := UiApp.new_screen(open[0])
 			_frame.add_child(s)
 			s.show_data(load("res://ui/sample/%s.gd" % open[0]).get_data())

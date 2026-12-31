@@ -24,8 +24,8 @@ const ABOUT := {
 	"round": "One race of the season: what the track asks for, or who finished where.",
 	"event": "An optional race with one rule changed. Read what it costs and pays, then enter or leave it.",
 	"standings": "Points so far, for teams and for drivers, and what a good season is worth.",
-	"prep": "Three steps before the race: learn the track, set up each car, and choose when to stop for tires.",
-	"qualifying": "The fastest lap each car sets decides where it starts the race.",
+	"prep": "Before qualifying, learn the track and choose what to practice. After it, set up each car and choose when to stop for tires.",
+	"qualifying": "A session of 12 minutes. The fastest lap each car sets decides where it starts the race.",
 	"race": "The pit wall. The cars drive themselves. You choose how hard they push, when they stop, and on which tires.",
 	"results": "Where everyone finished, how the championships stand now, and what the race paid you.",
 	"debrief": "What won and lost places, so the next race goes better.",
@@ -39,9 +39,9 @@ const ABOUT := {
 
 const TOPICS := {
 	# --- During the race ---
-	"pace": {"group": "During the race", "title": "Push, Neutral or Conserve", "on": ["race"], "words": "push|pushing|conserve|conserving|spare the tires|hold the plan",
+	"pace": {"group": "During the race", "title": "Push, Neutral or Conserve", "on": ["race"], "words": "strategy|push|pushing|conserve|conserving|spare the tires|hold the plan",
 		"text": "How hard the driver pushes. Push is faster, but wears tires, burns fuel and brings more mistakes and breakdowns. Conserve is slower and gentler on everything. Neutral sits between them. Change it as often as you like."},
-	"tires": {"group": "During the race", "title": "Soft, Hard and Wet tires", "on": ["prep", "race"], "words": "tires|tire",
+	"tires": {"group": "During the race", "title": "Soft, Hard and Wet tires", "on": ["prep", "race", "qualifying"], "words": "tires|tire",
 		"text": "Soft tires are the fastest when new, but wear out first. Hard tires are slower at first and last about half as long again. Wet tires are for a wet track. On a dry one they are slow and wear out quickly."},
 	"tire_life": {"group": "During the race", "title": "Laps left", "on": ["prep", "race"], "words": "laps? left|worn out|\\d+ to \\d+ laps|\\d+ laps",
 		"text": "Your engineer's guess at how long tires will last. A tire slows a little every lap, then a lot once it is nearly finished. The aim is to stop just before that."},
@@ -49,8 +49,8 @@ const TOPICS := {
 		"text": "The solid part of a bar is certain. The paler part is a guess: the true answer is somewhere in it. A short pale part means your people are fairly sure."},
 	"fuel": {"group": "During the race", "title": "Fuel", "words": "fuel|fuel use",
 		"text": "In a race, the number is how many laps of fuel you have to spare. Below zero, the car will have to slow down before the end. Conserve uses less. There is no refueling at a stop."},
-	"timing": {"group": "During the race", "title": "The list of cars", "on": ["race"], "words": "P\\d+|\\+\\d+\\.\\d|leader|pits",
-		"text": "The cars just ahead of and behind yours, in race order. P5 means 5th place. +1.4 means that car is 1.4 seconds behind the one in front of it. The mark shows which tires it is on."},
+	"timing": {"group": "During the race", "title": "The list of cars", "on": ["race"], "words": "stops|\\+\\d+\\.\\d|leader|pits",
+		"text": "The cars just ahead of and behind yours, in race order. A gap of +1.4 means 1.4 seconds behind the car in front. S, H and W are its tires. An arrow means it has just gained or lost a place. Live timings shows every car."},
 	"pit": {"group": "During the race", "title": "Pit stop", "on": ["race", "prep", "debrief"], "words": "pit|pits|pitted|pit stop|stops?|stopped",
 		"text": "The car leaves the track, gets new tires and comes back. That costs time and usually some places, but fresh tires are faster. Stop too early and they may not last to the end. Too late and you crawl on worn ones."},
 	"rejoin": {"group": "During the race", "title": "Back out in 8th", "on": ["race"], "words": "back out|no one else stops",
@@ -63,12 +63,12 @@ const TOPICS := {
 		"text": "After a crash or debris, every car slows down and closes up behind the safety car, and nobody may pass. A pit stop costs much less time while it is out."},
 	"rain": {"group": "During the race", "title": "Rain", "on": ["prep", "race", "qualifying", "debrief"], "words": "rain|raining|damp|wet track|dry|shower",
 		"text": "Dry tires slide more and more as the track gets wet, and wet tires suffer as it dries. The forecast is a range because nobody knows for sure. A better race engineer narrows it, and so does practicing for it."},
-	"radio": {"group": "During the race", "title": "Questions on the radio", "on": ["race"], "words": "on the radio",
+	"radio": {"group": "During the race", "title": "Questions on the radio", "on": ["race"], "words": "on the radio|dilemma",
 		"text": "A moment that needs your decision. The race slows while you think, unless you turned that off in Settings. If you don't answer, the car carries on with whatever was already planned, and nobody holds it against you."},
 	"driver_says": {"group": "During the race", "title": "Should you believe your driver?", "on": ["race", "drivers", "young"], "words": "right \\d+ times?|record on the radio|on the radio|good for another lap|nearly finished|let them race|keep the place|insist",
 		"text": "Drivers go by feel, and some are right more often than others. Once the tires come off, the crew checks who was right and it goes on the driver's record. Overruling a driver who was right costs trust."},
-	"race_buttons": {"group": "During the race", "title": "Speed, pause and camera", "on": ["race"], "words": "[124]x",
-		"text": "1x, 2x and 4x change how fast the race runs. The two bars pause it. The small screen changes the camera. Tap a car on the track to follow it."},
+	"race_buttons": {"group": "During the race", "title": "Speed, pause and camera", "on": ["race", "qualifying"], "words": "live timings|swap|paused",
+		"text": "One, two or three arrows change how fast time runs. The two bars pause it. Swap moves to your other car. The small screen changes the camera. Pinch or double tap the track for a closer look, and tap a car to follow it."},
 
 	# --- Before the race ---
 	"passing": {"group": "Before the race", "title": "Passing and traffic", "on": ["prep", "race", "calendar", "home", "debrief"], "words": "passing|traffic|to pass|passed|cars to pass",
@@ -77,8 +77,8 @@ const TOPICS := {
 		"text": "What this track rewards. Power means long straights, where a strong engine helps. Grip means corners matter more. A setup that matches is faster."},
 	"tire_wear": {"group": "Before the race", "title": "Tire wear", "on": ["prep"], "words": "tire wear",
 		"text": "How quickly this track uses up tires. High wear means shorter runs, so Hard tires or an extra stop look better."},
-	"setup": {"group": "Before the race", "title": "Corners, Balanced or Straights", "on": ["prep"], "words": "setup|corners|balanced|straights",
-		"text": "How the car is adjusted for this track. Look at What counts on the Track page: pick Corners for grip, Straights for power, and Balanced if you are unsure or it may rain. It is fixed after qualifying."},
+	"setup": {"group": "Before the race", "title": "Gear ratio and aerodynamics", "on": ["prep", "qualifying"], "words": "setup|gear ratio|gears|aerodynamics|aero|acceleration|neutral|top speed|cornering|straights",
+		"text": "Two ways to make the car suit the track. Each track rewards one choice of each, and rain can change it. Your engineer's guess gets better with every lap. Change one thing between runs, and the lap times tell you if it helped."},
 	"practice": {"group": "Before the race", "title": "Practice", "on": ["prep"], "words": "practice|a bit of everything|the sky",
 		"text": "One thing to study before the race, for both cars. It doesn't make them faster. It makes your engineer's guesses about that thing more exact. You can't change it afterwards. Skip it and you learn a bit of everything."},
 	"plan": {"group": "Before the race", "title": "The plan", "on": ["prep"], "words": "plan|plans|one stop|two stops|three stops|no stops|wait for rain",
@@ -89,8 +89,12 @@ const TOPICS := {
 		"text": "This track breaks more cars than most. Reliability matters more here."},
 	"grid": {"group": "Before the race", "title": "Qualifying and the grid", "on": ["qualifying", "prep", "debrief"], "words": "qualifying|grid|starts|started",
 		"text": "Before the race, every car tries to set one fast lap. The fastest starts at the front. That starting order is called the grid."},
-	"windows": {"group": "Before the race", "title": "Early, Middle or Late", "on": ["qualifying"], "words": "early|middle|late",
-		"text": "When the car makes its fast laps. The track gets quicker as more cars drive on it, but Late is also when most cars are out, and catching one spoils your lap. Rain can turn it all around. You can split your two cars to be safe."},
+	"send_out": {"group": "Before the race", "title": "When to send a car out", "on": ["qualifying"], "words": "send out|ready|runs? left|out lap|flying lap|cancel lap",
+		"text": "Each car can go out three times. The track gets quicker as more cars drive on it, but later it is full of cars, and catching one spoils a lap. Cancel lap brings a car back early, which saves time but not the run once its lap has begun."},
+	"run_laps": {"group": "Before the race", "title": "1, 2 or 3 laps", "on": ["qualifying"], "words": "send out for|[123] laps?|lap \\d of \\d",
+		"text": "How many fast laps to try before coming in. New tires need a lap to warm up on some tracks, so the second can be the best. More laps need more fuel, and that weight slows the first ones."},
+	"sectors": {"group": "Before the race", "title": "Diamond, triangle and ring", "on": ["qualifying"], "words": "sector|so far",
+		"text": "Each lap is timed in three parts, called sectors. A purple diamond is the fastest anyone has done that part. A green triangle is that driver's own best. A ring is neither. So far compares your lap with that driver's best times."},
 
 	# --- The car ---
 	"power": {"group": "The car", "title": "Power", "on": ["car", "new_career", "staff", "base"], "words": "power|engine|engines",
@@ -203,7 +207,7 @@ const TOPICS := {
 	"tips": {"group": "The season", "title": "Tips for new players", "on": ["settings"], "words": "tips for new players",
 		"text": "Short cards that explain your first week and first race while you make the real choices. Turn them off and on here. Turning them on starts them again from the beginning."},
 	"slow": {"group": "The season", "title": "Slow down for decisions", "on": ["settings"], "words": "slow down for decisions",
-		"text": "When your driver asks something, or you open the pit stop panel, the race almost stops so you have time to think. Turn it off for a tougher game."},
+		"text": "When your driver asks something, or you open Strategy or Setup, the race almost stops so you have time to think. Turn it off for a tougher game."},
 }
 
 static var _patterns := {}

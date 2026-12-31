@@ -122,11 +122,10 @@ static func _prep(s: UiScreen) -> Dictionary:
 
 
 static func _qualifying(s: UiScreen) -> Dictionary:
-	if s.data.phase != "choose":
+	if s.data.phase != "live" or s.data.state.phase == "finished":
 		return {}
-	return {"id": "windows", "title": "When should each car go out?", "done": ["start_qualifying"],
-		"point": s.data.windows.map(func(w: Dictionary) -> String: return w.title),
-		"text": "Your fastest lap decides where you start. Late, the track is at its quickest but full of cars. Early, it is slower but clear. Rain can change everything."}
+	return {"id": "send_out", "title": "Time for a fast lap", "point": ["Send out"], "done": ["command send"],
+		"text": "Your fastest lap decides where you start. The track gets quicker as the clock runs down, but fills up with cars. Each car can go out three times."}
 
 
 static func _race(s: UiScreen, seen: Array) -> Dictionary:
@@ -138,5 +137,5 @@ static func _race(s: UiScreen, seen: Array) -> Dictionary:
 			"text": "The race waits while this card is open. Compare what each answer gives you and what it costs. Neither one is always right."}
 	if state.t < AFTER_START or "race_pace" in seen or s._state_of(s.car).get("status", "") != "racing":
 		return {}
-	return {"id": "race_pace", "title": "How hard should %s push?" % s.data.cars[s.car].name, "point": ["Conserve", "Neutral", "Push"], "done": ["command pace"], "tap": true,
-		"text": "The race is waiting for you. Push is faster but wears out the tires. Conserve makes them last. Change it whenever you like."}
+	return {"id": "race_pace", "title": "Your drivers are waiting for orders", "point": ["Strategy for"], "done": ["command pace"], "tap": true,
+		"text": "Strategy is where you tell a driver to push or save the tires, and when to stop for new ones. Open it whenever you like."}
