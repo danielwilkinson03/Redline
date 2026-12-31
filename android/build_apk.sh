@@ -17,9 +17,9 @@ REAL_CERTIFICATE="aeba9c8b01b5af109c499f097c121dc1a2622263920649b89359f6e0ebd612
 cache="${REDLINE_CACHE:-$HOME/.cache/redline}"
 version="$(tools/godot.sh --redline-version)"
 work="$(mktemp -d)"
-cp export_presets.cfg "$work/export_presets.cfg"
-# Puts export_presets.cfg back, since the version is written into it below.
-trap 'cp "$work/export_presets.cfg" export_presets.cfg; rm -rf "$work"' EXIT
+cp export_presets.cfg project.godot "$work/"
+# Puts both back, since the version is written into them below.
+trap 'cp "$work/export_presets.cfg" "$work/project.godot" .; rm -rf "$work"' EXIT
 
 if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
   echo "This copy of the repo is missing history, so the version number would be wrong."
@@ -87,8 +87,11 @@ export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$password"
 # --- Build ---
 # Android only installs an update whose code is higher. Commits on main only ever add up.
 code="$(git rev-list --count HEAD)"
-sed -i -e "s|^version/code=.*|version/code=$code|" -e "s|^version/name=.*|version/name=\"0.1.$code\"|" \
+name="1.0.$code"
+sed -i -e "s|^version/code=.*|version/code=$code|" -e "s|^version/name=.*|version/name=\"$name\"|" \
   export_presets.cfg
+# Shown in the game's settings and kept in each saved game.
+sed -i "s|^config/name=.*|&\nconfig/version=\"$name\"|" project.godot
 mkdir -p build
 touch build/.gdignore
 rm -f build/Redline.apk
@@ -108,7 +111,7 @@ if [ -n "${REDLINE_SIGNING_KEY:-}" ] && [ "$certificate" != "$REAL_CERTIFICATE" 
   exit 1
 fi
 badging="$("$tools/aapt2" dump badging build/Redline.apk 2>/dev/null)"
-if ! grep -q "^package: name='app.redline.racestrategy' versionCode='$code'" <<<"$badging"; then
+if ! grep -q "^package: name='app.redline.racestrategy' versionCode='$code' versionName='$name'" <<<"$badging"; then
   echo "The app ID or version is wrong."
   exit 1
 fi
@@ -116,4 +119,5 @@ if grep "^uses-permission" <<<"$badging"; then
   echo "The app asks for the permissions above. See docs/SECURITY.md before allowing any."
   exit 1
 fi
-echo "build/Redline.apk: version 0.1.$code, $(du -h build/Redline.apk | cut -f1)"
+echo "build/Redline.apk: version $name, $(du -h build/Redline.apk | cut -f1)"
+if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "version=$name" >> "$GITHUB_OUTPUT"; fi

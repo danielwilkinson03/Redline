@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       release: ${{ steps.build.outputs.release }}
+      version: ${{ steps.build.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,12 +72,12 @@ jobs:
           name: phone-download
       - env:
           GH_TOKEN: ${{ github.token }}
+          version: ${{ needs.build.outputs.version }}
         run: |
-          version="0.1.$(git rev-list --count HEAD)"
           {
-            echo "On your phone, tap **Redline.apk** below, then open it and tap **Install** or **Update**."
+            cat android/release_notes.md
             echo
-            echo "What changed: $(git log -1 --format=%s)"
+            echo "**What changed:** $(git log -1 --format=%s)"
           } > notes.md
           # Stays a draft until the file is up, so a re-run can finish the job.
           if ! gh release view "v$version" >/dev/null 2>&1; then

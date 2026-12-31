@@ -4,6 +4,7 @@ extends TestCase
 
 const ROOT := "user://test_career_flow"
 const Game := preload("res://ui/connect/game.gd")
+const Settings := preload("res://ui/connect/settings.gd")
 
 var _frame: SubViewport
 var app: UiApp
@@ -68,6 +69,21 @@ func test_a_new_career_asks_before_replacing_one() -> void:
 	await _press("Erase it and start")
 	check_equal(app.game.team_id(), "gorsebank")
 	check_equal(app.current, "home")
+
+
+func test_settings_open_the_newest_version_and_keep_the_career() -> void:
+	var opened := []
+	Settings.open_link = func(link: String) -> Error:
+		opened.append(link)
+		return OK
+	app.game.start_career("copper_finch")
+	app.go("settings")
+	await tree.process_frame
+	await _press("See the newest version")
+	Settings.open_link = OS.shell_open
+	check_equal(opened, ["https://github.com/danielwilkinson03/Redline/releases/latest"])
+	check_equal(app.current, "settings")
+	check(app.game.has_career(), "the career is gone")
 
 
 func test_erasing_from_settings_leaves_nothing_to_continue() -> void:
