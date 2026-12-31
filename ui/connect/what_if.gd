@@ -137,7 +137,7 @@ static func _stops(stops: Array) -> String:
 		return "No stops"
 	var parts := PackedStringArray()
 	for stop: Dictionary in stops:
-		parts.append("lap %d for %s tires" % [stop["lap"], stop["tire"]])
+		parts.append("lap %d for %s tires" % [stop["lap"], TireMark.NAMES[stop["tire"]].to_lower()])
 	var all := ", ".join(parts)
 	return all.left(1).to_upper() + all.substr(1)
 

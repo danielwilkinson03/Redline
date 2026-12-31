@@ -6,6 +6,8 @@ Daniel, playing on his Pixel 9 Pro. The repo is public, so others may look at or
 ## What it is
 A racing simulation and strategy game. The player runs the team, choosing tires, pit stops and pace, and watches the simulation drive the race live. The player never steers a car.
 
+Its model is the original mobile Motorsport Manager (2014), which no longer runs on current phones. Menus, the live race and the core loop follow how that game was laid out and played. Names, artwork, words, sounds and code are always our own. Extras it never had, such as forecasts, the debrief and replays, stay as long as they don't get in the way.
+
 ## Principles
 When two ideas conflict, the earlier principle wins.
 1. **Saved progress is never lost.** No feature is worth a broken save.

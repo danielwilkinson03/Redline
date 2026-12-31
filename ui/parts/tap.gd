@@ -3,15 +3,16 @@ extends PanelContainer
 ## Anything you can press. A real Button fills the back, so scrolling, focus and
 ## accessibility behave; whatever you put in front is decoration.
 ##
-## kind: "main" (solid cream, the one thing to press next), "plain", "chosen"
-## (outlined in cream), "bare" (no fill), "limit" (red words, for things that
-## cannot be undone).
+## kind: "main" (slanted red, the one thing to press next), "plain", "chosen"
+## (solid red), "bare" (no fill), "limit" (red words, for things that cannot be
+## undone). ActionBar turns the last button of a screen into its bottom bar.
 
 signal tapped
 
 var button := Button.new()
 var content: Control
 var kind := "plain"
+var _padding: MarginContainer
 ## The sound a press makes, unless what it does makes a sound of its own.
 var sound := "ui_tap"
 
@@ -22,6 +23,8 @@ static func make(inside: Control, tap_kind := "plain", spoken := "") -> Tap:
 	if tap_kind == "main":
 		t.sound = "ui_confirm"
 	t.content = inside
+	if tap_kind == "chosen":
+		_brighten(inside)
 	t.button.accessibility_name = spoken
 	t._build()
 	return t
@@ -34,7 +37,7 @@ static func words(label: String, tap_kind := "plain", icon_name := "", under := 
 	var lines := Ui.col([title], 2)
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	if under != "":
-		lines.add_child(Ui.text(under, "small", Look.INK_MUTED if tap_kind == "main" else Look.MUTED))
+		lines.add_child(Ui.text(under, "small", Look.CREAM if tap_kind == "main" else Look.MUTED))
 	var r := Ui.row([], 28)
 	if icon_name != "":
 		r.add_child(Ui.icon(icon_name, 68, ink))
@@ -55,7 +58,15 @@ static func glyph(icon_name: String, spoken: String, tap_kind := "bare") -> Tap:
 
 
 static func ink_for(tap_kind: String) -> Color:
-	return {"main": Look.INK, "limit": Look.LIMIT}.get(tap_kind, Look.CREAM)
+	return Look.LIMIT if tap_kind == "limit" else Look.CREAM
+
+
+## Grey, green and pale red are hard to read on solid red.
+static func _brighten(n: Node) -> void:
+	if n is Label and n.get_theme_color("font_color") in [Look.MUTED, Look.GAIN, Look.LIMIT]:
+		n.add_theme_color_override("font_color", Look.CREAM)
+	for c in n.get_children():
+		_brighten(c)
 
 
 func _build() -> void:
@@ -73,21 +84,43 @@ func _build() -> void:
 			UiSound.play(own))
 	add_child(button)
 	var tight := kind == "bare"
-	add_child(Ui.pad(content, 0 if tight else 40, 0 if tight else 28, 0 if tight else 40, 0 if tight else 28))
+	_padding = Ui.pad(content, 0 if tight else 40, 0 if tight else 28, 0 if tight else 40, 0 if tight else 28)
+	add_child(_padding)
 	restyle()
 
 
 func restyle() -> void:
-	var fill: Color = {"main": Look.CREAM, "bare": Color.TRANSPARENT, "chosen": Look.PRESSED}.get(kind, Look.RAISED)
-	var down: Color = Look.CREAM_PRESSED if kind == "main" else Look.PRESSED
-	var rest := Look.box(fill)
-	if kind == "chosen":
-		rest.border_color = Look.CREAM
-		rest.set_border_width_all(7)
+	if kind == "main":
+		_paint(SlantBox.make(Look.ACTION, Look.SLANT, Look.SLANT), SlantBox.make(Look.ACTION_PRESSED, Look.SLANT, Look.SLANT))
+		return
+	var rest := Look.box({"bare": Color.TRANSPARENT, "chosen": Look.ACTION}.get(kind, Look.RAISED))
+	if kind == "plain" or kind == "limit":
+		# A red foot says "you can press this" where the fill is quiet.
+		rest.border_color = Look.ACTION
+		rest.border_width_bottom = 7
+	_paint(rest, Look.box(Look.PRESSED))
+
+
+## Fills the button from its slanted left edge to the bottom right corner of the screen.
+func fill_corner(slanted: bool, under: int) -> void:
+	var quiet := kind != "main"
+	var lean := Look.SLANT * 2.0 if slanted else 0.0
+	var fill := Look.RAISED if quiet else Look.ACTION
+	_paint(SlantBox.make(fill, lean, 0.0), SlantBox.make(Look.PRESSED if quiet else Look.ACTION_PRESSED, lean, 0.0))
+	_padding.add_theme_constant_override("margin_left", 40 + roundi(lean))
+	_padding.add_theme_constant_override("margin_bottom", 28 + under)
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+
+func pad_bottom(under: int) -> void:
+	_padding.add_theme_constant_override("margin_bottom", under)
+
+
+func _paint(rest: StyleBox, down: StyleBox) -> void:
 	for state in ["normal", "hover", "disabled"]:
 		button.add_theme_stylebox_override(state, rest)
-	button.add_theme_stylebox_override("pressed", Look.box(down))
-	button.add_theme_stylebox_override("hover_pressed", Look.box(down))
+	button.add_theme_stylebox_override("pressed", down)
+	button.add_theme_stylebox_override("hover_pressed", down)
 	button.add_theme_stylebox_override("focus", Look.outline(Look.WET))
 
 

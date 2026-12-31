@@ -6,7 +6,7 @@ var _slot := ""
 
 
 func build() -> void:
-	team_header("sponsors")
+	header("Sponsors", true, balance(data.money))
 	var p := page()
 	for d: Dictionary in data.deals:
 		p.add_child(Ui.col([

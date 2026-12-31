@@ -42,7 +42,7 @@ func test_a_career_starts_saves_and_reopens() -> void:
 	check_equal(app.current, "home")
 	check_equal(app.game.team_id(), "copper_finch")
 	for i in 2:
-		await _press("Next week")
+		await _next_week()
 	var career: Dictionary = app.game.session.career.to_dict()
 	var team: Dictionary = app.game.session.team.to_dict()
 
@@ -130,10 +130,64 @@ func test_news_is_never_lost_and_your_own_driver_leaving_is_news() -> void:
 	events.append({"type": "driver_signed", "team_id": "solenne", "text": "Yours", "data": {"driver_id": mine}})
 	events.append({"type": "driver_signed", "team_id": "solenne", "text": "Far away", "data": {"driver_id": "x"}})
 	app.game.news(events)
-	app.go("home")
-	check(app.screen.data.inbox[0].text.begins_with("Yours"), "own news is not first")
+	app.go("mail")
+	check(app.screen.data.items[0].text.begins_with("Yours"), "own news is not first")
 	await _press("OK")
-	check_equal(app.screen.data.inbox[0].text, "News 5\nNews 6\nNews 7")
+	check_equal(app.screen.data.items[0].text, "News 5\nNews 6\nNews 7")
+
+func test_news_waits_until_it_has_been_seen() -> void:
+	app.game.start_career("copper_finch")
+	app.game.session.career.news.clear()
+	app.go("home")
+	app.game.news([{"type": "rules_announced", "team_id": "", "text": "New rules", "data": {}}])
+	app.game.next_week()
+	check(app.game.session.career.news.any(func(n: Dictionary) -> bool: return n.text == "New rules"), "unread news was thrown away")
+	check(Mailbox.has_news(app.game), "news for everyone does not open the mail")
+	app.go("mail")
+	app.game.next_week()
+	check(not app.game.session.career.news.any(func(n: Dictionary) -> bool: return n.text == "New rules"), "news already shown came back")
+
+
+func test_each_notice_is_dismissed_on_its_own() -> void:
+	app.game.start_career("copper_finch")
+	app.game.notices.assign(["First", "Second"])
+	app.go("mail")
+	Mailbox.answer(app.game, app.screen.data.items[1].id, "")
+	check_equal(app.game.notices, ["First"] as Array[String])
+
+
+func test_the_last_weeks_do_not_exaggerate_the_month() -> void:
+	app.game.start_career("copper_finch")
+	var team: TeamWorld = app.game.session.team
+	var career: Career = app.game.session.career
+	while career.phase == Career.MANAGE or career.phase == Career.RACE:
+		var left: int = team.money_forecast("copper_finch").expected - team.team("copper_finch").money
+		check(absi(app.game.money_a_month()) <= absi(left), "week %d shows %d of %d" % [career.week, app.game.money_a_month(), left])
+		if career.phase == Career.RACE:
+			_decide_race()
+		else:
+			app.game.next_week()
+
+
+func test_games_saved_by_older_versions_work_on_every_screen() -> void:
+	const OLD := "res://tests/career/saves"
+	for file in DirAccess.get_files_at(OLD):
+		if not (file.begins_with("game_") and file.ends_with(".sav")):
+			continue
+		SaveStore.new(ROOT).erase(Game.SLOT)
+		DirAccess.make_dir_recursive_absolute(ROOT.path_join(Game.SLOT))
+		DirAccess.copy_absolute(OLD.path_join(file), ROOT.path_join(Game.SLOT).path_join("live_0.sav"))
+		_open_app()
+		await tree.process_frame
+		check(app.game.open_career(), "%s did not open" % file)
+		for id: String in UiApp.SCREENS:
+			if UiApp.SCREENS[id] or id == "home":
+				app.go(id)
+				check_equal(app.current, id, file)
+				await _check_fits()
+		app.go("mail")
+		app.back()
+		check_equal(app.current, "home", file)
 
 
 func test_sample_screens_say_so_in_a_real_career() -> void:
@@ -172,15 +226,14 @@ func test_two_seasons_on_real_screens() -> void:
 		await tree.process_frame
 		var career: Career = app.game.session.career
 		if step % 7 == 0:
-			for id: String in ["calendar", "standings"]:
+			for id: String in ["calendar", "standings", "mail"]:
 				app.go(id)
 				await _check_fits()
 			app.go("home")
 		await _check_fits()
 		match career.phase:
 			Career.MANAGE:
-				check_equal(app.current, "home")
-				await _press("Next week")
+				await _next_week()
 			Career.RACE:
 				check_equal(app.current, "home")
 				_decide_race()
@@ -212,19 +265,19 @@ func test_going_broke_offers_other_teams() -> void:
 	check_equal(app.current, "home")
 
 
-func test_every_answer_on_the_home_screen_leads_somewhere() -> void:
+func test_every_answer_in_the_mail_leads_somewhere() -> void:
 	app.game.start_career("copper_finch")
-	app.go("home")
+	app.go("mail")
 	for i in 20:
 		await tree.process_frame
-		var inbox: Array = app.screen.data.inbox
+		var inbox: Array = app.screen.data.items
 		if inbox.is_empty():
 			break
 		var item: Dictionary = inbox[0]
 		for option: Dictionary in item.options:
 			check(option.id == "later" or UiApp.SCREENS.has(option.id), "%s goes nowhere" % option.id)
 		await _press("OK" if item.options.is_empty() else "Not now")
-	check(app.screen.data.inbox.is_empty(), "the inbox never empties")
+	check(app.screen.data.items.is_empty(), "the mail never empties")
 
 
 func test_the_chart_agrees_with_the_standings() -> void:
@@ -233,11 +286,21 @@ func test_the_chart_agrees_with_the_standings() -> void:
 	while career.phase != Career.SEASON_OVER:
 		if career.phase == Career.RACE:
 			_decide_race()
-			var places: Array = preload("res://ui/connect/home.gd").places_by_round(career)
+			var places: Array = preload("res://ui/connect/standings.gd").places_by_round(career)
 			var now := Standings.ranked_ids(career.tables[career.player_series()], "teams").find("copper_finch") + 1
 			check_equal(places[-1], now)
 		else:
 			app.game.next_week()
+
+
+## A week with news ends on the mail, which leads back to the hub.
+func _next_week() -> void:
+	check_equal(app.current, "home")
+	await _press("Next week")
+	if app.current == "mail":
+		await _check_fits()
+		await _press("Back")
+		check_equal(app.current, "home")
 
 
 ## Settles the race from the ratings, to get on with the season. tests/weekend plays real ones.

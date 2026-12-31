@@ -2,6 +2,11 @@ extends UiScreen
 ## Main menu. The ribbons of light behind it are the game's signature.
 
 
+func _init() -> void:
+	super()
+	backdrop = false  # It paints its own.
+
+
 func build() -> void:
 	var map := TrackMap.make(data.get("points", []))
 	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -26,7 +31,7 @@ func build() -> void:
 	name_label.add_theme_font_size_override("font_size", floori(200.0 * full / maxf(wide, 1.0)))
 	fixed(name_label, 0, 0)
 	# A rev counter that has just touched the red.
-	fixed(TickGauge.make(0.92, -1, 0.8, false, 64), 0, 0)
+	fixed(Gauge.make(0.92, -1, 0.8, false, 64), 0, 0)
 	_root.add_child(Ui.stretch())
 
 	var choices := Ui.col([], 20)

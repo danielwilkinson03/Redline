@@ -138,7 +138,7 @@ func _show_tip(tip: Dictionary) -> void:
 		t.custom_minimum_size.x = 10
 	inside.add_child(Ui.row([ok, off], 16))
 	var card := Ui.panel(inside)
-	var box := Look.box(Look.PANEL, Look.RADIUS, 40, 32)
+	var box := Look.box(Look.PANEL, Look.RADIUS, 40, 28)
 	box.border_color = Look.MUTED
 	box.set_border_width_all(3)
 	card.add_theme_stylebox_override("panel", box)
@@ -152,7 +152,7 @@ func _show_tip(tip: Dictionary) -> void:
 		dock.add_theme_constant_override("margin_left", 32)
 		dock.add_theme_constant_override("margin_right", 32)
 		dock.add_theme_constant_override("margin_top", 0)
-		dock.add_theme_constant_override("margin_bottom", 24 + (0 if app.screen.above_nav else roundi(UiScreen.safe_insets(self).y)))
+		dock.add_theme_constant_override("margin_bottom", 24 + roundi(UiScreen.safe_insets(self).y))
 		dock.add_child(card)
 		dock.visible = true
 	_place()

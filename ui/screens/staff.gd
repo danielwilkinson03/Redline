@@ -13,7 +13,7 @@ func build() -> void:
 			_show_job(s)
 			return
 	_role = ""
-	team_header("staff")
+	header("Engineers", true, balance(data.money))
 	var p := page(64)
 	for s: Dictionary in data.staff:
 		var c := Ui.col([
@@ -21,7 +21,7 @@ func build() -> void:
 				Ui.text(s.name, "head"),
 				Ui.text("%s. %s" % [s.role, "Nobody has this job" if s.empty else "%s a season, %s" % [Look.money(s.pay), s.contract]], "body", Look.MUTED),
 			], 2), Ui.text(str(roundi(s.skill)), "bignum", Look.CREAM, false)]),
-			TickGauge.make(s.skill / 100.0),
+			Gauge.make(s.skill / 100.0),
 			Ui.text(s.effect, "body"),
 			Tap.words("Hire someone" if s.empty else "New contract or someone else").then(func() -> void:
 				_role = s.id

@@ -1,14 +1,9 @@
 extends UiScreen
 ## The season's races, and what this year's rule change means.
 
-const SEASON_TABS := [{"id": "calendar", "title": "Calendar"}, {"id": "standings", "title": "Standings"}]
-
 
 func build() -> void:
 	header(data.title)
-	var t := Tabs.make(SEASON_TABS, "calendar")
-	t.picked.connect(go)
-	fixed(t)
 	var p := page(0)
 	for rule: Dictionary in data.rules:
 		p.add_child(Ui.panel(Ui.col([Ui.text(rule.title, "head"), Ui.text(rule.text, "body", Look.MUTED)], 12)))

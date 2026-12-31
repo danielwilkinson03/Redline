@@ -156,7 +156,7 @@ func _check_track_and_scenery_stay_in_budget(id: String) -> void:
 
 
 func test_tire_colors_match_the_screens() -> void:
-	check_equal(CarModel.TIRE_COLORS, preload("res://ui/parts/stint_bar.gd").FILL)
+	check_equal(CarModel.TIRE_COLORS, preload("res://ui/parts/tire_mark.gd").COLORS)
 
 
 func test_every_pit_piece_loads_by_name() -> void:

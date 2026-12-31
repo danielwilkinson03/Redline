@@ -5,13 +5,13 @@ var _pick := ""
 
 
 func build() -> void:
-	team_header("base")
+	header("Headquarters", true, balance(data.money))
 	var p := page(36)
 	var busy: bool = data.get("building") != null
 	if busy:
 		p.add_child(Ui.panel(Ui.col([
 			Ui.fact("Expanding: " + data.building.title, data.building.when),
-			TickGauge.make(data.building.progress),
+			Gauge.make(data.building.progress),
 		], 16)))
 	var chosen := {}
 	for b: Dictionary in data.buildings:
