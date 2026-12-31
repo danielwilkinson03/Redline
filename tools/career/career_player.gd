@@ -19,7 +19,7 @@ const FAST_STEP_S := 2.0
 ##   qualifying     engineer (leaves it to them), early, middle, late, or random
 ##   practice       what to study
 ##   answers        advice, stay, or random
-##   pace           steady, fuel (attack with spare fuel), or attack
+##   pace           steady, finish (attack near the end), fuel (attack with spare fuel), or attack
 ##   crew           careful or quick
 ##   events         chance of entering a special event when one is open
 const KINDS := {
@@ -435,6 +435,10 @@ func _drive(sim: RaceSim, car: RefCounted) -> void:
 	match policy["pace"]:
 		"attack":
 			want = sim.Rules.Pace.ATTACK
+		"finish":
+			# Nothing is left to save for once the last stop is done and the flag is near.
+			if not car.trouble and left < 0.25 * sim.laps and car.pit_tire < 0:
+				want = sim.Rules.Pace.ATTACK if spare > 0.08 * minf(left, 1.5) else sim.Rules.Pace.STEADY
 		"fuel":
 			if not car.trouble:
 				want = sim.Rules.Pace.ATTACK if spare > 0.08 * minf(left, 1.5) and car.wear < 0.8 else sim.Rules.Pace.STEADY
