@@ -21,7 +21,7 @@ const ABOUT := {
 	"event": "An optional race with one rule changed. Read what it costs and pays, then enter or leave it.",
 	"standings": "Points so far, for teams and for drivers, and what a good season is worth.",
 	"prep": "Three steps before the race: learn the track, set up each car, and choose when to stop for tires.",
-	"qualifying": "One fast lap for each car decides where it starts the race.",
+	"qualifying": "The fastest lap each car sets decides where it starts the race.",
 	"race": "The pit wall. The cars drive themselves. You choose how hard they push, when they stop, and on which tires.",
 	"debrief": "What won and lost places, so the next race goes better.",
 	"what_if": "Run the race you just finished again with different calls, and compare. Nothing here changes your career.",
@@ -85,7 +85,7 @@ const TOPICS := {
 	"grid": {"group": "Before the race", "title": "Qualifying and the grid", "on": ["qualifying", "prep", "debrief"], "words": "qualifying|grid|starts|started",
 		"text": "Before the race, every car tries to set one fast lap. The fastest starts at the front. That starting order is called the grid."},
 	"windows": {"group": "Before the race", "title": "Early, Middle or Late", "on": ["qualifying"], "words": "early|middle|late",
-		"text": "When the car goes out for its fast lap. The track gets quicker as more cars drive on it, but Late is also when most cars are out, and catching one spoils your lap. Rain can turn it all around. You can split your two cars to be safe."},
+		"text": "When the car makes its fast laps. The track gets quicker as more cars drive on it, but Late is also when most cars are out, and catching one spoils your lap. Rain can turn it all around. You can split your two cars to be safe."},
 
 	# --- The car ---
 	"power": {"group": "The car", "title": "Power", "on": ["car", "new_career", "staff", "base"], "words": "power|engine|engines",

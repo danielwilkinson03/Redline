@@ -67,7 +67,7 @@ Every place on a lap is given in meters past the start line. Anything else the s
 - `laps`: chosen so a race at normal speed lasts 6 to 8 minutes
 
 ### entry
-One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, driver, car, crew, habits, style?, reads?, grid?, start_tire?, setup?, plan?, practice?`
+One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, driver, car, crew, habits, style?, reads?, grid?, start_tire?, gears?, aero?, plan?, practice?, setup?`
 - `color`: the team's ribbon of light. `paint` and `trim`: the car's two body colors, made from `color` when missing.
 - `driver`: `id, name, code` (3 letters), `speed, tire_care, racecraft, wet, nerve, trust`, and `honesty?` (how well they judge their tires; never shown) and `radio?` (`{right, wrong}`, the record the player sees)
 - `car`: `power, grip, cooling, reliability`
@@ -75,11 +75,13 @@ One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, drive
 - `habits`: `rain_gamble, early_pit, aggression, team_orders?`, all 0 to 1, where 0.5 is neutral
 - `style`: a team's signature, such as `late_charge`. `core/race/race_rivals.gd` lists them.
 - `reads`: what a rival has learned about the player, `{sure, stop, rain}`: how sure it is (0 to 1), the share of a tire set the player usually uses, and how the player's rain stops turned out (-1 to 1)
-- `setup`: -1 to 1. `plan`: `[{lap, tire}]`
+- `gears`: `acceleration`, `neutral` or `top_speed`. `aero`: `cornering`, `neutral` or `straights`. Left out, the car's engineer picks. Each suits some tracks; see "Car setup" below.
+- `setup`: the single number, -1 to 1, that `gears` and `aero` replaced. Still read, for older saves and the present preparation screen: 0.3 or more means `straights`, -0.3 or less `cornering`, and the engineer picks the gears. `gears` and `aero` win over it.
+- `plan`: `[{lap, tire}]`
 - `practice`: practice runs spent on each topic, `{tires, rain, pit}`, up to 3 runs in all. Each run narrows that forecast and changes nothing else in the race.
 
 ### command
-`type, car_id, value?, tire?, crew?`
+`type, car_id, value?, tire?, crew?, laps?, gears?, aero?`
 
 | `type` | Other fields |
 |---|---|
@@ -88,7 +90,9 @@ One per car: `car_id, team_id, team_name, color, paint?, trim?, is_player, drive
 | `cancel_pit` | none |
 | `order` | `value`: `none`, `hold` or `let_by`. For `let_by`, `car_id` is the car that gives way |
 | `answer` | `value`: `agree` or `refuse`, to what the driver just asked. `tire?` and `crew?` when agreeing to stop |
-| `send` | Qualifying only. Sends the car out. `tire?`: picks the best one if left out |
+| `send` | Qualifying only. Sends the car out. `laps?`: 1 to 3 flying laps, 1 if left out. `tire?`: the best one if left out. `gears?`, `aero?`: as they are if left out |
+| `cancel_lap` | Qualifying only. The car gives up its run and comes in. Before its first flying lap, the attempt is not used up |
+| `auto` | Qualifying only. `value`: `on` lets the engineer run the car as rivals run theirs, `off` stops that |
 
 ### race_state
 What the live race and its screens draw, for one moment: `t, lap, laps, phase, rain, wetness, cars`
@@ -103,8 +107,10 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 
 ### qualifying_state
 `t, duration, last_call_s, phase, rain, wetness, track_gain, cars_on_track, cars`
-- `phase`: `qualifying` or `finished`. `last_call_s`: any car still in the garage then is sent out. `track_gain`: 0 to 1, how far the track has improved.
-- `cars`, fastest first: `{car_id, driver_id, team_id, position, phase, on_track, lap_m, lateral, speed, tire, pace, time_s, gap_best_s, lap_clock_s}`. A car's `phase` is `garage`, `out_lap`, `flying`, `in_lap` or `done`. `time_s` is 0 until it has a time.
+- `phase`: `qualifying` or `finished`. `duration`: 720, about 12 minutes. `last_call_s`: no car can leave after this, and one waiting in the garage with no lap yet is sent out then. `track_gain`: 0 to 1, how much of the session has gone. The track gains grip throughout, most of it early.
+- `cars`, fastest first: `{car_id, driver_id, team_id, position, phase, on_track, lap_m, lateral, speed, tire, pace, time_s, gap_best_s, lap_clock_s, last_lap_s, sectors, laps_set, run_lap, run_laps, attempts_left, ready_s, can_send, cancel_is_final, auto, gears, aero}`. A car's `phase` is `garage`, `out_lap`, `flying`, `in_lap` or `done` (no attempts left). `time_s` is its best lap, 0 until it has one.
+- `sectors`: times of the sectors finished on this flying lap. `run_lap` of `run_laps`: which flying lap of the run it is on, or 0. `ready_s`: seconds until the garage has it ready. `can_send`: a `send` would work now. `cancel_is_final`: a car that cancels now would probably not get out again, so warn the player.
+- Don't show a rival's `gears` and `aero`.
 
 ### event
 `t, lap, type, car_id, other_id?, reason?, data?`. `car_id` is empty for events about the whole race.
@@ -128,7 +134,10 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 | `order_refused`, `order_held`, `order_broken` | A driver ignored `let_by`, a faster one was held behind a teammate, or one stopped obeying `hold` |
 | `radio` | One of the player's drivers asks for something. Reason: `tires` (stop, they are worn), `stay` (not yet), `release` (let me past) or `swap` (why give up the place?) |
 | `radio_checked` | The old tires are off. Reason: `tires`, `stay` or `silent` (never warned). Data: `right`, `agreed`, and `laps` that were left when they spoke |
-| `sent_out`, `flying_lap`, `lap_set` | Qualifying |
+| `sent_out` | Qualifying. Data: `tire`, `laps`. Reason: `call`, `plan`, `rain` or `last_call` |
+| `flying_lap` | Qualifying. A timed lap begins. Data: `lap` of `laps` in this run |
+| `lap_set` | Qualifying. Data: `time`, `position`, and `improved` if it is the car's best |
+| `lap_cancelled`, `back_in`, `flag` | Qualifying. The car gave up its run (reason `call` or `mistake`), is in the garage, or the time is up and only laps already begun count |
 
 ### race_result
 `race_id, track_id, classification, pole_driver_id, fastest_lap_driver_id, events, lap_log, weather, wet?`
@@ -146,8 +155,19 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 - `career`, `team` and `race` are each `{version, data}`: the part's own `SAVE_VERSION` and `to_dict()`. A part that changes what it saves raises its own version and handles it in `migrate()`.
 - `race`: the live race or qualifying when the player left partway, otherwise null. It also has `race_id`.
 
+## Car setup
+Each track suits certain gears (`RoadModel.gear_need`, from its corners and straights) and certain aerodynamics (its `demands.power`). A wet track wants gentler gears and more cornering. One choice off costs about 0.3% of lap time, two choices off about 1.2%, in qualifying and the race alike. In a race, low drag also helps passing and wears tires slightly faster, and short gears help the start.
+
+The engineer's suggestion has an error, larger for a weak engineer and smaller after each flying lap. Never show the player `Rules.ideal_gears()`, `Rules.ideal_aero()` or a lap's setup loss: finding the setup is the game.
+
 ## Entry points
 - **Race:** `RaceSim.create(setup)`, `advance(seconds)`, `command(command)`, `state()` (a race_state, smooth between steps), `take_events()` (events since the last call), `is_finished()` and `result()`. `QualifyingSim` is alike; its `result()` has `grid` (car ids, pole first) and `classification`, and `apply_grid(setup, result)` fills in the grid places. Pause by not calling `advance()`, and speed up by passing it more seconds. `suggest_plans(car_id)` lists sensible tire plans, quickest first.
+- **Live qualifying:** what a live screen needs. The present screen sends each car out at set times and runs straight to the end, which still works.
+  1. `session.start_live("qualifying")`, then `advance()` with `RaceClock` and draw `state()` and `take_events()`, as for a race. Save when a lap is set and on leaving. If `session.live` is already a `QualifyingSim`, carry on with it.
+  2. On the setup page, show `QualifyingAdvice.setup(sim, car_id)` (gears, aero, and how sure of each), `run(sim, car_id)` (tire and laps) and `sim.laps_of(car_id)` for the previous laps. `compare(sim, car_id, a, b)` sets two of them side by side. Keep one `sky(sim, car_id)` for the weather and call its `look(sim.t, sim.rain)`.
+  3. "Send out" is `command({type: "send", car_id, laps, tire, gears, aero})`. On `true`, also keep `gears` and `aero` with `RaceWeekend.choose()`, which is how they reach the race. "Cancel lap" is `cancel_lap`.
+  4. To skip, send `auto` `on` for the player's cars and call `run_to_end()`. When `is_finished()`, call `session.finish_live()`. Its `classification` rows describe each car's best lap, with all of them in `laps`.
+  5. For a setup choice before the race, use `QualifyingAdvice.race_setup(RaceSim.create(race_setup), car_id, laps)`, with the number of laps the car set in qualifying.
 - **Race advice:** `RaceForecast` (`core/race/race_forecast.gd`) works out plans, stops and orders for the screens. `RaceCalls` (`core/race/race_calls.gd`) spots the moments worth a decision and gives each as a question with commands for its answers. Neither changes the race.
 - **Forecasts:** `EngineerForecast.create(sim, car_id)`, kept for the whole race. `rain()`, `tire_life(tire)`, `tires_left()` and `pit_stop(quick)` each give a low and a high. Before the race, make it from `RaceSim.create(setup)`. Screens show these and never `sim.weather`. `tools/insight/check_forecasts.gd` compares them with what happens over many races; run it after changing weather, tires or pit stops.
 - **Debrief:** `RaceDebrief.create(setup, result)`, with the exact setup the race started with, then `report()`. Each moment's `places` add up to the grid place minus the finish. "What if" answers re-run the race and take several seconds, so call `what_if.prepare()` and then `what_if.work_out(i)` for each question off the main thread, hand each result to `what_if.put()` on the main thread, and ask for `report()` again. This relies on every pit wall call going through `RaceSim.command()`.

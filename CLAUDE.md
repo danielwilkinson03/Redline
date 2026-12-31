@@ -10,7 +10,7 @@ Built with Godot 4.7.2 and GDScript. `tools/godot.sh` pins the version and downl
 - Build the phone download: `android/build_apk.sh`, which makes `build/Redline.apk`. Without the real key it is only a test build.
 - Rebuild sounds after changing a script in `assets/audio/scripts`: `python3 assets/audio/scripts/build.py [engines] [effects] [music]`, then `python3 assets/audio/scripts/check.py`. Needs `pip install -r assets/audio/scripts/requirements.txt` and ffmpeg. Never edit the sound files by hand.
 - Change a track: edit `tools/world/track_specs.py`, then run `python3 tools/world/build_tracks.py`. Never edit `data/tracks` by hand.
-- Check race balance after changing `core/race` numbers or track data: `tools/godot.sh --headless --script res://tools/race/balance.gd -- 10 cinder_quay` (races, then track names; every track if none). Set `ONLY=overview`, `plans` or `calls` for one part.
+- Check race balance after changing `core/race` numbers or track data: `tools/godot.sh --headless --script res://tools/race/balance.gd -- 10 cinder_quay` (races, then track names; every track if none). Set `ONLY=overview`, `plans`, `calls`, `setup` or `qualifying` for one part.
 - Check how hard a whole career is after changing `core/team`, `core/career` or `core/race`: `python3 tools/career/check_careers.py careful --careers 12 --seasons 6` (or `average`, `beginner`, `reckless`; all four if none). Add `--quick` for a fast survey without real races. The top of the file says how.
 - Check what special events pay after changing them, prizes or race balance: run `tools/race/events.gd` the same way (races, then event ids).
 - Check the engineer's forecasts and the debrief after changing `core/race` or `core/insight`: run `tools/insight/check_forecasts.gd` and `tools/insight/check_debriefs.gd` the same way. The top of each says how.
@@ -42,7 +42,7 @@ GitHub runs the tests and pictures on every pull request (`.github/workflows/che
 
 ### Saved games
 - Saved games survive every update. A change to the saved format ships with a migration and a test that loads a save from the previous version.
-- `tests/career/saves` holds a save from every released version. Add to it; never replace or delete one. `test_saves.gd` (the career part) and `test_real_race.gd` (whole games) say how when the format changes.
+- `tests/career/saves` holds a save from every released version. Add to it; never replace or delete one. `test_saves.gd` (the career part) and `test_real_race.gd` (whole games, races and qualifying) say how when the format changes.
 
 ### Content
 - This repo is public. Tests, examples, screenshots and commit messages use made-up data, never Daniel's personal details.
