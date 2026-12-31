@@ -66,6 +66,29 @@ func test_nothing_the_player_paid_for_is_lost() -> void:
 	check_equal(t.ledger.sponsor_bonuses, before + 180_000, "the season's target still pays")
 
 
+## Only new deals set goals for each race. An old one goes on exactly as it was agreed.
+func test_old_sponsors_keep_their_word() -> void:
+	var saved := _saved("game_3")
+	var old: Dictionary = saved.data.duplicate(true)
+	var mine: Dictionary = old.teams[old.player_team_id]
+	var deal := {"id": "o_old", "slot": "main", "name": "Test Biscuits", "sponsor_id": "", "kind": "safe", "per_race": 50000,
+		"bonus": 0, "target": {}, "hits": 0, "races": 0}
+	mine.sponsors = {"main": deal, "side_a": {}, "side_b": {}}
+	mine.sponsor_offers = [deal.merged({"id": "o_late", "slot": "side_a", "kind": "bold", "bonus": 90000,
+		"target": {"kind": "season_position", "place": 3, "text": "Finish the season 3rd"}}, true)]
+	var w := TeamWorld.from_dict(TeamWorld.migrate(old, int(saved.version)))
+	var t := w.team(w.player_team_id())
+	check(t.sponsors.main.monthly > 0, "still pays")
+	SponsorRules.after_race(w, t, {}, {})
+	check_equal(w.race_goals(t.id), [], "a sponsor with nothing to pay asks for nothing")
+	check_equal(t.sponsor_offers.size(), 3)
+	for offer: Dictionary in t.sponsor_offers:
+		check(offer.slot == "side_a" and offer.bonus > 0 and not offer.has("target"), "an open offer is not on today's terms")
+	check(w.sign_sponsor(t.id, t.sponsor_offers[1].id).ok, "it can be signed")
+	check_equal(w.race_goals(t.id).size(), 1)
+	check(w.race_goals(t.id)[0].pay > 0, "for something")
+
+
 func test_damaged_old_teams_are_reported_not_crashed_on() -> void:
 	var saved := _saved("game_3")
 	for key: String in saved.data:

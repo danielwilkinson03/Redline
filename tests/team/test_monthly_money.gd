@@ -121,3 +121,13 @@ func test_reward_money_fits_the_number_of_races() -> void:
 	var season: int = offer.bonus * w.season_races("low")
 	w.advance_week({"races_by_series": {"low": 16}})
 	check_near(offer.bonus * 16.0, season, 16_000.0)
+
+
+## Borrowing out of debt also starts the departments' bills again.
+func test_the_loan_forecast_counts_departments_starting_again() -> void:
+	t.money = -10_000
+	w.set_budget(me, DepartmentRules.usual_budget(t.tier), DepartmentRules.even_split())
+	var promised := WhatIf.loan(w, t)
+	w.take_loan(me)
+	check(t.money > 0, "out of debt")
+	check_near(w.money_forecast(me).expected, promised.expected, 100.0)

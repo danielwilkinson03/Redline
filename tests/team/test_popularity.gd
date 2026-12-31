@@ -109,3 +109,9 @@ func test_a_dilemma_does_not_follow_the_player_out() -> void:
 	w.change_player_team(me, w.teams_in("low")[0].id)
 	check_equal(w.dilemma(), {})
 	check_equal(w.posts(), [])
+
+
+func test_a_question_goes_away_with_the_driver_who_asked() -> void:
+	Dilemmas.open(w, t, Dilemmas.find("new_seat"))
+	DriverMarket.vacate(w, w.driver(w.dilemma().driver_id))
+	check_equal(w.dilemma(), {})

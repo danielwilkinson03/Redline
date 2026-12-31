@@ -37,6 +37,9 @@ func _deal(d: Dictionary, slot: String, left: int) -> Dictionary:
 	if d.has("target"):
 		# A deal from before sponsors set goals.
 		note += "%s and it pays %s for every race when the season ends." % [d.target.text, Look.money(d.bonus)]
+	elif d.bonus <= 0:
+		# So is one that only ever paid a set fee.
+		note += "It asks for nothing more. New deals set goals for each race."
 	elif left == 0:
 		note += "Met %d of %s this season." % [d.hits, count(d.races, "goal")]
 	else:

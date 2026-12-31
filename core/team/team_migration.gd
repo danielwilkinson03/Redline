@@ -40,7 +40,7 @@ static func _to_departments(saved: Dictionary) -> bool:
 	for part: String in ["teams", "drivers", "staff", "series", "names", "rng"]:
 		if not saved.get(part) is Dictionary:
 			return false
-	if not saved.has_all(["next_id", "week", "season_weeks", "player_team_id"]):
+	if not saved.has_all(["next_id", "week", "season_weeks", "player_team_id", "sponsor_book"]):
 		return false
 	for t: Variant in saved.teams.values():
 		if not t is Dictionary or not t.has_all(["designs", "projects", "base", "building", "cars", "sponsors", "sponsor_offers",
@@ -86,7 +86,7 @@ static func _team(t: Dictionary, races: int) -> void:
 	t.erase("reputation")
 	t.merge(DepartmentRules.new_team_fields(tier))
 	t.merge(MoneyRules.new_team_fields())
-	for deal: Dictionary in t.sponsors.values() + t.sponsor_offers:
+	for deal: Dictionary in t.sponsors.values():
 		if not deal.is_empty():
 			_deal(deal, races)
 
@@ -121,5 +121,12 @@ static func _fill_jobs(saved: Dictionary) -> void:
 	for t: Dictionary in saved.teams.values():
 		t.tier = int(t.tier)
 		WorldSetup.fill_departments(w, t)
+		# Nobody has agreed to the open offers yet, so new ones on today's terms take their place.
+		var open := {}
+		for offer: Dictionary in t.sponsor_offers:
+			open[offer.slot] = true
+		t.sponsor_offers = []
+		for slot: String in open:
+			SponsorRules.add_offers(w, t, slot)
 	StaffRules.refill_market(w)
 	StaffRules.new_shortlists(w)

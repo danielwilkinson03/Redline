@@ -125,6 +125,16 @@ static func new_season(w: TeamWorld) -> void:
 	w.state.dilemma_week = FIRST_WEEK + w.rng.randi_range(0, 1)
 
 
+## A question about a driver who has just left no longer needs an answer.
+static func driver_gone(w: TeamWorld, driver_id: String) -> void:
+	var asked: Dictionary = w.state.dilemma
+	if asked.is_empty() or asked.driver_id != driver_id:
+		return
+	if asked.answers.any(func(a: Dictionary) -> bool: return a.effects.has("trust") or a.effects.has("learn")):
+		w.state.dilemma = {}
+		w.state.dilemma_week = w.week() + w.rng.randi_range(GAP[0], GAP[1])
+
+
 static func find(id: String) -> Dictionary:
 	for one: Dictionary in ALL:
 		if one.id == id:

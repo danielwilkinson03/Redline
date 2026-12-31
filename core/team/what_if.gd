@@ -45,6 +45,9 @@ static func loan(w: TeamWorld, team: Dictionary) -> Dictionary:
 	var terms := MoneyRules.loan_terms(w, team)
 	var after := money(w, team, {"cost": -terms.amount})
 	var repaid := mini(terms.owed, terms.weekly * maxi(0, w.season_weeks() - w.week()))
+	if DepartmentRules.stopped(team) and team.money + terms.amount > 0:
+		# Out of debt, the departments start work again and have to be paid.
+		repaid += _weeks_of(w, team.budget) * maxi(0, w.season_weeks() - w.week())
 	for key: String in ["low", "expected", "high"]:
 		after[key] -= repaid
 	after.merge(terms)

@@ -23,10 +23,14 @@ static func new_offers(w: TeamWorld, team: Dictionary) -> void:
 	team.sponsor_offers = []
 	for slot: String in TeamBalance.SPONSOR_SLOTS:
 		team.sponsors[slot] = {}
-		var pot: float = TeamBalance.money(TeamBalance.SPONSOR_POT, team.tier) * SLOT_SHARE[slot]
-		pot *= 0.75 + team.popularity / 200.0
-		for kind: String in ["safe", "bold", "bold"]:
-			team.sponsor_offers.append(_offer(w, team, slot, kind, pot * w.rng.randf_range(0.92, 1.08)))
+		add_offers(w, team, slot)
+
+
+static func add_offers(w: TeamWorld, team: Dictionary, slot: String) -> void:
+	var pot: float = TeamBalance.money(TeamBalance.SPONSOR_POT, team.tier) * SLOT_SHARE[slot]
+	pot *= 0.75 + team.popularity / 200.0
+	for kind: String in ["safe", "bold", "bold"]:
+		team.sponsor_offers.append(_offer(w, team, slot, kind, pot * w.rng.randf_range(0.92, 1.08)))
 
 
 static func _offer(w: TeamWorld, team: Dictionary, slot: String, kind: String, pot: float) -> Dictionary:
@@ -99,7 +103,10 @@ static func goals(team: Dictionary) -> Array:
 
 
 ## Goals are set around where the team ought to finish, and no two sponsors ask for the same kind.
+## A steady deal from an old save has no bonus to pay, so it asks for nothing: {}.
 static func _new_goal(w: TeamWorld, team: Dictionary, deal: Dictionary) -> Dictionary:
+	if deal.bonus <= 0:
+		return {}
 	var used: Array = team.sponsors.values().filter(func(d: Dictionary) -> bool: return not d.is_empty() and d.id != deal.id) \
 		.map(func(d: Dictionary) -> String: return d.goal.get("kind", ""))
 	var kinds: Array = GOAL_KINDS.filter(func(k: String) -> bool: return k not in used)

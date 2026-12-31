@@ -199,6 +199,15 @@ func test_an_invitation_can_be_turned_down_and_accepted_again() -> void:
 	check_equal(app.game.session.career.player_series(), "foundry_cup")
 
 
+func test_a_notice_does_not_hide_the_season_end() -> void:
+	app.game.start_career("copper_finch")
+	app.game.session.career.phase = Career.TEAM_LOST
+	app.game.notices.assign(["Something about your save"])
+	app.go("menu")
+	app.screen.act("continue_career")
+	check_equal(app.current, "job_offers")
+
+
 func test_games_saved_by_older_versions_work_on_every_screen() -> void:
 	const OLD := "res://tests/career/saves"
 	for file in DirAccess.get_files_at(OLD):

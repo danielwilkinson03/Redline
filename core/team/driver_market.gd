@@ -249,6 +249,7 @@ static func join(_w: TeamWorld, team: Dictionary, car_index: int, d: Dictionary,
 
 ## Leave whatever team they are on. A deal already signed for next season still stands.
 static func vacate(w: TeamWorld, d: Dictionary) -> void:
+	Dilemmas.driver_gone(w, d.id)
 	if d.team_id != "":
 		for car: Dictionary in w.team(d.team_id).cars:
 			if car.driver_id == d.id:
