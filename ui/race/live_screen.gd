@@ -25,6 +25,7 @@ var _weather_icon: TextureRect
 var _panels := {}
 var _table: TimingTable
 var _foot: Control
+var _radio_title: Label
 var _radio_words: Label
 var _radio_id := ""
 var _whole: Tap
@@ -319,13 +320,14 @@ func _over_the_view() -> void:
 	_foot.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var titles := Ui.panel(TimingTable.heading(columns()), Color(Look.DEEP, 0.86), 0, 4)
 	_table = TimingTable.make(columns(), ROWS)
+	_radio_title = Ui.text("Team radio", "head", Look.MUTED, false)
 	_radio_words = Ui.text("", "strong")
 	_radio_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# Always room for two lines, so nothing jumps when a message comes.
 	_radio_words.custom_minimum_size.y = Look.size("strong") * 2.5
 	_radio_words.max_lines_visible = 2
 	_radio_words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var radio := Ui.panel(Ui.row([Ui.icon("radio", 72), _radio_words], 28), Color(Look.DEEP, 0.92), 32, 12)
+	var radio := Ui.panel(Ui.row([Ui.icon("radio", 72), Ui.col([_radio_title, _radio_words], 0)], 28), Color(Look.DEEP, 0.92), 32, 12)
 	_foot.add_child(Ui.col([titles, _table, radio], 4))
 	_view.add_child(_foot)
 
@@ -389,7 +391,7 @@ func _update() -> void:
 	_table.put(state.cars.slice(from, from + ROWS).map(_row))
 	if is_instance_valid(_timings):
 		_timings.put(state.cars.map(_row))
-	_bar.put(data.get("paused", false), int(data.get("speed", 1)))
+	_bar.put(data.get("paused", false), int(data.get("speed", 1)), data.cars[car].name)
 	_paused_by_hand = _paused_by_hand and data.get("paused", false)
 	_paused_card.visible = _paused_by_hand and not _over
 	_lights.put(int(data.get("lights", -1)))
@@ -427,8 +429,11 @@ func _update_radio() -> void:
 	_radio_id = id
 	if radio == null:
 		# The last message stays readable until the next one.
-		_radio_words.add_theme_color_override("font_color", Look.MUTED)
+		for l: Label in [_radio_title, _radio_words]:
+			l.add_theme_color_override("font_color", Look.MUTED)
 		return
+	_radio_title.text = radio.get("title", "Team radio")
+	_radio_title.add_theme_color_override("font_color", Look.LIMIT if radio.get("bad", false) else Look.lit(Look.accent))
 	_radio_words.text = radio.text
 	_radio_words.add_theme_color_override("font_color", Look.LIMIT if radio.get("bad", false) else Look.CREAM)
 	if not radio.get("quiet", false):
@@ -461,6 +466,8 @@ func _update_over() -> void:
 	_over = true
 	_close_page()
 	_paused_card.visible = false
+	_radio_title.text = "Finished"
+	_radio_title.add_theme_color_override("font_color", Look.lit(Look.accent))
 	_radio_words.text = over_words()
 	_radio_words.add_theme_color_override("font_color", Look.CREAM)
 	_bar.visible = false

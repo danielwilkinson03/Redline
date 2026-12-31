@@ -11,7 +11,7 @@ var _timing: TimingTable
 var _car := ""
 
 
-## call_: as RaceCalls gives it. asking: {name, color, person, job, place, tire, tire_left}.
+## call_: as RaceCalls gives it. asking: {name, color, person, job, place, tire, tire_left, lap, sky, sky_icon}.
 func ask(over: UiScreen, call_: Dictionary, asking: Dictionary, columns: Array) -> void:
 	setup("Dilemma", over, Callable())
 	_car = call_.get("car_id", "")
@@ -25,6 +25,10 @@ func ask(over: UiScreen, call_: Dictionary, asking: Dictionary, columns: Array) 
 	if call_.get("trust", "") != "":
 		said.add_child(Ui.text(call_.trust, "body", Look.MUTED))
 	body.add_child(Ui.pad(Ui.panel(Ui.row([face, said], 32), Look.PANEL, 32, 32), 32, 8, 32))
+	var lap := Ui.text(asking.lap, "strong", Look.CREAM, false)
+	var sky := Ui.text(asking.sky, "body")
+	sky.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	body.add_child(Ui.pad(Ui.panel(Ui.row([lap, sky, Ui.icon(asking.sky_icon, 60)], 20), Look.PANEL, 32, 14), 32, 0, 32))
 	var answers := Ui.col([], 24)
 	for o: Dictionary in call_.options:
 		answers.add_child(_answer(o))

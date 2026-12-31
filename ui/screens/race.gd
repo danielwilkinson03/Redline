@@ -145,7 +145,8 @@ func _ask(call_: Dictionary) -> void:
 	_question.add_child(_dilemma)
 	_dilemma.ask(self, call_, {"color": who.color, "person": helper.get("id", "engineer") if engineer else who.get("person", who.name),
 		"job": "staff" if engineer else "driver", "place": Look.ordinal(int(s.get("position", 1))),
-		"tire": s.get("tire", "steady"), "tire_left": 1.0 - s.get("tire_wear", 0.0)}, columns())
+		"tire": s.get("tire", "steady"), "tire_left": 1.0 - s.get("tire_wear", 0.0),
+		"lap": plate_words(), "sky": data.weather.words, "sky_icon": data.weather.icon}, columns())
 	_dilemma.answered.connect(func(option: String) -> void: act("call", {"id": call_.id, "option": option, "car_id": id}))
 
 

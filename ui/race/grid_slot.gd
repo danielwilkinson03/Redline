@@ -12,7 +12,7 @@ var _on_right := false
 var _mine := false
 
 
-## car: {pos, name, person, team, color, gap, tire, mine}
+## car: {pos, name, person, team, color, gap, tire, mine, standing: championship place, or 0 before anyone has scored}
 static func make(car: Dictionary) -> GridSlot:
 	var s := GridSlot.new()
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -27,6 +27,7 @@ static func make(car: Dictionary) -> GridSlot:
 
 func _build(car: Dictionary) -> void:
 	var ink := Look.ink_on(_color) if _mine else Look.CREAM
+	var quiet := ink if _mine else Look.MUTED
 	var place := Ui.text(Look.ordinal(int(car.pos)), "title", ink, false)
 	var gap := Ui.text(car.get("gap", ""), "num", ink)
 	gap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -34,7 +35,9 @@ func _build(car: Dictionary) -> void:
 	gap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var words := Ui.col([Ui.row([place, gap], 20),
 		DriverPanel._line(car.name, "strong", ink, HORIZONTAL_ALIGNMENT_LEFT),
-		DriverPanel._line(car.get("team", ""), "small", ink if _mine else Look.MUTED, HORIZONTAL_ALIGNMENT_LEFT)], 0)
+		DriverPanel._line(car.get("team", ""), "small", quiet, HORIZONTAL_ALIGNMENT_LEFT)], 0)
+	if int(car.get("standing", 0)) > 0:
+		words.add_child(DriverPanel._line("%s in championship" % Look.ordinal(int(car.standing)), "small", quiet, HORIZONTAL_ALIGNMENT_LEFT))
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var inside := Ui.panel(Ui.row([Portrait.make(car.get("person", car.name), _color, 168), words], 28), _color if _mine else Look.PANEL, 28, 24)
 	inside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

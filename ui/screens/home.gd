@@ -32,7 +32,8 @@ func _tiles(tiles: Array) -> Control:
 		if t.has("value"):
 			var value := Ui.text(t.value, "body")
 			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			inside = Ui.col([title, value], 0)
+			# A darker band behind the figure, so it reads apart from the button's name.
+			inside = Ui.col([title, Ui.panel(value, Look.ACTION_PRESSED, 8, 2)], 6)
 		elif t.get("count", 0) > 0:
 			var accent := Look.lit(Look.col(data.color))
 			var count := PanelContainer.new()
