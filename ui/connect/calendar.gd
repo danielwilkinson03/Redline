@@ -9,7 +9,7 @@ func get_data() -> Dictionary:
 		var track: Dictionary = app.game.track(race.track_id)
 		var line := {
 			"name": track.get("name", ""), "points": track.get("points", []), "state": "later",
-			"note": "Round %d, week %d. %s" % [race.round, race.week, track.get("strategy", {}).get("title", "")],
+			"note": "Round %d, week %d" % [race.round, race.week], "tip": track.get("strategy", {}).get("title", ""), "race_id": race.race_id,
 		}
 		if race.has("order"):
 			line.state = "done"
@@ -22,14 +22,14 @@ func get_data() -> Dictionary:
 	for planned: Dictionary in career.planned_events():
 		rounds.append(_event(career, planned))
 	rounds.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.week < b.week)
-	return {"title": app.game.series_name(), "rounds": rounds, "rules": _rules(career)}
+	return {"title": "Calendar", "subtitle": "%s, season %d, week %d" % [app.game.series_name(), career.season, career.week], "rounds": rounds, "rules": _rules(career)}
 
 
 func _event(career: Career, planned: Dictionary) -> Dictionary:
 	var event := SpecialEvents.find(planned.id)
 	var track: Dictionary = app.game.track(planned.track_id)
 	var line := {"name": event.title, "points": track.get("points", []), "state": "done" if planned.week < career.week else "later",
-		"note": "Optional event, week %d, at %s. %s" % [planned.week, track.get("name", ""), event.twist],
+		"note": "Optional event, week %d, at %s" % [planned.week, track.get("name", "")], "tip": event.twist,
 		"week": planned.week, "event": true, "open": career.open_event().get("race_id", "") == planned.race_id}
 	for past: Dictionary in career.event_log:
 		if past.race_id == planned.race_id:

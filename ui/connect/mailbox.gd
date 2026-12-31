@@ -1,6 +1,7 @@
 class_name Mailbox
-## Everything waiting for the player: notices, news, and jobs that need an answer.
-## Each is {id, title, text, options}. No options means it only needs reading.
+## Everything in the player's mail: questions, notices, jobs, and letters from the career.
+## Each is {id, part, from, title, text, options, kind?, face?, when?}, where part is "asks" for what
+## needs an answer or an OK, "new" for unread letters and "old" for the rest.
 
 ## Where each kind of thing to do is dealt with: [screen, title, button].
 const TO_DO := {
@@ -14,46 +15,77 @@ const TO_DO := {
 }
 
 const NOTICE := "notice "
+## How many letters already read are still shown.
+const OLD_SHOWN := 12
 
 ## To-do items put off this week, kept while the game is open.
 static var _later := {}
 
 
-static func items(game: UiGame) -> Array:
+## fresh: ids of letters to call new even though they have been marked as read.
+static func items(game: UiGame, fresh: Array = []) -> Array:
+	var found := _asks(game)
+	var old := []
+	for letter: Dictionary in game.session.career.mail:
+		var is_new: bool = not letter.read or letter.id in fresh
+		(found if is_new else old).append({"id": str(int(letter.id)), "part": "new" if is_new else "old", "from": letter.from, "title": letter.title,
+			"text": letter.text, "when": "season %d, week %d" % [letter.season, letter.week], "options": []})
+	return found + old.slice(0, OLD_SHOWN)
+
+
+## How many things the hub should say are waiting.
+static func waiting(game: UiGame) -> int:
+	return _asks(game).size() + game.session.career.unread_mail()
+
+
+static func _asks(game: UiGame) -> Array:
 	var career: Career = game.session.career
 	var team: TeamWorld = game.session.team
-	var letters := []
+	var asks := []
 	for notice: String in game.notices:
-		letters.append({"id": NOTICE + notice, "title": "Saved game", "text": notice, "options": []})
+		asks.append({"id": NOTICE + notice, "from": "Redline", "title": "Saved game", "text": notice, "options": []})
 	var asked := team.dilemma()
 	if not asked.is_empty():
-		letters.append({"id": "dilemma", "title": asked.title, "text": "%s: \"%s\"" % [asked.from, asked.text],
+		asks.append({"id": "dilemma", "title": asked.title, "from": asked.from, "text": "\"%s\"" % asked.text,
 			"options": range(asked.answers.size()).map(func(i: int) -> Dictionary:
 				return {"id": str(i), "title": asked.answers[i].text, "note": asked.answers[i].note})})
-	if not career.news.is_empty():
-		var lines: Array = game.latest_news().map(func(n: Dictionary) -> String: return n.text)
-		letters.append({"id": "news", "title": "News", "text": "\n".join(lines), "options": []})
+		asks[-1].merge(_who_asks(team, career.player_team_id, asked))
 	var offer := career.open_event()
 	if not offer.is_empty() and _later.get(offer.race_id) != _this_week(career):
 		var event := SpecialEvents.find(offer.id)
-		letters.append({"id": offer.race_id, "title": "Special event: %s" % event.title,
+		asks.append({"id": offer.race_id, "from": "Race control", "title": "Special event: %s" % event.title,
 			"text": "%s, at %s. This week only, and yours to take or leave." % [event.twist, game.track(offer.track_id).get("name", "")],
 			"options": [{"id": "event", "title": "See the event"}, {"id": "later", "title": "Not now"}]})
 	for job: Dictionary in team.to_do(career.player_team_id):
 		# One letter covers every empty sponsor space, since they all lead to the same screen.
 		var id := "sponsor" if job.type == "sponsor" else "%s %s" % [job.type, job.id]
-		if _later.get(id) == _this_week(career) or letters.any(func(l: Dictionary) -> bool: return l.id == id):
+		if _later.get(id) == _this_week(career) or asks.any(func(l: Dictionary) -> bool: return l.id == id):
 			continue
 		var how: Array = TO_DO.get(job.type, ["staff", "To do", "Have a look"])
-		letters.append({"id": id, "title": how[1], "text": job.text,
+		asks.append({"id": id, "from": "Team office", "title": how[1], "text": job.text,
 			"options": [{"id": how[0], "title": how[2]}, {"id": "later", "title": "Not now"}]})
-	return letters
+	for ask: Dictionary in asks:
+		ask.part = "asks"
+	return asks
+
+
+## The face to show beside a question.
+static func _who_asks(team: TeamWorld, team_id: String, asked: Dictionary) -> Dictionary:
+	match asked.who:
+		"driver":
+			return {"kind": "driver", "face": asked.get("driver_id", "")}
+		"fans":
+			return {"kind": "fan"}
+		"press":
+			return {"kind": "press"}
+	return {"kind": "staff", "face": team.staff_in(team_id, asked.who).get("id", "")}
 
 
 ## True when there is something the player should not miss: news that concerns their own
-## team, or an invitation that lasts only this week.
+## team, a question, or an invitation that lasts only this week.
 static func has_news(game: UiGame) -> bool:
-	return not game.notices.is_empty() or not game.session.team.dilemma().is_empty() or not game.session.career.open_event().is_empty() or game.session.career.news.any(func(n: Dictionary) -> bool: return n.team_id in ["", game.team_id()])
+	return not game.notices.is_empty() or not game.session.team.dilemma().is_empty() or not game.session.career.open_event().is_empty() \
+		or game.session.career.mail.any(func(l: Dictionary) -> bool: return not l.read and l.from != CareerMail.PADDOCK_FROM)
 
 
 ## Returns why the answer could not be taken, or "".
@@ -67,9 +99,6 @@ static func answer(game: UiGame, id: String, option: String) -> String:
 		game.save()
 	elif id.begins_with(NOTICE):
 		game.notices.erase(id.trim_prefix(NOTICE))
-	elif id == "news":
-		game.news_read()
-		game.save()
 	elif option == "later":
 		_later[id] = _this_week(game.session.career)
 	return ""

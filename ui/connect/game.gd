@@ -4,12 +4,6 @@ extends UiGame
 const SLOT := "career"
 ## Holds a new career until the one it replaces is gone.
 const NEXT_SLOT := "career_next"
-const NEWS_AT_ONCE := 6
-## How many unread stories about rivals are kept.
-const RIVAL_NEWS_KEPT := 9
-## News that the season end, job offers, mail and money screens already tell.
-const TOLD_ELSEWHERE: Array[String] = ["season_over", "season_started", "team_lost", "team_taken_over", "final_prize",
-	"dilemma", "dilemma_settled", "month_end"]
 const NOTICES := {
 	"older_save_used": "The newest save could not be read, so your career carries on from the one before it.",
 	"damaged_save_found": "One of your recent saves was damaged. The last few moments may be missing.",
@@ -27,8 +21,6 @@ static var fixed_seed := -1
 
 ## Things to tell the player once: how a save was recovered, or that saving failed.
 var notices: Array[String] = []
-## News the player has had in front of them, which the next week clears away.
-var news_shown: Array = []
 ## Why the saved career would not open, or "".
 var problem := ""
 
@@ -90,8 +82,15 @@ func draft() -> TeamWorld:
 ## Starts a career with one of the draft's teams, in place of any other, so ask first.
 ## The old career is only erased once the new one is safely written. Returns false, with the
 ## reason in `problem`, if it could not be started.
-func start_career(new_team_id: String) -> bool:
+## own: a team the player made up, as OwnTeam describes, to start with instead.
+func start_career(new_team_id: String, own := {}) -> bool:
 	var team := draft()
+	if not own.is_empty():
+		var made := team.found_team(own)
+		if not made.ok:
+			problem = made.reason
+			return false
+		new_team_id = made.team_id
 	_draft = null
 	var career := Career.create(_draft_seed, new_team_id, world().tracks, team)
 	_store.erase(NEXT_SLOT)
@@ -227,59 +226,63 @@ func series_name() -> String:
 	return SeasonFormat.SERIES_NAMES[session.career.player_series()]
 
 
-func news(events: Array) -> void:
-	var career := session.career
-	var my_drivers: Array = session.team.team_drivers(team_id()).map(func(d: Dictionary) -> String: return d.id)
-	for e: Dictionary in events:
-		var about_team: String = e.get("team_id", "")
-		# One of the player's drivers signing elsewhere is the player's news.
-		if e.get("data", {}).get("driver_id", "") in my_drivers:
-			about_team = team_id()
-		# A signing in another series is no news here.
-		var near: bool = about_team == "" or career.series_of.get(about_team, "") == career.player_series()
-		if near and e.get("text", "") != "" and not e.type in TOLD_ELSEWHERE:
-			career.news.append({"type": e.type, "team_id": about_team, "text": e.text})
-
-
-## The news to show now, the player's own first. The rest waits its turn.
-func latest_news() -> Array:
-	var all := session.career.news
-	var own := all.filter(func(n: Dictionary) -> bool: return n.team_id in ["", team_id()])
-	return (own + all.filter(func(n: Dictionary) -> bool: return not n in own)).slice(0, NEWS_AT_ONCE)
-
-
-## Rivals' news nobody opened does not pile up for ever. The player's own is always kept.
-func _drop_old_news() -> void:
-	var news_now: Array = session.career.news
-	var rivals := news_now.filter(func(n: Dictionary) -> bool: return not n.team_id in ["", team_id()])
-	for item: Dictionary in rivals.slice(0, maxi(0, rivals.size() - RIVAL_NEWS_KEPT)):
-		news_now.erase(item)
-
-
-func news_read() -> void:
-	for item: Dictionary in latest_news():
-		session.career.news.erase(item)
+## How a team's badge is drawn: the one its player chose, or the one it has always had.
+func badge(id: String) -> Dictionary:
+	return session.team.team(id).get("badge", TeamBadge.look_for(id))
 
 
 # --- Moving on ---
 
 func next_week() -> void:
-	for item: Dictionary in news_shown:
-		session.career.news.erase(item)
-	news_shown = []
-	_drop_old_news()
-	news(session.career.advance_week(session.team))
+	session.career.advance_week(session.team)
+	save()
+
+
+## last_race is {result, setup, event, tier, points: {driver_id: points}, earned: {category: money},
+## goals: [{sponsor, text, pay, met}], popularity: [before, after]}.
+func finish_race() -> void:
+	if session.live == null or not session.live.is_finished():
+		return
+	var career := session.career
+	var mine: Dictionary = session.team.team(team_id())
+	var before: Dictionary = mine.ledger.duplicate()
+	var liked: float = mine.popularity
+	var goals: Array = session.team.race_goals(team_id())
+	var setup: Dictionary = session.live.setup
+	var series := career.player_series()
+	var last_letter: int = career.mail[0].id if not career.mail.is_empty() else 0
+	var done := session.finish_live()
+	var earned := {}
+	for source: String in mine.ledger:
+		var change := int(mine.ledger[source]) - int(before.get(source, 0))
+		if change != 0:
+			earned[source] = change
+	var points := {}
+	for race: Dictionary in career.calendar[series]:
+		if race.race_id == setup.race_id:
+			for row: Dictionary in race.get("order", []):
+				points[row.driver_id] = int(row.points)
+	var met: Array = done.events.filter(func(e: Dictionary) -> bool: return e.type == "sponsor_bonus") \
+		.map(func(e: Dictionary) -> String: return e.data.get("slot", ""))
+	last_race = {"result": done.result, "setup": setup, "earned": earned, "points": points,
+		"event": setup.get("event", ""), "tier": SeasonFormat.tier(series), "popularity": [liked, mine.popularity],
+		# Sponsors set no goals for a special event.
+		"goals": [] if setup.has("event") else goals.map(func(goal: Dictionary) -> Dictionary:
+			return goal.merged({"met": goal.slot in met}))}
+	# The results tell the player about these, so they need no opening later.
+	for letter: Dictionary in career.mail:
+		if int(letter.id) > last_letter and letter.type == "sponsor_bonus":
+			career.read_mail(int(letter.id))
 	save()
 
 
 func next_season() -> void:
-	news(session.career.start_next_season(session.team))
+	session.career.start_next_season(session.team)
 	save()
 
 
 func take_over(new_team_id: String) -> void:
-	news_read()
-	news(session.career.take_over(new_team_id, session.team))
+	session.career.take_over(new_team_id, session.team)
 	save()
 
 

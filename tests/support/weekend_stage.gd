@@ -1,7 +1,9 @@
 extends Control
 ## Shows a real race weekend, stopped at one moment, for a picture.
 
-@export_enum("prep", "practice", "cars", "plan", "qualifying", "grid", "race", "call", "driver", "debrief", "what_if", "replay", "compare") var moment := "prep"
+@export_enum("prep", "practice", "cars", "plan", "qualifying", "grid", "race", "call", "driver", "results", "debrief", "what_if", "replay", "compare") var moment := "prep"
+## Which page of the results to show, from 0.
+@export var page := 0
 ## Which made-up career to use, so a picture can be of a race worth seeing.
 @export var career_seed := 5
 ## Race seconds to run before the picture.
@@ -49,6 +51,12 @@ func _ready() -> void:
 			break
 	if moment in ["what_if", "replay", "compare"]:
 		_replay(game)
+		return
+	if moment == "results":
+		_app.screen.act("race_done")
+		_app.go("results")
+		_app.screen.set("_page", page)
+		_app.refresh()
 		return
 	if moment == "debrief":
 		_app.screen.act("race_done")

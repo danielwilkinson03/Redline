@@ -6,7 +6,7 @@ extends RefCounted
 var app: UiApp
 ## The open career, or null. session.career and session.team hold its rules.
 var session: GameSession
-## The race that has just finished, for the debrief: {result, events}.
+## The race that has just finished, for the results and the debrief. See finish_race().
 var last_race := {}
 
 
@@ -32,8 +32,8 @@ func finish_saving() -> void:
 	pass
 
 
-## Adds events from the rules to the news on the home screen.
-func news(_events: Array) -> void:
+## Scores the live race once it is over, and keeps what the results need in last_race.
+func finish_race() -> void:
 	pass
 
 
@@ -60,3 +60,8 @@ func color() -> Color:
 ## What the team is likely to gain or lose in a month, on average, until the season ends.
 func money_a_month() -> int:
 	return 0
+
+
+## How a team's badge is drawn: {shape, mark}.
+func badge(id: String) -> Dictionary:
+	return TeamBadge.look_for(id)

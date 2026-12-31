@@ -15,8 +15,8 @@ const PACES := [
 
 var car := ""
 ## The button once the race is over, and the screen it opens.
-var done_words := "See what decided it"
-var done_screen := "debrief"
+var done_words := "See the result"
+var done_screen := "results"
 
 var _view: Control
 var _map: TrackMap

@@ -3,7 +3,7 @@ extends TestCase
 ## and survives every button being pressed.
 
 const PHONE := Vector2(1280, 2856)
-const VARIANTS := {"drivers": ["get_data", "get_talks"], "young": ["get_data", "get_none"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"]}
+const VARIANTS := {"drivers": ["get_data", "get_talks"], "young": ["get_data", "get_none"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"], "round": ["get_data", "get_result"]}
 
 var _frame: SubViewport
 
@@ -139,8 +139,8 @@ func test_leaving_a_race_needs_a_choice() -> void:
 	over.state.phase = "finished"
 	s.show_data(over)
 	await tree.process_frame
-	_press(s, "See what decided it")
-	check_equal(sent[-1], ["go", {"screen": "debrief"}])
+	_press(s, "See the result")
+	check_equal(sent[-1], ["go", {"screen": "results"}])
 
 
 func test_back_closes_a_sheet_before_leaving_a_finished_race() -> void:
@@ -187,7 +187,7 @@ func test_paying_twice_is_not_possible() -> void:
 
 func test_mail_can_be_read_and_answered() -> void:
 	var s := await _open("mail", "get_data")
-	var plain: Dictionary = s.data.items.filter(func(i: Dictionary) -> bool: return i.options.is_empty())[0]
+	var plain: Dictionary = s.data.items.filter(func(i: Dictionary) -> bool: return i.part == "asks" and i.options.is_empty())[0]
 	var asks: Dictionary = s.data.items.filter(func(i: Dictionary) -> bool: return not i.options.is_empty())[0]
 	var sent := []
 	s.action.connect(func(n: String, p: Dictionary) -> void: sent.append([n, p]))
@@ -219,14 +219,16 @@ func test_standings_before_the_first_race() -> void:
 	check(_controls(s).any(func(c: Control) -> bool: return c is Label and c.text == d.season.headline), "the headline is missing")
 
 
-func test_back_from_the_debrief_goes_home() -> void:
+func test_back_from_the_debrief_goes_to_the_results_then_home() -> void:
 	var app := UiApp.new()
 	_frame.add_child(app)
 	await tree.process_frame
-	for id: String in ["home", "race", "debrief"]:
+	for id: String in ["home", "race", "results", "debrief"]:
 		app.go(id)
 	app.back()
-	check_equal(app.current, "home")
+	check_equal(app.current, "results")
+	app.back()
+	check_equal(app.current, "home", "back must not reopen the race")
 	app.queue_free()
 
 
@@ -247,7 +249,7 @@ func test_very_long_names_still_fit() -> void:
 
 func test_empty_lists_do_not_break() -> void:
 	for change: Array in [["mail", "items"], ["drivers", "drivers"], ["drivers", "market"], ["car", "departments"],
-			["staff", "staff"], ["base", "buildings"], ["sponsors", "offers"], ["sponsors", "deals"], ["calendar", "rounds"], ["debrief", "moments"], ["debrief", "learned"]]:
+			["staff", "staff"], ["base", "buildings"], ["sponsors", "offers"], ["sponsors", "deals"], ["calendar", "rounds"], ["debrief", "moments"], ["debrief", "learned"], ["results", "order"], ["results", "podium"], ["round", "goals"], ["popularity", "posts"], ["history", "seasons"], ["history", "events"]]:
 		var d := _sample(change[0], "get_data")
 		d[change[1]] = [] if d[change[1]] is Array else ""
 		var s := UiApp.new_screen(change[0])
@@ -406,3 +408,47 @@ func _controls(n: Node) -> Array[Control]:
 			out.append(c)
 			out.append_array(_controls(c))
 	return out
+
+
+func test_the_results_lead_from_the_order_to_both_tables_and_the_money() -> void:
+	var s := await _open("results", "get_data")
+	var sent := []
+	s.action.connect(func(n: String, _p: Dictionary) -> void: sent.append(n))
+	var shown := []
+	for i in 4:
+		shown.append(_controls(s).filter(func(c: Control) -> bool: return c is Label).map(func(l: Label) -> String: return l.text))
+		check_equal(sent, [], "left early")
+		_press(s, "Continue")
+		await tree.process_frame
+	check("A. Kinvara" in shown[0] and "Out" in shown[0], "not the whole order")
+	check("Drivers' championship" in shown[1] and "Teams' championship" in shown[2], "a table is missing")
+	check("Voltane Batteries" in shown[3] and "Missed" in shown[3], "no sponsor pay")
+	check_equal(sent, ["results_done", "go"])
+
+
+func test_a_new_team_is_checked_before_moving_on() -> void:
+	var s := await _open("new_career", "get_data")
+	var sent := []
+	s.action.connect(func(n: String, p: Dictionary) -> void:
+		sent.append([n, p])
+		if n == "check_team" and p.name == "":
+			s.problem = "The team needs a name.")
+	_press(s, "Colors and badge")
+	await tree.process_frame
+	check_equal(s._step, "name")
+	check(_controls(s).any(func(c: Control) -> bool: return c is Label and c.text == "The team needs a name."), "no reason given")
+	_press(s, "Suggest a name")
+	await tree.process_frame
+	_press(s, "Colors and badge")
+	await tree.process_frame
+	for button: String in ["Teal", "Hexagon", "Star"]:
+		_press(s, button)
+		await tree.process_frame
+	_press(s, "Championship")
+	await tree.process_frame
+	_press(s, "Start your career")
+	await tree.process_frame
+	_press(s, "Erase it and start")
+	var spec: Dictionary = sent[-1][1].spec
+	check_equal([sent[-1][0], spec.name, spec.badge, spec.colors.primary], ["start_own_team", "Red Kite Racing", {"shape": "hexagon", "mark": "star"}, "#23b5ae"])
+	check(s.handle_back() and s.handle_back(), "back left the page")

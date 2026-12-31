@@ -12,7 +12,7 @@ func build() -> void:
 	_root.add_child(bar)
 	_root.add_child(Ui.space(40))
 	fixed(_tiles(data.top))
-	var wheel := HubWheel.make(data.areas, TeamBadge.look_for(data.team_id), Look.col(data.color))
+	var wheel := HubWheel.make(data.areas, data.badge, Look.col(data.color))
 	wheel.picked.connect(go)
 	_root.add_child(wheel)
 	fixed(_tiles(data.bottom), 0, 32)

@@ -6,4 +6,5 @@
 script = ExtResource("1")
 screen = "new_career"
 weeks = 0
+setup = {"_step": "teams"}
 press = "Copper Finch"
