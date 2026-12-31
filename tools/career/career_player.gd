@@ -21,20 +21,21 @@ const FAST_STEP_S := 2.0
 ##   answers        advice, stay, or random
 ##   pace           steady, fuel (attack with spare fuel), or attack
 ##   crew           careful or quick
+##   events         chance of entering a special event when one is open
 const KINDS := {
 	"average": {
 		"attention": 0.75, "sponsors": "mixed", "budget": 1.4, "split": "weighted", "dilemmas": "random",
 		"reserve": 0.5, "loan": "need", "buildings": ["design_studio", "wind_tunnel", "factory", "simulator", "academy"], "build_at": 1.3,
 		"drivers": "renew", "staff": "value", "setup": "ideal", "qualifying": "late", "practice": "all",
-		"answers": "advice", "slips": 0.25, "pace": "steady", "crew": "careful",
+		"answers": "advice", "slips": 0.25, "pace": "steady", "crew": "careful", "events": 0.5,
 	},
 	"careful": {
 		"attention": 1.0, "sponsors": "safe", "budget": 1.2, "dilemmas": "fans", "reserve": 1.0, "build_at": 1.5,
-		"drivers": "value", "qualifying": "sky", "practice": "tires", "slips": 0.05, "pace": "fuel",
+		"drivers": "value", "qualifying": "sky", "practice": "tires", "slips": 0.05, "pace": "fuel", "events": 1.0,
 	},
 	"reckless": {
 		"attention": 1.0, "sponsors": "bold", "budget": 2.5, "split": "even", "dilemmas": "first", "reserve": -1.0,
-		"loan": "always", "build_at": 1.0, "drivers": "stars", "answers": "advice", "slips": 0.4, "pace": "attack", "crew": "quick",
+		"loan": "always", "build_at": 1.0, "drivers": "stars", "answers": "advice", "slips": 0.4, "pace": "attack", "crew": "quick", "events": 1.0,
 	},
 	"beginner": {
 		"attention": 0.4, "sponsors": "random", "budget": 0.8, "split": "random", "dilemmas": "random",
@@ -82,6 +83,10 @@ func step() -> void:
 	var career := session.career
 	match career.phase:
 		Career.MANAGE:
+			if not quick and not career.open_event().is_empty() and luck.randf() < policy["events"]:
+				career.enter_event(session.team)
+				if career.phase == Career.RACE:
+					return
 			_hear(career.advance_week(session.team))
 			if career.phase != Career.TEAM_LOST and luck.randf() < policy["attention"]:
 				_manage()
@@ -108,7 +113,7 @@ func _mine() -> Dictionary:
 
 func _open_season() -> void:
 	var team := session.team as TeamWorld
-	_season = {"places": [], "grids": [], "expected": [], "lost_teams": 0, "warnings": 0, "low": _mine()["money"],
+	_season = {"places": [], "grids": [], "expected": [], "lost_teams": 0, "warnings": 0, "goals": {}, "low": _mine()["money"],
 		"start_money": _mine()["money"], "start_rank": team.strength_rank(session.career.player_team_id)}
 
 
@@ -123,12 +128,17 @@ func _close_season() -> void:
 		"start_money": _season["start_money"], "start_rank": _season["start_rank"],
 		"finish": average.call(_season["places"]), "grid": average.call(_season["grids"]), "expected": average.call(_season["expected"]),
 		"lost_teams": _season["lost_teams"], "warnings": _season["warnings"], "ledger": mine["last_ledger"].duplicate(),
-		"base": mine["base"].duplicate(),
+		"base": mine["base"].duplicate(), "goals": _season["goals"].duplicate(true),
 	})
 
 
-func _hear(events: Array) -> void:
+## `goals` maps a sponsor's place on the car to how hard its goal for this race was.
+func _hear(events: Array, goals := {}) -> void:
 	for event: Dictionary in events:
+		if event["type"] in ["sponsor_bonus", "sponsor_missed"] and goals.has(event["data"].get("slot", "")):
+			var tally: Array = _season["goals"].get_or_add(goals[event["data"]["slot"]], [0, 0])
+			tally[0] += int(event["type"] == "sponsor_bonus")
+			tally[1] += 1
 		if event["type"] == "debt_warning":
 			_season["warnings"] += 1
 
@@ -286,6 +296,11 @@ func _build() -> void:
 
 func _race() -> void:
 	var career := session.career
+	var goals := {}
+	var special := SpecialEvents.find(career.event.get("id", ""))
+	if special.is_empty():
+		for goal: Dictionary in session.team.race_goals(career.player_team_id):
+			goals[goal["slot"]] = goal["difficulty"]
 	var entries: Array = session.team.race_entries(career.teams_in(career.player_series()))
 	var mine: Array = entries.filter(func(e: Dictionary) -> bool: return e["is_player"]).map(func(e: Dictionary) -> String: return e["car_id"])
 	var ranked := entries.duplicate()
@@ -297,18 +312,19 @@ func _race() -> void:
 	if quick:
 		var race := career.due_race()
 		var result := QuickRace.run(race, entries, 30, "%d %s" % [career.career_seed, race["race_id"]])
-		_hear(career.finish_race(result, session.team))
+		_hear(career.finish_race(result, session.team), goals)
 		rows = result["classification"]
 	else:
 		_prepare()
-		_qualify(mine)
+		if not special.has("grid"):
+			_qualify(mine)
 		var sim := session.start_live("race") as RaceSim
 		_watch(sim, mine)
 		var done := session.finish_live()
-		_hear(done["events"])
+		_hear(done["events"], goals)
 		rows = done["result"]["classification"]
 	for row: Dictionary in rows:
-		if row["car_id"] in mine:
+		if row["car_id"] in mine and special.is_empty():
 			_season["places"].append(int(row["position"]))
 			_season["grids"].append(int(row["grid"]))
 
