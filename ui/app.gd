@@ -7,6 +7,7 @@ const SCREENS := {
 	"menu": false,
 	"home": false,
 	"drivers": true,
+	"young": true,
 	"car": true,
 	"staff": true,
 	"base": true,
@@ -92,7 +93,7 @@ func _ready() -> void:
 		go("menu")
 
 
-## view: the part of the screen to open at, such as "academy" on the drivers screen.
+## view: the part of the screen to open at, such as "market" on the drivers screen.
 func go(id: String, view := "") -> void:
 	if not SCREENS.has(id):
 		push_error("No screen called %s" % id)

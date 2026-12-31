@@ -1,6 +1,6 @@
 class_name TeamConnector
 extends UiConnector
-## What the drivers, car and Team screens share when joined to the rules. Choices go through
+## What the team screens share when joined to the rules. Choices go through
 ## TeamWorld and are saved at once. Previews come from WhatIf and the rule files, so what the
 ## player is told and what happens are worked out by the same code.
 
@@ -66,4 +66,4 @@ static func count(n: int, thing: String) -> String:
 
 ## How many more seasons, in words. seasons_left counts the one being raced.
 static func contract_words(seasons_left: int) -> String:
-	return "ends this season" if seasons_left <= 1 else "%s after this" % count(seasons_left - 1, "season")
+	return "Ends this season" if seasons_left <= 1 else "%d more after this season" % (seasons_left - 1)

@@ -3,7 +3,7 @@ extends TestCase
 
 const ROOT := "user://test_team_screens"
 const Game := preload("res://ui/connect/game.gd")
-const SCREENS: Array[String] = ["drivers", "car", "staff", "base", "sponsors", "money"]
+const SCREENS: Array[String] = ["drivers", "young", "car", "staff", "base", "sponsors", "money"]
 const PHONE := Vector2(1280, 2856)
 
 var _frame: SubViewport
@@ -39,7 +39,7 @@ func after_each() -> void:
 
 func test_real_careers_fit_the_phone() -> void:
 	Look.text_scale = 1.12
-	var views := {"drivers": ["_view", ["team", "market", "academy"]], 
+	var views := {"drivers": ["_view", ["team", "market"]],
 		"staff": ["_role", ["", "aero", "design", "manufacturing", "race_engineer", "crew_chief"]]}
 	for team_id: String in ["copper_finch", _top_team()]:
 		app.game.session.career.player_team_id = team_id
@@ -53,8 +53,6 @@ func test_real_careers_fit_the_phone() -> void:
 				for value: String in view[1]:
 					if view[0] != "":
 						app.screen.set(view[0], value)
-					if id == "staff" and value != "":
-						app.screen._pick = app.screen.data.staff.filter(func(s: Dictionary) -> bool: return s.id == value)[0].candidates[0].id
 					app.refresh()
 					await tree.process_frame
 					await tree.process_frame
@@ -241,9 +239,9 @@ func test_a_low_offer_can_be_refused_and_talks_run_out() -> void:
 
 
 func test_the_academy() -> void:
-	check(_open("drivers").academy.could_join.is_empty(), "no academy yet")
+	check(_open("young").academy.could_join.is_empty(), "no academy yet")
 	_team().base.academy = 1
-	var young: Dictionary = _open("drivers").academy.could_join[0]
+	var young: Dictionary = _open("young").academy.could_join[0]
 	app.screen.act("join_academy", {"driver_id": young.id})
 	_check_money(young.effect, "joining the academy")
 	var a: Dictionary = app.screen.data.academy
@@ -284,16 +282,12 @@ func test_a_team_in_debt_can_still_do_what_is_free() -> void:
 ## The reason for a refusal must outlast the redraw that follows a press.
 func test_refusals_stay_on_screen() -> void:
 	_give_money()
-	for step: Array in [["base", "factory", "Expand for"], ["sponsors", _team().sponsor_offers[0].id, "Sign for"]]:
+	for step: Array in [["base", "%s Factory" % ("Expand" if BaseRules.level(_team(), "factory") > 0 else "Build"), "Expand for"], ["sponsors", "Sign " + _team().sponsor_offers[0].name, "Sign for"]]:
 		app.game.session._live = null
 		_open(step[0])
-		app.screen._pick = step[1]
-		app.refresh()
 		app.game.session._live = RefCounted.new()
-		for b: Button in app.screen.find_children("*", "Button", true, false):
-			if b.accessibility_name.begins_with(step[2]):
-				b.pressed.emit()
-				break
+		_press(step[1])
+		_press(step[2])
 		await tree.process_frame
 		await tree.process_frame
 		check(app.screen.get_children().any(func(c: Node) -> bool: return c is Sheet), "%s: no reason shown" % step[0])
@@ -356,7 +350,62 @@ func test_pressing_everything_never_breaks_the_team() -> void:
 		check_equal(_world().validate(), [], "week %d" % week)
 
 
+## A weak driver's best side is still a weak side.
+func test_summaries_compare_a_driver_with_the_series() -> void:
+	var d: Dictionary = _world().team_drivers(_team().id)[0]
+	d.age = 24
+	var shown := func(skills: Dictionary) -> String:
+		d.skills = skills
+		return _open("drivers").drivers[0].summary
+	check_equal(shown.call({"speed": 30.0, "tire_care": 12.0, "racecraft": 12.0, "wet": 12.0, "nerve": 12.0}).contains("Fast"), false)
+	check(shown.call({"speed": 12.0, "tire_care": 11.0, "racecraft": 11.0, "wet": 11.0, "nerve": 11.0}).begins_with("Below this series"), "weak at everything")
+	check(shown.call({"speed": 95.0, "tire_care": 11.0, "racecraft": 90.0, "wet": 90.0, "nerve": 90.0}).begins_with("Very "), "a star")
+	check(app.screen.data.drivers[0].summary.ends_with("hard on tires"), app.screen.data.drivers[0].summary)
+
+
+func test_talks_say_in_words_what_happens_to_the_old_deal() -> void:
+	var d: Dictionary = _world().team_drivers(_team().id)[0]
+	d.contract.seasons_left = 2
+	d.next = {}
+	_open("drivers")
+	app.screen.act("open_talks", {"driver_id": d.id, "start": "next"})
+	check_equal(app.screen.data.talks.old_deal, "This replaces the 1 season left in the old deal after this one.")
+	check(not app.screen.data.talks.changes.any(func(c: Array) -> bool: return c[2] == "replaced"), "a sentence, not a number")
+
+
+func test_a_young_driver_can_be_offered_a_race_seat() -> void:
+	_give_money()
+	_team().base.academy = 1
+	app.screen.act("join_academy", {"driver_id": _open("young").academy.could_join[0].id})
+	var id: String = app.screen.data.academy.drivers[0].id
+	_press("Race seat")
+	check_equal(app.screen.data.talks.driver.id, id)
+	check(app.screen.handle_back(), "back leaves the talks")
+	check_equal([app.current, app.screen.data.talks], ["young", null])
+
+
+## Deals signed before sponsors set goals for each race.
+func test_older_sponsor_deals_read_well() -> void:
+	app.screen.act("sign_sponsor", {"id": _open("sponsors").offers[0].id})
+	var deal: Dictionary = _team().sponsors[app.screen.data.deals[0].slot]
+	check(app.screen.data.deals[0].goal != "", "a new deal has a goal")
+	deal.target = {"kind": "season_position", "place": 4, "text": "Finish the season 4th or higher"}
+	deal.goal = {}
+	deal.bonus = 10_000
+	var races := _world().season_races(_team().series_id)
+	check_equal(_open("sponsors").deals[0].note, "Finish the season 4th or higher, and it pays %s when the season ends." % Look.money(10_000 * races))
+	await tree.process_frame
+
+
 # --- Helpers ---
+
+func _press(spoken: String) -> void:
+	for b: Button in app.screen.find_children("*", "Button", true, false):
+		if b.accessibility_name.begins_with(spoken) and not b.disabled:
+			b.pressed.emit()
+			return
+	check(false, "no button called %s" % spoken)
+
 
 func _job(staff: Dictionary, role: String) -> Dictionary:
 	return staff.staff.filter(func(s: Dictionary) -> bool: return s.id == role)[0]

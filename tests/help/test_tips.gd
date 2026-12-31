@@ -19,7 +19,7 @@ func test_the_cards_lead_through_the_first_week() -> void:
 	await _press_card("Find a sponsor")
 	check_equal([_app.current, _tip()], ["sponsors", "sponsor"])
 	while _app.screen.data.offers.size() > 0:
-		await _press(_app.screen.data.offers.filter(func(o: Dictionary) -> bool: return o.slot == _app.screen._slot)[0].name)
+		await _press("Sign " + _app.screen.data.offers[0].name)
 		await _press("Sign for this season")
 	_app.go("drivers")
 	check_equal(_tip(), "train")
