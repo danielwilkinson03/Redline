@@ -7,6 +7,7 @@
 #   see             everything readable on screen, with buttons in [brackets]
 #   tap NAME        touches the last button whose spoken name starts this way ("tap 1:NAME" the first)
 #   back            Android's back button
+#   type WORDS      types into the box on screen, replacing what is there
 #   scroll PIXELS   moves the page
 #   shot FILE       saves a picture, at an absolute path
 #   wait SECONDS    lets time pass
