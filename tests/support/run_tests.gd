@@ -11,6 +11,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# Until the first frame, nothing added to the tree is ready.
+	await process_frame
 	var filters := OS.get_cmdline_user_args()
 	# PART=2/3 runs every third test, starting with the second. tools/test.sh sets it.
 	var part := OS.get_environment("PART")

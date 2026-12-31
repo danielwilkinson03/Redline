@@ -20,8 +20,8 @@ const LOSS_NAMES: Array[String] = [
 enum Loss { TIRES, SURFACE, PACE, FUEL, TRAFFIC, MISTAKE, TROUBLE, PIT, SAFETY_CAR, SETUP }
 
 # Ratings: percent of lap time for each rating point away from 50.
-const DRIVER_PER_POINT := 0.035
-const CAR_PER_POINT := 0.055
+const DRIVER_PER_POINT := 0.055
+const CAR_PER_POINT := 0.085
 const WET_PER_POINT := 0.06
 
 # Tires.
@@ -34,7 +34,7 @@ const TIRE_LOSS_MAX := 45.0
 
 const SETUP_LOSS := 0.3  # for being one whole choice away from ideal; twice as far costs four times as much
 
-const PACE_LOSS: Array[float] = [1.35, 0.0, -1.1]
+const PACE_LOSS: Array[float] = [1.35, 0.0, -1.35]
 const PACE_WEAR: Array[float] = [0.92, 1.0, 1.09]
 const PACE_FUEL: Array[float] = [0.92, 1.0, 1.08]
 const PACE_MISTAKES: Array[float] = [0.45, 1.0, 1.9]

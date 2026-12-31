@@ -4,8 +4,8 @@ extends RefCounted
 ## strength of car and driver together that TeamWorld.race_entries() supplies.
 ## Returns the shared race_result shape. Times are 0 and the logs are empty: nothing was timed.
 
-const RACE_SPREAD := 6.0
-const GRID_SPREAD := 4.0
+const RACE_SPREAD := 4.2
+const GRID_SPREAD := 3.0
 const RETIRE_CHANCE := 0.06
 
 

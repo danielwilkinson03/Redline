@@ -193,8 +193,37 @@ func test_debt_warns_then_finishes_the_team() -> void:
 	var smaller: String = w.teams_in("low")[9].id
 	w.change_player_team(me, smaller)
 	check(not w.is_broke(smaller) and not w.is_broke(me), "both teams carry on")
-	check(w.team(smaller).money >= TeamBalance.money(TeamBalance.START_MONEY, 1), "a clean start")
+	check(w.team(smaller).money >= TeamBalance.money(TeamBalance.NEW_JOB_MONEY, 1), "enough to carry on")
 	check_equal(w.player_team_id(), smaller)
+
+
+func test_going_broke_costs_trust_and_credit_for_a_while() -> void:
+	var next: String = w.teams_in("low")[9].id
+	var liked: float = w.team(next).popularity
+	w.team(next).money = 0
+	w.change_player_team(me, next)
+	check_near(w.team(next).popularity, liked - TeamBalance.NEW_JOB_DOUBT, 0.001)
+	check_equal(w.team(next).money, TeamBalance.money(TeamBalance.NEW_JOB_MONEY, 1), "not a fresh fortune")
+	check(not w.take_loan(next).ok, "a bank lent to someone who has just gone broke")
+	check(MoneyRules.loan_refusal(w, w.team(next)) != "", "the money screen would offer it anyway")
+	w = TeamWorld.from_dict(JSON.parse_string(JSON.stringify(w.to_dict())))
+	check_equal(w.validate(), [] as Array[String])
+	check(not w.take_loan(next).ok, "saving forgot it")
+	for i in 2:
+		w.on_season_end({"season": i + 1, "standings": {}})
+	check(w.take_loan(next).ok, "never forgiven")
+
+
+func test_a_promoted_rival_looks_for_better_drivers() -> void:
+	var up: String = w.teams_in("low")[0].id
+	w.on_season_end({"season": 1, "standings": {}, "next_series_of": {up: "mid"}})
+	var best := func() -> float:
+		return w.team_drivers(up).map(func(d: Dictionary) -> float: return DriverRules.overall(d.skills)).max()
+	var before: float = best.call()
+	for i in TeamAI.SIGNING_WEEKS:
+		w.advance_week({"season": 2, "week": i + 1, "season_weeks": 24, "races_by_series": {"low": 10, "mid": 10}})
+	check(best.call() >= before + TeamAI.SIGNING_GAIN, "stayed with drivers from the lower series")
+	check(w.team(up).money > 0, "spent more than it had")
 
 
 func test_a_loan_is_repaid_with_interest() -> void:
@@ -330,3 +359,12 @@ func test_a_relegated_team_starts_level_with_its_new_rivals() -> void:
 	check_equal(w.team_drivers(down).size(), 2, "an empty seat")
 	for d: Dictionary in w.team_drivers(down):
 		check(DriverMarket.above_team(w.team(down), DriverRules.overall(d.skills)) <= 20.0, "kept a driver far above the series")
+
+
+func test_a_harder_goal_never_asks_less() -> void:
+	for t: Dictionary in w.teams_in("low"):
+		for kind: String in ["both_finish", "qualify", "best_finish"]:
+			var asked := ["easy", "fair", "hard"].map(func(d: String) -> int: return SponsorRules.make_goal(w, t, kind, d).place)
+			check(asked[0] >= asked[1] and asked[1] >= asked[2], "%s %s" % [kind, asked])
+			if kind == "both_finish" and w.strength_rank(t.id) > 7:
+				check(asked[0] > asked[1] and asked[1] > asked[2], "%s pays more for the same goal" % kind)

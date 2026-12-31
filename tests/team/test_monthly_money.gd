@@ -28,6 +28,7 @@ func test_a_season_has_six_months_and_ends_with_one() -> void:
 
 
 func test_the_balance_only_moves_when_the_month_ends() -> void:
+	w.state.dilemma_week = 99  # A question left alone can cost money in any week.
 	var before: int = t.money
 	var promised := w.money_month(me)
 	var events := []

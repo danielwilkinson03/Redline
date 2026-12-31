@@ -123,6 +123,8 @@ func test_going_broke_leads_to_a_smaller_team() -> void:
 	check_equal(career.take_over("team_3_1", team), [], "no such offer")
 	career.take_over(offers[1], team)
 	check_equal(career.player_team_id, offers[1])
+	check(career.mail.any(func(m: Dictionary) -> bool: return m["type"] == "team_taken_over" and "can't borrow" in m["text"]),
+		"nobody said what going broke cost")
 	check_equal(career.stints.size(), 2)
 	CareerWorld.play_season(career, team)
 	check_equal(career.season, 2)
@@ -223,6 +225,9 @@ func test_going_broke_in_the_bottom_series_still_brings_offers() -> void:
 		career.advance_week(team)
 		check_equal(career.team_offers().size(), 3)
 		check(not id in career.team_offers(), "offered the lost team")
+		var ranked := Standings.ranked_ids(career.tables["foundry_cup"], "teams")
+		ranked.erase(id)
+		check_equal(career.team_offers(), ranked.slice(-3), "only the weakest teams should want them")
 
 
 func test_fifty_seasons_stay_sound() -> void:

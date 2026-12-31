@@ -90,6 +90,15 @@ def report(name, careers, seasons):
               f"cars expect {statistics.mean(s['expected'] for s in here):.1f}, start {statistics.mean(s['grid'] for s in here):.1f}, finish {statistics.mean(s['finish'] for s in here):.1f}")
         print(f"      money at season end, in millions/scale: middle {middle([s['money'] / unit for s in here]):.2f}, "
               f"highest {max(s['money'] / unit for s in here):.2f}, lowest point {min(s['low'] / unit for s in here):.2f}")
+        goals = {}
+        for s in here:
+            for level, (met, asked) in s["goals"].items():
+                seen = goals.setdefault(level, [0, 0])
+                seen[0] += met
+                seen[1] += asked
+        if goals:
+            print("      sponsor goals met: " + ", ".join(
+                f"{level} {100 * met / asked:.0f}% of {asked}" for level, (met, asked) in sorted(goals.items())))
         print("      " + ", ".join(f"{k} {v:+.2f}" for k, v in sorted(ledger.items(), key=lambda kv: -kv[1])))
 
 

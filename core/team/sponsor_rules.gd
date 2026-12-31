@@ -127,10 +127,10 @@ static func make_goal(w: TeamWorld, team: Dictionary, kind: String, difficulty: 
 		goal.rival_id = ranked[rival_rank - 1]
 		goal.text = "Finish ahead of %s" % w.team(goal.rival_id).name
 		return goal
-	var step: int = {"easy": 2, "fair": 0, "hard": -2}[difficulty]
+	var step: int = {"easy": 3, "fair": 1, "hard": -1}[difficulty]
 	match kind:
 		"both_finish":
-			goal.place = clampi(roundi(rank * 1.7) + 3 + step * 2, 2, cars - 1)
+			goal.place = clampi(roundi(rank * 1.7) + 3 + step * 2, 2, cars - {"easy": 1, "fair": 2, "hard": 4}[difficulty])
 			goal.text = "Finish with both cars %s" % _or_higher(goal.place)
 		"qualify":
 			goal.place = clampi(roundi(rank * 1.4) + step, 1, cars - 2)

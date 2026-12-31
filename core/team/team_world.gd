@@ -12,7 +12,7 @@ const SAVE_VERSION := 3
 ## Fields holding whole numbers, which JSON would otherwise turn into decimals.
 const WHOLE_NUMBERS := {
 	"money": true, "salary": true, "seasons_left": true, "weeks_left": true, "weeks": true, "monthly": true, "bonus": true,
-	"loan": true, "loan_weekly": true, "debt_weeks": true, "season_races": true, "season_weeks": true,
+	"loan": true, "loan_weekly": true, "no_loan_until": true, "debt_weeks": true, "season_races": true, "season_weeks": true,
 	"week": true, "season": true, "next_id": true, "tier": true, "age": true, "patience": true,
 	"cooldown": true, "prospect_weeks": true, "races": true, "wins": true, "podiums": true, "hits": true,
 	"place": true, "wind_tunnel": true, "design_studio": true, "factory": true, "simulator": true, "academy": true,
@@ -423,15 +423,20 @@ func is_broke(team_id: String) -> bool:
 func change_player_team(old_team_id: String, new_team_id: String) -> Array:
 	for team_id: String in [old_team_id, new_team_id]:
 		var t := team(team_id)
+		t.erase("no_loan_until")
 		t.loan = 0
 		t.loan_weekly = 0
 		t.debt_weeks = 0
 		t.month = {}
-		var top_up: int = TeamBalance.money(TeamBalance.START_MONEY, t.tier) - t.money
+		var share := TeamBalance.NEW_JOB_MONEY if team_id == new_team_id else TeamBalance.START_MONEY
+		var top_up: int = TeamBalance.money(share, t.tier) - t.money
 		if top_up > 0:
 			MoneyRules.book(t, top_up, "owner_help")
 	set_player_team(new_team_id)
 	team(new_team_id).budget_set = false
+	team(new_team_id).no_loan_until = state.season + 1
+	# Fans and sponsors remember how the last job ended.
+	PopularityRules.change(team(new_team_id), -TeamBalance.NEW_JOB_DOUBT)
 	Dilemmas.new_season(self)
 	state.dilemma_week += state.week
 	state.posts = []

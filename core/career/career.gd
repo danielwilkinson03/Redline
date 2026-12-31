@@ -300,13 +300,12 @@ func team_offers() -> Array:
 	if tier > 1:
 		var below: String = SeasonFormat.SERIES_ORDER[tier - 2]
 		var ranked := Standings.ranked_ids(tables[below], "teams")
-		var middle := maxi(0, (ranked.size() - OFFER_COUNT) / 2)
-		return ranked.slice(middle, middle + OFFER_COUNT)
+		# Not the best teams there, and not the very last.
+		var from := maxi(0, ranked.size() - OFFER_COUNT - 1)
+		return ranked.slice(from, from + OFFER_COUNT)
 	var others := Standings.ranked_ids(tables[player_series()], "teams")
-	var place := others.find(player_team_id)
-	others.remove_at(place)
-	var first := clampi(place, 0, maxi(0, others.size() - OFFER_COUNT))
-	return others.slice(first, first + OFFER_COUNT)
+	others.erase(player_team_id)
+	return others.slice(maxi(0, others.size() - OFFER_COUNT))
 
 
 func take_over(team_id: String, team: Object) -> Array:
@@ -319,7 +318,7 @@ func take_over(team_id: String, team: Object) -> Array:
 	weekend = {}
 	event = {}
 	stints.append({"team_id": team_id, "from_season": season, "from_week": week})
-	events.append(_event("team_taken_over", team_id, "You take charge of %s in the %s." % [
+	events.append(_event("team_taken_over", team_id, "You take charge of %s in the %s. Fans, sponsors and banks remember how your last job ended, so the team is less popular and can't borrow for now." % [
 		_name(team_id, team), SeasonFormat.SERIES_NAMES[player_series()]], {"old_team_id": old_team_id}))
 	phase = MANAGE
 	events.append_array(_settle(team))

@@ -92,6 +92,8 @@ static func _all(keys: Array[String], type: int) -> Dictionary:
 static func _team_fields(team: Variant, id: String, found: Array[String]) -> void:
 	if not _fields(team, TEAM, id, found):
 		return
+	if team.has("no_loan_until"):
+		_fields(team, {"no_loan_until": TYPE_INT}, id, found)
 	_fields(team.base, _all(TeamBalance.FACILITIES, TYPE_INT), id + " base", found)
 	_fields(team.colors, {"primary": TYPE_STRING, "secondary": TYPE_STRING, "ribbon": TYPE_STRING}, id + " colors", found)
 	_fields(team.habits, {"aggression": TYPE_FLOAT, "early_pit": TYPE_FLOAT, "rain_gamble": TYPE_FLOAT}, id + " habits", found)

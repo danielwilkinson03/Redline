@@ -60,7 +60,7 @@ static func above_team(team: Dictionary, overall: float) -> float:
 
 
 static func wants_stronger_team(team: Dictionary, d: Dictionary) -> bool:
-	return above_team(team, DriverRules.overall(d.skills)) > (30.0 if d.team_id == team.id else 20.0)
+	return above_team(team, DriverRules.overall(d.skills)) > (24.0 if d.team_id == team.id else 12.0)
 
 
 ## What a driver wants, and whether they would come at all: {ok, reason} or {ok, salary, fee, payoff}.
@@ -107,7 +107,7 @@ static func ask(w: TeamWorld, team: Dictionary, driver_id: String, offer: Dictio
 	if wants_stronger_team(team, d):
 		return w.refuse("%s wants a stronger team." % d.name)
 	var pay := float(market_pay(now, d.age, DriverRules.overall(d.potential)))
-	pay *= clampf(1.0 + gap * 0.018, 0.8, 1.6)
+	pay *= clampf(1.0 + gap * 0.035, 0.8, 2.0)
 	if mine:
 		pay *= 0.75 if d.status == "academy" else 1.15 - 0.003 * d.trust
 	if lead:
