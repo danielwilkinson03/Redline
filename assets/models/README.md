@@ -27,7 +27,8 @@ Units are meters, y is up and the front is -Z. A track model uses the same coord
    - `extras(builder)`: runs before the filler is scattered, for anything placed by hand, with `builder.put(piece, x, z, facing)`, which stands it on the ground
 2. Run `tools/blender/build.sh track <id>`. It writes `tracks/<id>.glb`, and `scenery/<id>.glb` for `PIECES`.
 3. Copy `tracks/cinder_quay.glb.import` for each new file, change the names in it and delete its `uid`, `path` and `dest_files` lines. Then run `tools/import.sh`. The track tests cover every track that has a model.
-4. Copy `tests/screens/models_track.tscn` with your `track_id`, to photograph it.
+4. Add its daytime ground and kerb colors to `LOOKS` in `view/daylight.gd`, for the view from above.
+5. Copy `tests/screens/models_track.tscn` with your `track_id`, to photograph it.
 
 `tools/blender/tracks/parts.py` has helpers for these files: trees, boulders, cottages, field walls, and scattering pieces beside the road. Keep the whole track under the limits in `tests/models`.
 
@@ -40,4 +41,6 @@ Pieces that several tracks share go in `build_scenery.py`. Domes, roofs and lit 
 - `tests/models` holds the triangle and draw call limits.
 
 ## Vertex data
+The view from above draws these models with its own day materials, chosen by piece name (`ground_`, `edge_`) and material in `view/daylight.gd`.
+
 Color RGB is the surface color in sRGB and alpha is glow. `UV.x` is the paint slot: 0 primary, 1 secondary, 2 ribbon, 3 fixed, 4 tire band. `UV2.x` is the wheel number. The road differs; see `materials/road.gdshader`.
