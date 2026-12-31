@@ -10,7 +10,7 @@ func build() -> void:
 	var p := page()
 	for d: Dictionary in data.deals:
 		p.add_child(Ui.col([
-			Ui.fact(d.name, "%s a race" % Look.money(d.pays)),
+			Ui.fact(d.name, "%s a month" % Look.money(d.pays)),
 			Ui.text(d.note, "small", Look.MUTED),
 		], 4))
 	if data.offers.is_empty():
@@ -42,19 +42,16 @@ func build() -> void:
 	var under: Array = []
 	for o: Dictionary in here:
 		if o.id == _pick:
-			under.append(Ui.fact("This season it pays", Look.money(o.low) if o.low == o.high else "%s to %s" % [Look.money(o.low), Look.money(o.high)]))
-			if o.advice != "":
-				under.append(Ui.text(o.advice, "body", Look.MUTED))
+			under.append(Ui.fact("This season it pays", "%s to %s" % [Look.money(o.low), Look.money(o.high)]))
+			under.append(Ui.text("Around %s if you meet as many goals as most teams do." % Look.money(o.expected), "body", Look.MUTED))
 	under.append(Tap.words("Sign for this season" if _pick != "" else "Choose an offer", "main" if _pick != "" else "plain")
 		.set_enabled(_pick != "").then(_sign))
 	footer(under)
 
 
 func _option(o: Dictionary) -> Dictionary:
-	var note := "Pays %s every race, whatever happens." % Look.money(o.pays)
-	if o.kind != "safe":
-		note = "Pays %s every race, and %s more %s if you %s." % [Look.money(o.pays), Look.money(o.bonus),
-			"for each race at the end" if o.at_end else "each time", o.target]
+	var note := "%s a month, and about %s for each race goal you meet. %s" % [Look.money(o.pays), Look.money(o.bonus),
+		"The goals are easier." if o.kind == "safe" else "The goals are harder."]
 	return {"id": o.id, "title": o.name, "icon": "check" if o.kind == "safe" else "chart", "note": note}
 
 

@@ -48,37 +48,6 @@ func test_higher_series_are_stronger() -> void:
 	check(average.call("top") > average.call("mid") + 8.0, "top series should beat mid")
 
 
-func test_a_new_part_is_quicker_but_unproven() -> void:
-	var t := w.team(me)
-	var before := CarRules.car_ratings(t, 0)
-	var money: int = t.money
-	var answer := w.start_project(me, "power", true)
-	check(answer.ok, "project should start")
-	check_equal(t.money, money - answer.cost)
-	check(not w.start_project(me, "grip", false).ok, "a small workshop builds one part at a time")
-	for i in answer.weeks:
-		_week(i + 1)
-	var design := CarRules.best_design(t, "power")
-	check(design.rating > before.power, "the new part should be better")
-	check_equal(CarRules.car_ratings(t, 0), before, "nothing changes until it is fitted")
-	w.fit_part(me, 0, design.id)
-	var after := CarRules.car_ratings(t, 0)
-	check(after.power > before.power and after.reliability < before.reliability, "quicker, less reliable")
-	check_equal(CarRules.car_ratings(t, 1), before, "the other car keeps its old part")
-	w.test_part(me, design.id)
-	for i in 12:
-		_week(i + 8)
-	check(CarRules.car_ratings(t, 0).reliability > after.reliability, "testing should restore reliability")
-
-
-func test_racing_proves_parts_on_the_car() -> void:
-	var t := w.team(me)
-	var design := CarRules.add_design(w, t, "grip", 50.0, 10.0)
-	w.fit_part(me, 0, design.id)
-	w.on_race_result({"classification": p.race("low")})
-	check(design.proven > 10.0, "a race should teach something")
-
-
 func test_signing_a_free_driver_now() -> void:
 	var t := w.team(me)
 	var old: String = t.cars[0].driver_id
@@ -179,26 +148,11 @@ func test_scouting_range_always_holds_the_truth() -> void:
 		check_between(DriverRules.overall(d.potential), report.potential.low, report.potential.high, d.id)
 
 
-func test_sponsors_pay_by_their_terms() -> void:
-	var t := w.team(me)
-	var safe: Dictionary = t.sponsor_offers.filter(func(o): return o.slot == "main" and o.kind == "safe")[0]
-	var other: Dictionary = t.sponsor_offers.filter(func(o): return o.slot == "main" and o.kind == "bold")[0]
-	check(w.sign_sponsor(me, safe.id).ok, "should sign")
-	check(not w.sign_sponsor(me, other.id).ok, "one sponsor per space")
-	w.on_race_result({"classification": p.race("low")})
-	check_equal(t.ledger.sponsors, safe.per_race)
-	var finishes := {me: [3, 9], "x": [4]}
-	check(SponsorRules.target_met({"kind": "best_finish", "place": 3}, me, finishes), "third is top three")
-	check(not SponsorRules.target_met({"kind": "both_finish", "place": 8}, me, finishes), "ninth is not top eight")
-	check(SponsorRules.target_met({"kind": "beat_rival", "rival_id": "x"}, me, finishes), "third beats fourth")
-	check(not SponsorRules.target_met({"kind": "best_finish", "place": 20}, me, {me: []}), "a retired car hits no target")
-
-
 func test_buildings_take_money_and_time() -> void:
 	var t := w.team(me)
 	var answer := w.start_building(me, "academy")
 	check(answer.ok, "should start")
-	check(not w.start_building(me, "workshop").ok, "one building at a time")
+	check(not w.start_building(me, "factory").ok, "one building at a time")
 	for i in 5:
 		_week(i + 1)
 	check_equal(t.base.academy, 1)
@@ -248,10 +202,14 @@ func test_a_loan_is_repaid_with_interest() -> void:
 	_week(1)
 	var loan := w.take_loan(me)
 	check(loan.ok and not w.take_loan(me).ok, "one loan at a time")
-	for i in 24:
+	for i in 23:
 		_week(i + 2)
+	check(t.loan > 0, "a year to repay it")
+	w.on_season_end({"standings": {}})
+	for i in 4:
+		_week(i + 1)
 	check_equal(t.loan, 0)
-	check_equal(t.ledger.loan, loan.amount - loan.owed)
+	check_equal(t.last_ledger.loan + t.ledger.loan, loan.amount - loan.owed)
 
 
 func test_world_files_fill_the_world() -> void:
@@ -337,14 +295,6 @@ func test_forecast_stops_counting_a_loan_once_repaid() -> void:
 	check_equal(w.money_forecast(me).low, before - 10_000)
 
 
-func test_sponsor_money_fits_the_number_of_races() -> void:
-	var t := w.team(me)
-	var offer: Dictionary = t.sponsor_offers[0]
-	var season: int = offer.per_race * 8
-	w.advance_week({"races_by_series": {"low": 16}})
-	check_near(offer.per_race * 16.0, season, 16_000.0)
-
-
 func test_damaged_saves_are_reported_not_crashed_on() -> void:
 	var saved := w.to_dict()
 	for key: String in saved:
@@ -376,7 +326,7 @@ func test_a_relegated_team_starts_level_with_its_new_rivals() -> void:
 	for id: String in before:
 		check(not w.team_drivers(down).any(func(d: Dictionary) -> bool: return d.id == id and overall_gap.call(d) > TeamBalance.RELEGATION_LEAVE), "left, then came straight back")
 	var most := lerpf(TeamBalance.CAR_FLOOR[1], TeamBalance.CAR_CEILING[1], TeamBalance.RELEGATION_PARTS)
-	check(CarRules.overall(CarRules.car_ratings(w.team(down), 0)) <= most + 0.01, "kept a car from the higher series")
+	check(CarRules.overall(w.team(down).car) <= most + 0.01, "kept a car from the higher series")
 	check_equal(w.team_drivers(down).size(), 2, "an empty seat")
 	for d: Dictionary in w.team_drivers(down):
 		check(DriverMarket.above_team(w.team(down), DriverRules.overall(d.skills)) <= 20.0, "kept a driver far above the series")

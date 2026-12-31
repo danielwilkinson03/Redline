@@ -7,10 +7,9 @@ const FAST_STEP_S := 2.0
 ## What each kind of player does. A choice left out of a policy comes from "average".
 ##   attention      chance of dealing with the team in any one week
 ##   sponsors       safe, bold, mixed or random
-##   bold_parts     chance that a new part is a bold design
-##   areas          weighted (what helps most), speed (power and grip only), or random
-##   fit_at         how proven a part must be before it is raced
-##   test           whether parts go to the test lab
+##   budget         the most to spend on the departments, against a usual team. 0 leaves the budget alone
+##   split          weighted (where there is most to find), even, or random
+##   dilemmas       first, second (what silence does), random, or fans (the answer the public likes)
 ##   reserve        money kept back, as a share of what the game's own forecast calls safe. -1 keeps none
 ##   loan           never, need (when in debt) or always
 ##   buildings      what to build, in order. build_at: how many times the price must be spare
@@ -24,21 +23,21 @@ const FAST_STEP_S := 2.0
 ##   crew           careful or quick
 const KINDS := {
 	"average": {
-		"attention": 0.75, "sponsors": "mixed", "bold_parts": 0.3, "areas": "weighted", "fit_at": 45.0, "test": true,
-		"reserve": 0.5, "loan": "need", "buildings": ["workshop", "simulator", "test_lab", "academy"], "build_at": 1.3,
+		"attention": 0.75, "sponsors": "mixed", "budget": 1.4, "split": "weighted", "dilemmas": "random",
+		"reserve": 0.5, "loan": "need", "buildings": ["design_studio", "wind_tunnel", "factory", "simulator", "academy"], "build_at": 1.3,
 		"drivers": "renew", "staff": "value", "setup": "ideal", "qualifying": "late", "practice": "all",
 		"answers": "advice", "slips": 0.25, "pace": "steady", "crew": "careful",
 	},
 	"careful": {
-		"attention": 1.0, "sponsors": "safe", "bold_parts": 0.0, "fit_at": 60.0, "reserve": 1.0, "build_at": 1.5,
+		"attention": 1.0, "sponsors": "safe", "budget": 1.2, "dilemmas": "fans", "reserve": 1.0, "build_at": 1.5,
 		"drivers": "value", "qualifying": "sky", "practice": "tires", "slips": 0.05, "pace": "fuel",
 	},
 	"reckless": {
-		"attention": 1.0, "sponsors": "bold", "bold_parts": 1.0, "fit_at": 0.0, "test": false, "reserve": -1.0,
+		"attention": 1.0, "sponsors": "bold", "budget": 2.5, "split": "even", "dilemmas": "first", "reserve": -1.0,
 		"loan": "always", "build_at": 1.0, "drivers": "stars", "answers": "advice", "slips": 0.4, "pace": "attack", "crew": "quick",
 	},
 	"beginner": {
-		"attention": 0.4, "sponsors": "random", "bold_parts": 0.5, "areas": "random", "fit_at": 0.0, "test": false,
+		"attention": 0.4, "sponsors": "random", "budget": 0.8, "split": "random", "dilemmas": "random",
 		"reserve": 0.0, "build_at": 1.0, "drivers": "drift", "setup": "balanced", "qualifying": "random",
 		"answers": "random", "slips": 0.0,
 	},
@@ -90,8 +89,9 @@ func step() -> void:
 		Career.RACE:
 			_race()
 		Career.SEASON_OVER:
-			_close_season()
+			# Prizes are paid as the next season starts.
 			career.start_next_season(session.team)
+			_close_season()
 			_open_season()
 			_manage()
 		Career.TEAM_LOST:
@@ -118,7 +118,7 @@ func _close_season() -> void:
 	var mine := _mine()
 	var average := func(list: Array) -> float: return snappedf(list.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / maxi(1, list.size()), 0.01)
 	log_.append({
-		"season": career.season, "tier": SeasonFormat.tier(me["series_id"]), "position": me["position"],
+		"season": int(career.last_summary["season"]), "tier": SeasonFormat.tier(me["series_id"]), "position": me["position"],
 		"next_tier": SeasonFormat.tier(me["next_series_id"]), "money": mine["money"], "low": _season["low"],
 		"start_money": _season["start_money"], "start_rank": _season["start_rank"],
 		"finish": average.call(_season["places"]), "grid": average.call(_season["grids"]), "expected": average.call(_season["expected"]),
@@ -138,9 +138,10 @@ func _hear(events: Array) -> void:
 func _manage() -> void:
 	_sponsors()
 	_staff()
-	_parts()
+	_answer()
 	_drivers()
 	_build()
+	_budget()
 	var team := session.team as TeamWorld
 	var mine := _mine()
 	if mine["loan"] == 0 and (policy["loan"] == "always" or (policy["loan"] == "need" and mine["money"] < 0)):
@@ -176,16 +177,14 @@ func _staff() -> void:
 	var mine := _mine()
 	for role: String in TeamBalance.STAFF_ROLES:
 		var current := team.staff_in(mine["id"], role)
-		var budget: float = TeamBalance.money(TeamBalance.STAFF_PAY, mine["tier"]) * 1.5
+		var budget: float = TeamBalance.money(TeamBalance.STAFF_PAY[role], mine["tier"]) * 1.5
 		if not current.is_empty():
 			if policy["staff"] != "drift" and current["seasons_left"] == 1 and team.progress() > 0.6 \
 					and current["skill"] >= TeamBalance.STAFF_MEAN[mine["tier"]] - 8.0 and StaffRules.ask(team, mine, current)["salary"] <= budget:
 				team.renew_staff(mine["id"], current["id"], 2)
 			continue
 		var best := {}
-		for s: Dictionary in team.state.staff.values():
-			if s["team_id"] != "" or s["role"] != role:
-				continue
+		for s: Dictionary in team.candidates(mine["id"], role):
 			var wants := StaffRules.ask(team, mine, s)
 			if wants["ok"] and wants["salary"] <= budget and (best.is_empty() or s["skill"] > best["skill"]):
 				best = s
@@ -193,41 +192,46 @@ func _staff() -> void:
 			team.hire_staff(mine["id"], best["id"], 2)
 
 
-func _parts() -> void:
+func _budget() -> void:
 	var team := session.team as TeamWorld
 	var mine := _mine()
-	var least := {}
-	for area: String in TeamBalance.AREAS:
-		var best := CarRules.best_design(mine, area)
-		if best["proven"] >= policy["fit_at"]:
-			for i in 2:
-				team.fit_part(mine["id"], i, best["id"])
-		if best["proven"] < 95.0 and (least.is_empty() or best["proven"] < least["proven"]):
-			least = best
-	if policy["test"] and mine["testing"] == "" and not least.is_empty() and _spare() > 0:
-		team.test_part(mine["id"], least["id"])
-	while mine["projects"].size() < CarRules.project_slots(mine):
-		var bold: bool = luck.randf() < policy["bold_parts"]
-		if _spare() < CarRules.project_cost(mine, bold):
-			return
-		var pick := ""
-		var most := -INF
-		for area: String in TeamBalance.AREAS:
-			if mine["projects"].any(func(p: Dictionary) -> bool: return p["area"] == area):
-				continue
-			var likely := CarRules.project_range(team, mine, area, bold)
-			var value: float = (likely["low"] + likely["high"]) * TeamBalance.AREA_WEIGHT[area]
-			if policy["areas"] == "random":
-				value = luck.randf()
-			elif policy["areas"] == "speed" and area in ["cooling", "reliability"]:
-				value = -1.0
-			elif policy["areas"] == "safety" and area in ["power", "grip"]:
-				value = -1.0
-			if value > most:
-				most = value
-				pick = area
-		if pick == "" or not team.start_project(mine["id"], pick, bold)["ok"]:
-			return
+	if policy["budget"] <= 0.0:
+		return
+	var months_left := maxf(0.5, float(team.season_weeks() - team.week()) * TeamBalance.MONTHS / team.season_weeks())
+	# What the departments already have is there to spend again.
+	var afford: float = _spare() / months_left + (0.0 if DepartmentRules.stopped(mine) else float(mine["budget"]))
+	var usual := DepartmentRules.usual_budget(mine["tier"])
+	var pull := {}
+	var total := 0.0
+	for department: String in TeamBalance.DEPARTMENTS:
+		pull[department] = 0.1
+		for area: String in TeamBalance.DEPARTMENT_AREAS[department]:
+			pull[department] += CarRules.headroom(mine, area) * TeamBalance.AREA_WEIGHT[area]
+		if policy["split"] == "random":
+			pull[department] = luck.randf_range(0.1, 1.0)
+		elif policy["split"] == "even":
+			pull[department] = 1.0
+		total += pull[department]
+	var split := {"aero": roundi(100.0 * pull["aero"] / total), "design": roundi(100.0 * pull["design"] / total)}
+	split["manufacturing"] = 100 - split["aero"] - split["design"]
+	team.set_budget(mine["id"], TeamBalance.round_money(clampf(afford, 0.0, usual * policy["budget"])), split)
+
+
+func _answer() -> void:
+	var team := session.team as TeamWorld
+	var asked := team.dilemma()
+	if asked.is_empty():
+		return
+	var answer := 0
+	match policy["dilemmas"]:
+		"second":
+			answer = 1
+		"random":
+			answer = luck.randi_range(0, 1)
+		"fans":
+			if asked["answers"][1]["effects"].get("popularity", 0.0) > asked["answers"][0]["effects"].get("popularity", 0.0):
+				answer = 1
+	team.answer_dilemma(answer)
 
 
 func _drivers() -> void:

@@ -13,12 +13,14 @@ func before_each() -> void:
 func test_a_season_runs_every_race_once() -> void:
 	CareerWorld.play_to_phase(career, team, Career.SEASON_OVER)
 	check_equal(career.week, SeasonFormat.WEEKS)
+	check_equal(team.named("on_season_end").size(), 0, "an invitation may still be turned down")
 	check_equal(team.named("advance_week").size(), SeasonFormat.WEEKS)
 	check_equal(team.named("on_race_result").size(), 30)
-	check_equal(team.named("on_season_end").size(), 1)
 	for series_id in SeasonFormat.SERIES_ORDER:
 		check(career.calendar[series_id].all(func(r: Dictionary) -> bool: return r.has("order")), "a race was missed")
 		check_equal(career.standings(series_id, "drivers").size(), 20)
+	career.start_next_season(team)
+	check_equal(team.named("on_season_end").size(), 1)
 
 
 func test_race_setup_has_the_shared_shape() -> void:

@@ -36,28 +36,11 @@ func _place(career: Career) -> int:
 
 ## How good each part of the team is, out of 100. -1 where there is nothing to score yet.
 func _areas(team: TeamWorld, mine: Dictionary) -> Dictionary:
-	var staff := 0.0
-	for role: String in TeamBalance.STAFF_ROLES:
-		staff += team.staff_skill(mine.id, role)
-	var levels := 0.0
-	for building: String in TeamBalance.FACILITIES:
-		levels += BaseRules.level(mine, building)
+	var scores := team.scores(mine.id)
 	return {
-		"drivers": _drivers(team.team_drivers(mine.id)),
-		"academy": _drivers(team.academy_drivers(mine.id)),
-		"car": roundi((CarRules.overall(CarRules.car_ratings(mine, 0)) + CarRules.overall(CarRules.car_ratings(mine, 1))) / 2.0),
-		"staff": roundi(staff / TeamBalance.STAFF_ROLES.size()),
-		"base": roundi(100.0 * levels / (TeamBalance.FACILITIES.size() * TeamBalance.FACILITY_MAX)),
+		"drivers": roundi(scores.drivers), "academy": -1 if team.academy_drivers(mine.id).is_empty() else roundi(scores.young_drivers),
+		"car": roundi(scores.car), "staff": roundi(scores.engineers), "base": roundi(scores.headquarters),
 	}
-
-
-func _drivers(people: Array) -> int:
-	if people.is_empty():
-		return -1
-	var total := 0.0
-	for d: Dictionary in people:
-		total += DriverRules.overall(d.skills)
-	return roundi(total / people.size())
 
 
 func on_action(name: String, _payload: Dictionary) -> bool:

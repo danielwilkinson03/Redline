@@ -5,7 +5,7 @@ class_name Mailbox
 ## Where each kind of thing to do is dealt with: [screen, title, button].
 const TO_DO := {
 	"sponsor": ["sponsors", "Sponsor space free", "See offers"],
-	"project": ["car", "The workshop is idle", "Build a part"],
+	"budget": ["car", "The departments need a budget", "Set the budget"],
 	"staff_empty": ["staff", "A job is empty", "See staff"],
 	"staff_contract": ["staff", "Contract ending", "See staff"],
 	"stand_in": ["drivers", "You need a driver", "See drivers"],
@@ -25,6 +25,11 @@ static func items(game: UiGame) -> Array:
 	var letters := []
 	for notice: String in game.notices:
 		letters.append({"id": NOTICE + notice, "title": "Saved game", "text": notice, "options": []})
+	var asked := team.dilemma()
+	if not asked.is_empty():
+		letters.append({"id": "dilemma", "title": asked.title, "text": "%s: \"%s\"" % [asked.from, asked.text],
+			"options": range(asked.answers.size()).map(func(i: int) -> Dictionary:
+				return {"id": str(i), "title": asked.answers[i].text, "note": asked.answers[i].note})})
 	if not career.news.is_empty():
 		var lines: Array = game.latest_news().map(func(n: Dictionary) -> String: return n.text)
 		letters.append({"id": "news", "title": "News", "text": "\n".join(lines), "options": []})
@@ -48,17 +53,26 @@ static func items(game: UiGame) -> Array:
 ## True when there is something the player should not miss: news that concerns their own
 ## team, or an invitation that lasts only this week.
 static func has_news(game: UiGame) -> bool:
-	return not game.notices.is_empty() or not game.session.career.open_event().is_empty() or game.session.career.news.any(func(n: Dictionary) -> bool: return n.team_id in ["", game.team_id()])
+	return not game.notices.is_empty() or not game.session.team.dilemma().is_empty() or not game.session.career.open_event().is_empty() or game.session.career.news.any(func(n: Dictionary) -> bool: return n.team_id in ["", game.team_id()])
 
 
-static func answer(game: UiGame, id: String, option: String) -> void:
-	if id.begins_with(NOTICE):
+## Returns why the answer could not be taken, or "".
+static func answer(game: UiGame, id: String, option: String) -> String:
+	if id == "dilemma":
+		if game.session.live != null:
+			return "Finish the race first. This can wait until the cars are home."
+		var result: Dictionary = game.session.team.answer_dilemma(int(option))
+		if not result.ok:
+			return result.reason
+		game.save()
+	elif id.begins_with(NOTICE):
 		game.notices.erase(id.trim_prefix(NOTICE))
 	elif id == "news":
 		game.news_read()
 		game.save()
 	elif option == "later":
 		_later[id] = _this_week(game.session.career)
+	return ""
 
 
 static func _this_week(career: Career) -> String:
