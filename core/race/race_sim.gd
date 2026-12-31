@@ -330,14 +330,20 @@ func _step() -> void:
 		var car := cars[_road_order[place]]
 		if car.status == Car.Status.RACING:
 			_choose_speed(car, place)
+	var driven: Array[Car] = []
 	for car in cars:
 		match car.status:
 			Car.Status.RACING:
-				_drive(car)
+				if _drive(car):
+					driven.append(car)
 			Car.Status.PIT_LANE, Car.Status.PIT_BOX:
 				_drive_pit_lane(car)
 			Car.Status.OUT:
 				car.lateral = move_toward(car.lateral, 1.0, 0.15)
+	# Only once every car has moved: a car goes about 20 m in a step, which would look like a lead.
+	for car in driven:
+		if car.status == Car.Status.RACING:
+			_try_passing(car, car.from_dist, car.dist)
 	_sort_race()
 	if t > MAX_RACE_S:  # cannot happen in a normal race; stops a broken setup from hanging the game
 		flag_time = t if flag_time < 0.0 else flag_time
@@ -475,7 +481,8 @@ func _car_ahead(car: Car, place: int) -> Car:
 	return null
 
 
-func _drive(car: Car) -> void:
+## Moves a car on. True if it is still racing afterwards.
+func _drive(car: Car) -> bool:
 	var before := car.dist
 	var moved := (car.from_speed + car.speed) * 0.5 * DT
 	var after := before + moved
@@ -483,22 +490,22 @@ func _drive(car: Car) -> void:
 		var entry := _next_pit_entry(car)
 		if entry <= after and entry < (laps - 1) * track.length + track.pit_entry - 1.0:
 			_enter_pits(car, entry, DT * (1.0 - (entry - before) / maxf(0.001, moved)))
-			return
+			return false
 	car.dist = after
 	if car.done:
-		return
+		return false
 	_use_up(car, moved)
 	if floori(after / track.length) > floori(before / track.length) and after >= track.length:
 		_cross_line(car, before, after)
 		if car.done:
-			return
+			return false
 	var checkpoint := floori(after / track.length * CHECKPOINTS)
 	if checkpoint > car.checkpoint and after > 0.0:
 		car.checkpoint = checkpoint
 		_test_luck(car)
 		if car.status == Car.Status.OUT:
-			return
-	_try_passing(car, before, after)
+			return false
+	return true
 
 
 func _use_up(car: Car, moved: float) -> void:
@@ -750,7 +757,8 @@ func _end_pass(car: Car) -> void:
 		return
 	var target := cars[car.passing]
 	car.passing = -1
-	if target.status != Car.Status.RACING or car.dist <= target.dist or car.dist - target.dist > track.length * 0.5:
+	var lead := _moved_to(car) - _moved_to(target)
+	if target.status != Car.Status.RACING or lead <= 0.0 or lead > track.length * 0.5:
 		return
 	var why := car.pass_why
 	if target.yield_to == car.index:
@@ -758,6 +766,11 @@ func _end_pass(car: Car) -> void:
 		target.orders_against += int(target.is_player)  # trust in the player is all this is for
 		why = "order"
 	_log("overtake", car.index, target.index, why if why != "" else _why_faster(car, target))
+
+
+## Where a car is at the end of this step, even if its turn to move has not come yet.
+func _moved_to(car: Car) -> float:
+	return car.dist if car.dist != car.from_dist else car.dist + (car.from_speed + car.speed) * 0.5 * DT
 
 
 ## A car recovering from a mistake can be driven straight past, by a teammate under a hold order too.

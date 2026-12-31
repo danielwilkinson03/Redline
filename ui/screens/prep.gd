@@ -58,6 +58,8 @@ func _track() -> void:
 	map.road_width = 11
 	p.add_child(map)
 	p.add_child(Ui.col([Ui.text(data.problem.title, "title"), Ui.text(data.problem.text, "body", Look.MUTED)], 16))
+	if not data.goals.is_empty():
+		p.add_child(SeasonPage.goals(data.goals))
 	var demands := Ui.col([], 24)
 	for d: Dictionary in data.demands:
 		demands.add_child(Ui.col([Ui.fact(d.title, d.word), Gauge.make(d.value)], 6))

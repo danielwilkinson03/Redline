@@ -331,6 +331,13 @@ func _results() -> Dictionary:
 	var tires := {}
 	for car: Dictionary in RaceSim.create(_setup).state()["cars"]:
 		tires[car["car_id"]] = car["tire"]
+	var standing := {}
+	# A special event counts for no championship.
+	if not _setup.has("event"):
+		var table := career.standings(career.player_series(), "drivers")
+		if not table.is_empty() and int(table[0]["points"]) > 0:
+			for row: Dictionary in table:
+				standing[row["id"]] = int(row["position"])
 	var rows := []
 	var mine := []
 	var pole := 0.0
@@ -342,7 +349,7 @@ func _results() -> Dictionary:
 			pole = time
 		var gap := "No time" if time <= 0.0 else (LiveScreen.lap_words(time) if first else "+%.2f" % (time - pole))
 		rows.append({"pos": int(grid[entry["car_id"]]), "name": entry["driver"]["name"], "person": entry["driver"]["id"],
-			"team": entry["team_name"], "tire": tires[entry["car_id"]], "color": entry["color"],
+			"team": entry["team_name"], "tire": tires[entry["car_id"]], "standing": standing.get(entry["driver"]["id"], 0), "color": entry["color"],
 			"mine": entry["is_player"], "gap": gap if not row.is_empty() else ""})
 		if entry["is_player"]:
 			mine.append([RaceWeekend.surname(entry["driver"]["name"]), int(grid[entry["car_id"]]), row])

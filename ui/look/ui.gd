@@ -96,6 +96,13 @@ static func icon(name: String, px := 72, color := Look.CREAM) -> TextureRect:
 	return t
 
 
+## Shows another picture in an icon that is already on screen. Cheap enough for every frame.
+static func change_icon(t: TextureRect, name: String) -> void:
+	var path := "res://ui/assets/icons/%s.svg" % name
+	if t.texture.resource_path != path and ResourceLoader.exists(path):
+		t.texture = load(path)
+
+
 ## A label on the left and a value on the right.
 static func fact(label: String, value: String, value_color := Look.CREAM) -> HBoxContainer:
 	var v := text(value, "strong", value_color, false)

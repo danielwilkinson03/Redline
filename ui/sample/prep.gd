@@ -11,6 +11,7 @@ static func get_data() -> Dictionary:
 			{"title": "Power", "word": "Medium", "value": 0.55},
 			{"title": "Passing", "word": "Hard", "value": 0.25},
 		],
+		"goals": [{"sponsor": "Voltane Batteries", "text": "Finish a car 4th or higher", "pay": 48_000}, {"sponsor": "Harbor Rope Co", "text": "Finish ahead of Halden Motor", "pay": 26_000}],
 		"forecast": {"low": [0, 0, 0.05, 0.1, 0.2, 0.25, 0.2, 0.1], "high": [0.05, 0.1, 0.2, 0.4, 0.65, 0.7, 0.6, 0.45],
 			"marks": [{"x": 0, "text": "Start"}, {"x": 4, "text": "Lap 9"}, {"x": 7, "text": "Finish"}],
 			"words": "Petra thinks rain is possible from lap 7, but is not sure. More practice laps here would narrow this."},

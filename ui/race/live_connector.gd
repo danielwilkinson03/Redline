@@ -159,24 +159,24 @@ func _set_pace() -> void:
 
 
 ## Shows a message at once. News goes through _tell() instead.
-func _say(words: String, bad := false) -> void:
+func _say(words: String, bad := false, title := "Team radio") -> void:
 	_radio_count += 1
-	_radio = {"id": _radio_count, "text": words, "bad": bad}
+	_radio = {"id": _radio_count, "title": title, "text": words, "bad": bad}
 	_radio_left = RADIO_SECONDS
 
 
 ## Shows a message after any that came just before it, so none is missed.
-func _tell(words: String, bad := false) -> void:
+func _tell(words: String, bad := false, title := "Team radio") -> void:
 	if _radio == null or _radio.get("quiet", false):
-		_say(words, bad)
+		_say(words, bad, title)
 	else:
-		_radio_waiting.append([words, bad])
+		_radio_waiting.append([words, bad, title])
 
 
 ## Something nice to know, without a sound. It gives way to everything else.
-func _mention(words: String) -> void:
+func _mention(words: String, title := "Team radio") -> void:
 	if _radio == null or _radio.get("quiet", false):
-		_say(words)
+		_say(words, false, title)
 		_radio["quiet"] = true
 
 

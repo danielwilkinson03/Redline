@@ -28,13 +28,7 @@ func _ahead(p: VBoxContainer) -> void:
 	p.add_child(facts)
 	p.add_child(Ui.text(data.blurb, "body", Look.MUTED))
 	if not data.goals.is_empty():
-		p.add_child(SeasonPage.band("What sponsors want"))
-		var goals := Ui.col([], 18)
-		for g: Dictionary in data.goals:
-			var pay := Ui.text(Look.money(g.pay), "strong", Look.GAIN, false)
-			pay.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			goals.add_child(Ui.row([Ui.col([Ui.text(g.text, "strong"), Ui.text(g.sponsor, "small", Look.MUTED)], 0), pay]))
-		p.add_child(Ui.panel(goals))
+		p.add_child(SeasonPage.goals(data.goals))
 	p.add_child(SeasonPage.band("The track"))
 	if not data.problem.is_empty():
 		p.add_child(Ui.col([Ui.text(data.problem.title, "head"), Ui.text(data.problem.get("problem", ""), "body", Look.MUTED)], 10))

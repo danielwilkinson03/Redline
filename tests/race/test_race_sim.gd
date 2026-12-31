@@ -448,6 +448,35 @@ func test_lap_log_credits_the_tires_the_lap_was_driven_on() -> void:
 	check_equal(rows[5]["tire_age"], 1)
 
 
+## Cars move one after another within a step, about 20 m each, so a pass has to be judged on where
+## both will be at the end of it. Judged too soon, the same pass was counted again and again.
+func test_a_pass_is_counted_once_and_only_when_ahead() -> void:
+	for id: String in ["saffron_wells", "lantern_row"]:
+		for race_seed in 3:
+			var sim := RaceSim.create(Field.setup(1000 + race_seed, id))
+			var by_id := {}
+			for car in sim.cars:
+				by_id[car.car_id] = car
+			var latest := {}
+			var passes := 0
+			var seen := 0
+			while not sim.is_finished():
+				sim.advance(RaceSim.DT)
+				for event: Dictionary in sim.events.slice(seen):
+					if event["type"] != "overtake":
+						continue
+					passes += 1
+					var pair := [event["car_id"], event["other_id"]]
+					check(by_id[pair[0]].dist > by_id[pair[1]].dist, "%s %d: passed at %.2f while still behind" % [id, race_seed, event["t"]])
+					pair.sort()
+					check(latest.get(pair, "") != event["car_id"] or event["t"] - latest[[pair]] > 30.0,
+						"%s %d: the same pass counted twice at %.2f" % [id, race_seed, event["t"]])
+					latest[pair] = event["car_id"]
+					latest[[pair]] = event["t"]
+				seen = sim.events.size()
+			check(passes > 0, "nobody passed anyone")
+
+
 func test_places_lost_on_the_road_are_all_logged() -> void:
 	# Replays the overtakes and checks that they explain each change of order between two running cars.
 	# A car can slip past two at once and log only one. Measured over 60 races that is 1.3% of passes,
