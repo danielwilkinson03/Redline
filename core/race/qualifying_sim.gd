@@ -37,6 +37,7 @@ const FRESH_CAR := {
 	"lap_from": 0.0, "sectors": [], "top": 0.0, "traffic": 0.0, "mistake": 0.0, "delay": 0.0, "slip_at": -1.0, "wetness": 0.0,
 	"laps": [], "best": -1, "auto": false, "go_at": 0.0,
 }
+const FORGOTTEN_GAP_S := 9.0  # between the player's cars sent out at the last call
 const WHOLE: Array[String] = ["phase", "runs", "run_laps", "lap", "tire", "gears", "aero", "pace", "lap_pace", "best"]
 const PHASES: Array[String] = ["garage", "out_lap", "flying", "in_lap", "done"]
 enum Phase { GARAGE, OUT_LAP, FLYING, IN_LAP, DONE }
@@ -129,7 +130,8 @@ func is_finished() -> bool:
 ##   {type: "send", car_id, laps?, tire?, gears?, aero?}  sends a car out for 1 to 3 flying laps
 ##   {type: "cancel_lap", car_id}                         gives up this lap and comes back to the garage
 ##   {type: "pace", car_id, value}                        how hard to push, from the next flying lap on
-##   {type: "auto", car_id, value: "on" or "off"}         lets the engineer decide the rest, or stops that
+##   {type: "auto", car_id, value: "on" or "off"}         lets the engineer decide the rest, or stops that.
+##                                                        A setup the player chose stays.
 func command(call_: Dictionary) -> bool:
 	var i: int = _by_id.get(str(call_.get("car_id", "")), -1)
 	if i < 0 or is_finished():
@@ -145,6 +147,9 @@ func command(call_: Dictionary) -> bool:
 				return false
 			send(i, tire, laps, Rules.entry_setup({"gears": call_.get("gears", ""), "aero": call_.get("aero", "")},
 				Vector2i(car["gears"], car["aero"])), "call")
+			for part: String in ["gears", "aero"]:
+				if call_.has(part):
+					setup["entries"][i][part] = call_[part]  # the engineer keeps to it from here on
 		"cancel_lap":
 			if car["phase"] != Phase.OUT_LAP and car["phase"] != Phase.FLYING:
 				return false
@@ -222,8 +227,8 @@ func _step() -> void:
 		elif car["phase"] == Phase.GARAGE and can_send(i):
 			if car["auto"] or not _fixed[i]["is_player"]:
 				QualifyingCrew.think(self, i)
-			elif car["laps"].is_empty() and t > last_call - DT:
-				# Nobody is left without a time by accident.
+			elif car["laps"].is_empty() and t > last_call - DT - FORGOTTEN_GAP_S * _forgotten_after(i):
+				# Nobody is left without a time by accident, or sent out right behind a team mate.
 				send(i, -1, 1, Vector2i(car["gears"], car["aero"]), "last_call")
 	# Work out every car's speed from where all of them were, then move them together.
 	var speeds: Array[float] = []
@@ -231,6 +236,15 @@ func _step() -> void:
 		speeds.append(_speed(i))
 	for i in _cars.size():
 		_move(i, speeds[i])
+
+
+## How many more of the player's cars still wait in the garage without a time.
+func _forgotten_after(i: int) -> int:
+	var count := 0
+	for j in range(i + 1, _cars.size()):
+		if _fixed[j]["is_player"] and not _cars[j]["auto"] and _cars[j]["phase"] == Phase.GARAGE and _cars[j]["laps"].is_empty():
+			count += 1
+	return count
 
 
 func _speed(i: int) -> float:

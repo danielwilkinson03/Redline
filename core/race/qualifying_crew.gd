@@ -14,6 +14,7 @@ const SLOTS: Array[Array] = [[0.03, 0.26], [0.36, 0.62], [0.70, 0.98]]
 const WORSE_TRACK := 0.8  # percent of a lap
 const LOOK_AGAIN_S := 15.0
 const GAP_WAIT_S := 20.0  # longest wait for a gap in the traffic
+const LEAVE_BY_S := 15.0  # this close to the last call nobody waits for a gap, or the attempt would be lost
 const GAP_M := 130.0
 const APART_S := 2.5  # cars never leave closer together than this, unless one has no time yet
 
@@ -43,14 +44,16 @@ static func think(sim: QualifyingSim, i: int) -> void:
 		if not no_time and _track_loss(sim, sim.best_tire(), sim.wetness, sim.t) > _best_lap_loss(sim, car) + WORSE_TRACK:
 			car["go_at"] = sim.t + LOOK_AGAIN_S
 			return
-		if sim.t < car["go_at"] + GAP_WAIT_S and _busy_exit(sim):
+		if sim.t < minf(car["go_at"] + GAP_WAIT_S, sim.last_call - LEAVE_BY_S) and _busy_exit(sim):
 			return
 	var tire := sim.best_tire()
 	var advice := SetupAdvice.suggest(sim.track, sim.setup, i, sim.wetness, car["laps"].size())
+	# The engineer only fills in what the player left open, so the car races as it qualified.
+	var chosen: Dictionary = sim.setup["entries"][i] if sim._fixed[i]["is_player"] else {}
 	# Later attempts have a time in the bank, so a bold team pushes.
 	var bold: bool = Rolls.unit(sim.session_seed, Rolls.Stream.QUALI, i, 40 + int(car["runs"])) < sim._fixed[i]["aggression"]
 	car["pace"] = Rules.Pace.ATTACK if not no_time and bold else Rules.Pace.STEADY
-	sim.send(i, tire, best_laps(sim, i, tire, no_time), Rules.entry_setup(advice, Vector2i.ZERO),
+	sim.send(i, tire, best_laps(sim, i, tire, no_time), Rules.entry_setup(chosen, Rules.entry_setup(advice, Vector2i.ZERO)),
 		"last_call" if last_chance else ("rain" if hurry and sim.t < car["go_at"] else "plan"))
 
 

@@ -227,6 +227,53 @@ func test_a_forgotten_car_goes_at_the_last_call() -> void:
 	check(sim.events.any(func(e: Dictionary) -> bool: return e["type"] == "sent_out" and e.get("reason") == "last_call"), "last call")
 
 
+func test_two_forgotten_cars_leave_apart() -> void:
+	var setup := _setup()
+	Field.give_player(setup, 0)
+	Field.give_player(setup, 1)
+	var sim := QualifyingSim.create(setup)
+	sim.run_to_end()
+	var mine: Array = setup["entries"].filter(func(e: Dictionary) -> bool: return e.get("is_player", false)).map(
+		func(e: Dictionary) -> String: return e["car_id"])
+	check_equal(mine.size(), 2)
+	var sent := []
+	for event in sim.events:
+		if event["type"] == "sent_out" and event["car_id"] in mine:
+			sent.append(event["t"])
+	check_equal(sent.size(), 2, "both go once")
+	check(sent[1] - sent[0] >= 8.0, "only %.2f s apart" % (sent[1] - sent[0]))
+
+
+func test_the_engineer_keeps_the_players_setup() -> void:
+	var setup := _setup()
+	Field.give_player(setup, 0)
+	setup["entries"][0].erase("setup")
+	setup["entries"][0].merge({"gears": "acceleration", "aero": "straights"}, true)
+	for sent: String in ["", "cornering"]:
+		var sim := QualifyingSim.create(setup)
+		if sent != "":
+			_send(sim, {"aero": sent})
+		sim.command({"type": "auto", "car_id": "t1_1", "value": "on"})
+		sim.advance(200.0)
+		sim = QualifyingSim.from_dict(bytes_to_var(var_to_bytes(sim.to_dict())))
+		sim.run_to_end()
+		check(sim.laps_of("t1_1").size() >= 2, "it only set %d laps" % sim.laps_of("t1_1").size())
+		for lap: Dictionary in sim.laps_of("t1_1"):
+			check_equal([lap["gears"], lap["aero"]], ["acceleration", sent if sent != "" else "straights"])
+
+
+func test_no_attempt_is_lost_waiting_for_a_gap() -> void:
+	# Two cars here are due just before the last call, with a queue of cars passing the pit exit.
+	var setup := Field.setup(5, "aurel_crown")
+	Field.set_weather(setup, 0.0)
+	var sim := QualifyingSim.create(setup)
+	sim.advance(sim.last_call)
+	for i in sim._cars.size():
+		var car := sim._cars[i]
+		var due: bool = car["runs"] < QualifyingSim.ATTEMPTS and maxf(car["ready_at"], car["go_at"]) < sim.last_call - 3.0
+		check(car["phase"] != QualifyingSim.Phase.GARAGE or not due, "car %d missed its last attempt" % i)
+
+
 func test_leaving_and_resuming_changes_nothing() -> void:
 	var whole := QualifyingSim.create(Field.setup(7, "mirewater"))
 	whole.run_to_end()
