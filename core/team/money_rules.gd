@@ -1,10 +1,13 @@
 class_name MoneyRules
 extends RefCounted
 ## Paying, earning, borrowing and going broke.
+##
+## Regular money (wages, bills, the departments' budget, sponsors' retainers) builds up every week in
+## team.month and moves the balance when the month ends. Everything else moves it straight away.
 
 
-## How often a bold sponsor's target is counted on, in the middle forecast.
-const BONUS_ODDS := 0.45
+static func new_team_fields() -> Dictionary:
+	return {"month": {}, "last_month": {}}
 
 
 static func book(team: Dictionary, amount: int, category: String) -> void:
@@ -12,32 +15,78 @@ static func book(team: Dictionary, amount: int, category: String) -> void:
 	team.ledger[category] = team.ledger.get(category, 0) + amount
 
 
-static func weekly_bills(w: TeamWorld, team: Dictionary) -> Dictionary:
+## A week's regular money by category. Costs are below zero.
+static func weekly(w: TeamWorld, team: Dictionary) -> Dictionary:
 	var weeks := float(w.season_weeks())
-	var bills := {"driver_wages": 0, "staff_wages": 0, "running": 0, "upkeep": 0, "loan": 0}
-	for d: Dictionary in w.team_drivers(team.id):
-		bills.driver_wages += int(round(d.contract.salary / weeks))
-	for d: Dictionary in w.academy_drivers(team.id):
-		bills.driver_wages += int(round(d.contract.salary / weeks))
-	for role: String in TeamBalance.STAFF_ROLES:
-		var s := w.staff_in(team.id, role)
-		if not s.is_empty():
-			bills.staff_wages += int(round(s.salary / weeks))
-	bills.running = int(round(TeamBalance.money(TeamBalance.RUNNING_COST, team.tier) / weeks))
-	bills.upkeep = int(round(BaseRules.upkeep(team) / weeks))
-	if team.loan > 0:
-		bills.loan = mini(team.loan, team.loan_weekly)
-	return bills
+	var lines := {"sponsors": 0, "driver_wages": 0, "staff_wages": 0}
+	for slot: String in TeamBalance.SPONSOR_SLOTS:
+		if not team.sponsors[slot].is_empty():
+			lines.sponsors += _weekly_share(w, team.sponsors[slot].monthly)
+	for d: Dictionary in w.team_drivers(team.id) + w.academy_drivers(team.id):
+		lines.driver_wages -= int(round(d.contract.salary / weeks))
+	for s: Dictionary in w.state.staff.values():
+		if s.team_id == team.id:
+			lines.staff_wages -= int(round(s.salary / weeks))
+	lines.development = 0 if DepartmentRules.stopped(team) else -_weekly_share(w, team.budget)
+	lines.running = -int(round(TeamBalance.money(TeamBalance.RUNNING_COST, team.tier) / weeks))
+	lines.upkeep = -int(round(BaseRules.upkeep(team) / weeks))
+	lines.loan = -mini(team.loan, team.loan_weekly)
+	return lines
 
 
-static func pay_week(w: TeamWorld, team: Dictionary) -> void:
-	var bills := weekly_bills(w, team)
-	for category: String in bills:
-		if bills[category] != 0:
-			book(team, -bills[category], category)
-	team.loan -= bills.loan
-	if bills.loan > 0 and team.loan <= 0:
+static func _weekly_share(w: TeamWorld, monthly: int) -> int:
+	return int(round(monthly * TeamBalance.MONTHS / float(w.season_weeks())))
+
+
+## True if a month closes at the end of this week. The last month always closes with the season.
+static func is_month_end(w: TeamWorld, week: int) -> bool:
+	for month in range(1, TeamBalance.MONTHS + 1):
+		if week == roundi(float(month) * w.season_weeks() / TeamBalance.MONTHS):
+			return true
+	return false
+
+
+static func weeks_to_month_end(w: TeamWorld) -> int:
+	for week in range(w.week() + 1, w.season_weeks() + 1):
+		if is_month_end(w, week):
+			return week - w.week()
+	return 0
+
+
+static func pass_week(w: TeamWorld, team: Dictionary) -> void:
+	var lines := weekly(w, team)
+	for category: String in lines:
+		if lines[category] != 0:
+			team.month[category] = team.month.get(category, 0) + lines[category]
+	team.loan += lines.loan
+	if lines.loan < 0 and team.loan <= 0:
 		w.note("loan_repaid", team.id, "%s paid off its loan." % team.name)
+
+
+## Settle what has built up.
+static func close_month(w: TeamWorld, team: Dictionary) -> void:
+	if team.month.is_empty():
+		return
+	var total := 0
+	for category: String in team.month:
+		book(team, team.month[category], category)
+		total += team.month[category]
+	team.last_month = team.month
+	team.month = {}
+	w.note("month_end", team.id, "The month's bills and sponsors are settled.", {"profit": total})
+
+
+## This month's regular money, for the bar at the top of the screens:
+## {lines: {category: amount}, income, costs, profit, weeks_left}. Race money comes on top.
+static func month(w: TeamWorld, team: Dictionary) -> Dictionary:
+	var lines := weekly(w, team)
+	var view := {"lines": {}, "income": 0, "costs": 0, "profit": 0, "weeks_left": weeks_to_month_end(w)}
+	for category: String in lines:
+		var amount := int(round(lines[category] * w.season_weeks() / float(TeamBalance.MONTHS)))
+		view.lines[category] = amount
+		view["income" if amount > 0 else "costs"] += absi(amount)
+		view.profit += amount
+	return view
 
 
 ## Called after everything else in a week. Counts weeks spent past the debt limit.
@@ -86,43 +135,30 @@ static func take_loan(w: TeamWorld, team: Dictionary) -> Dictionary:
 	return {"ok": true, "amount": terms.amount, "owed": terms.owed, "weekly": terms.weekly}
 
 
-## What is still to pay this season to finish testing a design. 0 for "".
-static func testing_bill(w: TeamWorld, team: Dictionary, design_id: String) -> int:
-	if not team.designs.has(design_id):
-		return 0
-	var test := CarRules.testing(team, team.designs[design_id])
-	return test.weekly * mini(test.weeks, maxi(0, w.season_weeks() - w.week()))
-
-
 ## What the balance is likely to be when the season ends, before final prize money.
-## Low assumes bold sponsors never pay; high assumes they always do.
+## Low assumes no sponsor's goal is met; high assumes they all are.
 static func forecast(w: TeamWorld, team: Dictionary) -> Dictionary:
-	var weekly := 0
-	var bills := weekly_bills(w, team)
-	for amount: int in bills.values():
-		weekly += amount
+	var lines := weekly(w, team)
+	var costs := 0
+	var regular := 0
+	for category: String in lines:
+		if category != "loan":
+			regular += lines[category]
+		costs -= mini(0, lines[category])
 	var weeks_left := maxi(0, w.season_weeks() - w.week())
 	var loan_left: int = mini(team.loan, team.loan_weekly * weeks_left)
 	var races_left := maxi(0, w.season_races(team.series_id) - int(team.season_races))
-	var rank := w.strength_rank(team.id)
-	var count := w.teams_in(team.series_id).size()
-	var purse := race_purse(w, team) * TeamBalance.position_share(rank, count, 1.6)
-	var flat := 0
-	var bonus := 0
+	var purse := race_purse(w, team) * TeamBalance.position_share(w.strength_rank(team.id), w.teams_in(team.series_id).size(), 1.6)
+	var hoped := 0
+	var most := 0
 	for slot: String in TeamBalance.SPONSOR_SLOTS:
-		var deal: Dictionary = team.sponsors[slot]
-		if not deal.is_empty():
-			flat += deal.per_race
-			# Season targets pay at the end, so they can't be counted on before then.
-			if deal.target.get("kind", "") != "season_position":
-				bonus += deal.bonus
-	var base: int = team.money - (weekly - bills.loan) * weeks_left - loan_left - testing_bill(w, team, team.testing) + int((purse + flat) * races_left)
-	return {
-		"weekly_costs": weekly,
-		"low": base,
-		"expected": base + int(bonus * races_left * BONUS_ODDS),
-		"high": base + bonus * races_left,
-	}
+		var worth := SponsorRules.goals_worth(team.sponsors[slot], races_left)
+		hoped += worth.expected
+		most += worth.high
+	var base: int = team.money + regular * weeks_left - loan_left + int(purse * races_left)
+	for amount: int in team.month.values():
+		base += amount
+	return {"weekly_costs": costs, "low": base, "expected": base + hoped, "high": base + most}
 
 
 ## Money that can be spent now without the season ending in the red.

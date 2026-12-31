@@ -27,12 +27,12 @@ static func after_event(w: TeamWorld, team: Dictionary, result: Dictionary, term
 			MoneyRules.book(team, -TeamBalance.money(share, team.tier), "repairs")
 		for i in team.cars.size():
 			if team.cars[i].driver_id == row.driver_id:
-				_after_car(w, team, i, row, dnf, expected, terms, result.get("wet", false))
+				_after_car(w, team, row, dnf, expected, terms, result.get("wet", false))
 	if won > 0:
 		MoneyRules.book(team, won, "event_prizes")
 
 
-static func _after_car(w: TeamWorld, team: Dictionary, car: int, row: Dictionary, dnf: bool, expected: Dictionary,
+static func _after_car(w: TeamWorld, team: Dictionary, row: Dictionary, dnf: bool, expected: Dictionary,
 		terms: Dictionary, wet: bool) -> void:
 	var d: Dictionary = w.state.drivers[row.driver_id]
 	# Wins and podiums on a driver's record are championship ones.
@@ -47,10 +47,8 @@ static func _after_car(w: TeamWorld, team: Dictionary, car: int, row: Dictionary
 	if not dnf:
 		for skill: String in terms.learn:
 			d.skills[skill] += maxf(0.0, d.potential[skill] - d.skills[skill]) * terms.learn[skill]
-	if not terms.same_cars:
-		CarRules.after_race(team, car, dnf)
-		for extra in (0 if dnf else terms.proving):
-			CarRules.after_race(team, car, false)
+		if not terms.same_cars:
+			team.car.reliability += terms.proving * CarRules.headroom(team, "reliability")
 
 
 ## {driver_id: place} if everyone finished where their car and skill put them.

@@ -6,14 +6,16 @@ const TOP := {
 	"version": TYPE_INT, "next_id": TYPE_INT, "week": TYPE_INT, "season": TYPE_INT, "season_weeks": TYPE_INT,
 	"player_team_id": TYPE_STRING, "series": TYPE_DICTIONARY, "teams": TYPE_DICTIONARY,
 	"drivers": TYPE_DICTIONARY, "staff": TYPE_DICTIONARY, "sponsor_book": TYPE_ARRAY, "names": TYPE_DICTIONARY,
-	"rival_book": TYPE_DICTIONARY, "player_book": TYPE_DICTIONARY,
+	"rival_book": TYPE_DICTIONARY, "player_book": TYPE_DICTIONARY, "posts": TYPE_ARRAY, "shortlists": TYPE_DICTIONARY,
+	"dilemma": TYPE_DICTIONARY, "dilemma_week": TYPE_INT, "dilemmas_seen": TYPE_ARRAY,
 }
 const SERIES := {"tier": TYPE_INT, "races": TYPE_INT}
 const TEAM := {
 	"id": TYPE_STRING, "name": TYPE_STRING, "series_id": TYPE_STRING, "tier": TYPE_INT, "colors": TYPE_DICTIONARY,
 	"habits": TYPE_DICTIONARY, "money": TYPE_INT, "ledger": TYPE_DICTIONARY, "last_ledger": TYPE_DICTIONARY,
-	"reputation": TYPE_FLOAT, "base": TYPE_DICTIONARY, "building": TYPE_DICTIONARY, "cars": TYPE_ARRAY,
-	"designs": TYPE_DICTIONARY, "projects": TYPE_ARRAY, "testing": TYPE_STRING, "sponsors": TYPE_DICTIONARY,
+	"popularity": TYPE_FLOAT, "base": TYPE_DICTIONARY, "building": TYPE_DICTIONARY, "cars": TYPE_ARRAY,
+	"car": TYPE_DICTIONARY, "budget": TYPE_INT, "budget_set": TYPE_BOOL, "split": TYPE_DICTIONARY, "found": TYPE_DICTIONARY,
+	"month": TYPE_DICTIONARY, "last_month": TYPE_DICTIONARY, "sponsors": TYPE_DICTIONARY,
 	"sponsor_offers": TYPE_ARRAY, "pit_crew": TYPE_FLOAT, "loan": TYPE_INT, "loan_weekly": TYPE_INT,
 	"debt_weeks": TYPE_INT, "season_races": TYPE_INT, "player_read": TYPE_FLOAT,
 }
@@ -29,11 +31,14 @@ const STAFF := {
 	"id": TYPE_STRING, "name": TYPE_STRING, "role": TYPE_STRING, "skill": TYPE_FLOAT, "trait": TYPE_STRING,
 	"team_id": TYPE_STRING, "salary": TYPE_INT, "seasons_left": TYPE_INT,
 }
-const DESIGN := {"id": TYPE_STRING, "area": TYPE_STRING, "rating": TYPE_FLOAT, "proven": TYPE_FLOAT}
+const ENGINEER := {"leadership": TYPE_FLOAT, "technical": TYPE_FLOAT}
 const DEAL := {
-	"id": TYPE_STRING, "name": TYPE_STRING, "slot": TYPE_STRING, "kind": TYPE_STRING, "per_race": TYPE_INT,
-	"bonus": TYPE_INT, "target": TYPE_DICTIONARY, "hits": TYPE_INT, "races": TYPE_INT,
+	"id": TYPE_STRING, "name": TYPE_STRING, "slot": TYPE_STRING, "kind": TYPE_STRING, "monthly": TYPE_INT,
+	"bonus": TYPE_INT, "goal": TYPE_DICTIONARY, "hits": TYPE_INT, "races": TYPE_INT,
 }
+const GOAL := {"kind": TYPE_STRING, "difficulty": TYPE_STRING, "pay": TYPE_INT, "text": TYPE_STRING}
+const DILEMMA := {"id": TYPE_STRING, "title": TYPE_STRING, "who": TYPE_STRING, "from": TYPE_STRING, "text": TYPE_STRING,
+	"answers": TYPE_ARRAY, "weeks_left": TYPE_INT, "driver_id": TYPE_STRING}
 
 
 static func problems(state: Dictionary) -> Array[String]:
@@ -51,7 +56,11 @@ static func problems(state: Dictionary) -> Array[String]:
 	for id: String in state.drivers:
 		_driver_fields(state.drivers[id], id, found)
 	for id: String in state.staff:
-		_fields(state.staff[id], STAFF, id, found)
+		if _fields(state.staff[id], STAFF, id, found) and state.staff[id].role in TeamBalance.DEPARTMENTS:
+			_fields(state.staff[id], ENGINEER, id, found)
+	if not state.dilemma.is_empty() and _fields(state.dilemma, DILEMMA, "dilemma", found):
+		for answer: Variant in state.dilemma.answers:
+			_fields(answer, {"text": TYPE_STRING, "note": TYPE_STRING, "effects": TYPE_DICTIONARY}, "dilemma answer", found)
 	# Only once every field is there is it safe to compare them with each other.
 	if found.is_empty():
 		_links(state, found)
@@ -88,17 +97,14 @@ static func _team_fields(team: Variant, id: String, found: Array[String]) -> voi
 	_fields(team.habits, {"aggression": TYPE_FLOAT, "early_pit": TYPE_FLOAT, "rain_gamble": TYPE_FLOAT}, id + " habits", found)
 	if not team.building.is_empty():
 		_fields(team.building, {"facility": TYPE_STRING, "weeks_left": TYPE_INT}, id + " building", found)
-	for project: Variant in team.projects:
-		_fields(project, {"area": TYPE_STRING, "bold": TYPE_BOOL, "weeks_left": TYPE_INT}, id + " project", found)
-	for design: Variant in team.designs.values():
-		_fields(design, DESIGN, id + " design", found)
+	_fields(team.car, _all(TeamBalance.AREAS, TYPE_FLOAT), id + " car ratings", found)
+	_fields(team.split, _all(TeamBalance.DEPARTMENTS, TYPE_INT), id + " budget split", found)
 	for car: Variant in team.cars:
-		if _fields(car, {"car_id": TYPE_STRING, "driver_id": TYPE_STRING, "fitted": TYPE_DICTIONARY}, id + " car", found):
-			_fields(car.fitted, _all(TeamBalance.AREAS, TYPE_STRING), car.car_id, found)
+		_fields(car, {"car_id": TYPE_STRING, "driver_id": TYPE_STRING}, id + " car", found)
 	if _fields(team.sponsors, _all(TeamBalance.SPONSOR_SLOTS, TYPE_DICTIONARY), id + " sponsors", found):
 		for deal: Dictionary in team.sponsors.values():
-			if not deal.is_empty():
-				_fields(deal, DEAL, id + " sponsor", found)
+			if not deal.is_empty() and _fields(deal, DEAL, id + " sponsor", found) and not deal.goal.is_empty():
+				_fields(deal.goal, GOAL, id + " sponsor goal", found)
 	for offer: Variant in team.sponsor_offers:
 		_fields(offer, DEAL, id + " sponsor offer", found)
 
@@ -134,9 +140,6 @@ static func _links(state: Dictionary, found: Array[String]) -> void:
 			seated[car.driver_id] = true
 			if state.drivers[car.driver_id].team_id != team.id:
 				found.append("%s and %s disagree" % [car.car_id, car.driver_id])
-			for area: String in TeamBalance.AREAS:
-				if not team.designs.has(car.fitted[area]):
-					found.append("%s has no %s part" % [car.car_id, area])
 	for d: Dictionary in state.drivers.values():
 		if d.status not in ["race", "academy", "prospect", "free"]:
 			found.append("%s has an unknown status" % d.id)

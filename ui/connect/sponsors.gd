@@ -1,5 +1,5 @@
 extends TeamConnector
-## Sponsor deals: what each would pay over the races that are left.
+## Sponsor deals: what each pays a month, and the goal it sets for the next race.
 
 const SPACES := {"main": "Main", "side_a": "Left side", "side_b": "Right side"}
 
@@ -20,7 +20,7 @@ func get_data() -> Dictionary:
 		"offers_title": "One space on the car is empty" if open.size() == 1 else "%d spaces on the car are empty" % open.size(),
 		"none_note": "Every space is sold. New offers come when the season ends.",
 		"standing": "On paper, your team is %s of %d in this series." % [Look.ordinal(world().strength_rank(t.id)), world().teams_in(t.series_id).size()],
-		"offers": t.sponsor_offers.map(func(o: Dictionary) -> Dictionary: return _offer(o, _safe(t, o.slot), left)),
+		"offers": t.sponsor_offers.map(func(o: Dictionary) -> Dictionary: return _offer(o, left)),
 	}
 
 
@@ -32,37 +32,30 @@ func on_action(name: String, payload: Dictionary) -> bool:
 	return true
 
 
-func _safe(t: Dictionary, slot: String) -> int:
-	for o: Dictionary in t.sponsor_offers:
-		if o.slot == slot and o.kind == "safe":
-			return o.per_race
-	return 0
-
-
 func _deal(d: Dictionary, slot: String, left: int) -> Dictionary:
 	var note := "%s sponsor. " % SPACES[slot]
-	if d.kind == "safe":
-		note += "Steady deal, %s left." % count(left, "race")
-	elif d.target.kind == "season_position":
-		note += "%s for a bonus of %s for every race." % [d.target.text, Look.money(d.bonus)]
+	if d.has("target"):
+		# A deal from before sponsors set goals.
+		note += "%s and it pays %s for every race when the season ends." % [d.target.text, Look.money(d.bonus)]
+	elif d.bonus <= 0:
+		# So is one that only ever paid a set fee.
+		note += "It asks for nothing more. New deals set goals for each race."
+	elif left == 0:
+		note += "Met %d of %s this season." % [d.hits, count(d.races, "goal")]
 	else:
-		note += "%s for %s more. Done in %d of %s so far." % [d.target.text, Look.money(d.bonus), d.hits, count(d.races, "race")]
-	return {"name": d.name, "pays": d.per_race, "note": note}
+		note += "Next race: %s for %s more." % [_lower_first(d.goal.get("text", "")), Look.money(d.goal.get("pay", 0))]
+		if d.races > 0:
+			note += " Met %d of %d so far." % [d.hits, d.races]
+	return {"name": d.name, "pays": d.monthly, "note": note}
 
 
-func _offer(o: Dictionary, safe: int, left: int) -> Dictionary:
-	var at_end: bool = o.target.get("kind", "") == "season_position"
-	var advice := ""
-	if o.kind == "bold" and left > 0:
-		var short: int = (safe - o.per_race) * left
-		var needed := ceili(float(short) / maxi(1, o.bonus))
-		if at_end:
-			advice = "Miss the target and it pays %s less than the steady deal." % Look.money(short)
-		elif needed <= left:
-			advice = "It beats the steady deal if you manage it in %d of the %s left." % [needed, count(left, "race")]
+func _offer(o: Dictionary, left: int) -> Dictionary:
+	var goals := SponsorRules.goals_worth(o, left)
+	var sure := WhatIf.money(world(), team(), {"monthly": o.monthly})
+	var steady: int = sure.expected - sure.before
 	return {
-		"id": o.id, "slot": o.slot, "name": o.name, "kind": o.kind, "pays": o.per_race, "bonus": o.bonus, "at_end": at_end,
-		"target": _lower_first(o.target.get("text", "")), "low": o.per_race * left, "high": (o.per_race + o.bonus) * left, "advice": advice,
+		"id": o.id, "slot": o.slot, "name": o.name, "kind": o.kind, "pays": o.monthly, "bonus": o.bonus,
+		"low": steady, "expected": steady + goals.expected, "high": steady + goals.high,
 	}
 
 

@@ -6,13 +6,13 @@ extends RefCounted
 ##   MANAGE      run the team, then advance_week()
 ##   RACE        the player's race is due: race_setup(), run it, then finish_race(result)
 ##               The same goes for a special event, once enter_event() has been called.
-##   SEASON_OVER show last_summary, then start_next_season()
+##   SEASON_OVER show last_summary, let the player answer_invitation() if there is one, then start_next_season()
 ##   TEAM_LOST   the team went broke: team_offers(), then take_over(team_id)
 ##
 ## `team` arguments are the TeamWorld, which holds every team's cars, people and money.
 ## Functions that move time on return an array of events: {type, team_id, text, data}.
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 
 const MANAGE := "manage"
 const RACE := "race"
@@ -49,6 +49,11 @@ var event := {}
 ## Events the player has finished: [{id, race_id, season, week, track_id, places, prize}], where
 ## places are the team's finishing places, best first, and 0 means out.
 var event_log := []
+## The mailbox, newest first. See CareerMail.
+var mail := []
+## False from the end of a season until the teams have been told how it ended. That waits for the
+## next season to start, so an invitation can still be turned down.
+var settled := true
 
 ## Track dictionaries by id. Game content, so it is supplied on start and load rather than saved.
 var _tracks := {}
@@ -66,6 +71,7 @@ static func create(seed_value: int, team_id: String, tracks: Array, team: Object
 	career.stints.append({"team_id": team_id, "from_season": 1, "from_week": 0})
 	team.set_player_team(team_id)
 	career._begin_season()
+	CareerMail.welcome(career.mail, _name_of(team, team_id))
 	return career
 
 
@@ -77,6 +83,14 @@ func player_series() -> String:
 
 func teams_in(series_id: String) -> Array:
 	return series_of.keys().filter(func(id: String) -> bool: return series_of[id] == series_id)
+
+
+func unread_mail() -> int:
+	return CareerMail.unread(mail)
+
+
+func read_mail(id: int) -> void:
+	CareerMail.read(mail, id)
 
 
 ## Best first. kind is "drivers" or "teams".
@@ -149,7 +163,7 @@ func advance_week(team: Object) -> Array:
 		if series_id != player_series():
 			events.append_array(_run_quick_race(series_id, team))
 	events.append_array(_settle(team))
-	return events
+	return _filed(events)
 
 
 ## Pays the fee for this week's event and makes it the race that is due. Returns {ok, reason}.
@@ -226,13 +240,28 @@ func finish_race(result: Dictionary, team: Object) -> Array:
 	var events := _score(player_series(), race, result, team) if event.is_empty() else _finish_event(result, team)
 	weekend = {}
 	events.append_array(_settle(team))
-	return events
+	return _filed(events)
+
+
+## The series that has invited the player's team up, or "". Only while the season is over.
+func invitation() -> String:
+	return String(last_summary.get("invitation", "")) if phase == SEASON_OVER else ""
+
+
+## The best teams of a series are invited to the one above. Turning it down passes the place to the
+## next team. The answer can change until the next season starts; no answer means yes.
+func answer_invitation(accept: bool) -> Dictionary:
+	if invitation() == "":
+		return {"ok": false, "reason": "There is no invitation to answer."}
+	_place_teams(not accept)
+	return {"ok": true}
 
 
 func start_next_season(team: Object) -> Array:
 	if phase != SEASON_OVER:
 		push_warning("start_next_season ignored during phase " + phase)
 		return []
+	var events: Array = _tell_teams(team)
 	season += 1
 	week = 0
 	series_of = next_series_of
@@ -240,10 +269,10 @@ func start_next_season(team: Object) -> Array:
 	next_series_of = {}
 	next_rules = {}
 	_begin_season()
-	var events := [_event("season_started", player_team_id, "Season %d begins in the %s." % [
-		season, SeasonFormat.SERIES_NAMES[player_series()]], {"season": season})]
+	events.append(_event("season_started", player_team_id, "Season %d begins in the %s." % [
+		season, SeasonFormat.SERIES_NAMES[player_series()]], {"season": season}))
 	events.append_array(_settle(team))
-	return events
+	return _filed(events)
 
 
 # --- Going broke ---
@@ -279,7 +308,7 @@ func take_over(team_id: String, team: Object) -> Array:
 		_name(team_id, team), SeasonFormat.SERIES_NAMES[player_series()]], {"old_team_id": old_team_id}))
 	phase = MANAGE
 	events.append_array(_settle(team))
-	return events
+	return _filed(events)
 
 
 # --- Saving ---
@@ -304,6 +333,8 @@ func to_dict() -> Dictionary:
 		"news": news.duplicate(true),
 		"event": event.duplicate(true),
 		"event_log": event_log.duplicate(true),
+		"mail": mail.duplicate(true),
+		"settled": settled,
 	}
 
 
@@ -335,6 +366,8 @@ static func from_dict(data: Dictionary, tracks: Array) -> Career:
 	career.news = data["news"].duplicate(true)
 	career.event = data["event"].duplicate(true)
 	career.event_log = data["event_log"].duplicate(true)
+	career.mail = data["mail"].duplicate(true)
+	career.settled = data["settled"]
 	career._use_tracks(tracks)
 	if not career.validate().is_empty():
 		return null
@@ -349,6 +382,10 @@ static func migrate(data: Dictionary, from_version: int) -> Dictionary:
 	if from_version < 3:
 		data["event"] = {}
 		data["event_log"] = []
+	if from_version < 4:
+		data["mail"] = []
+		# Older versions told the teams as soon as the season ended.
+		data["settled"] = true
 	return data
 
 
@@ -469,19 +506,6 @@ func _end_season(team: Object) -> Array:
 	var final_order := {}
 	for series_id: String in SeasonFormat.SERIES_ORDER:
 		final_order[series_id] = Standings.ranked_ids(tables[series_id], "teams")
-	var promoted := []
-	var relegated := []
-	next_series_of = series_of.duplicate()
-	for i in SeasonFormat.SERIES_ORDER.size() - 1:
-		var lower: String = SeasonFormat.SERIES_ORDER[i]
-		var upper: String = SeasonFormat.SERIES_ORDER[i + 1]
-		for team_id: String in final_order[lower].slice(0, SeasonFormat.PROMOTION_PLACES):
-			next_series_of[team_id] = upper
-			promoted.append(team_id)
-		for team_id: String in final_order[upper].slice(-SeasonFormat.PROMOTION_PLACES):
-			next_series_of[team_id] = lower
-			relegated.append(team_id)
-
 	var champions := {}
 	for series_id: String in SeasonFormat.SERIES_ORDER:
 		var driver_id: String = Standings.ranked_ids(tables[series_id], "drivers")[0]
@@ -493,26 +517,55 @@ func _end_season(team: Object) -> Array:
 			"driver_name": String(team.driver(driver_id).get("name", "")),
 		}
 	var position: int = final_order[player_series()].find(player_team_id) + 1
+	var tier := SeasonFormat.tier(player_series())
+	var invited: bool = tier < SeasonFormat.SERIES_ORDER.size() and position <= SeasonFormat.PROMOTION_PLACES
 	last_summary = {
 		"season": season,
 		"standings": final_order,
-		"promoted": promoted,
-		"relegated": relegated,
 		"champions": champions,
+		"invitation": SeasonFormat.SERIES_ORDER[tier] if invited else "",
 		"player": {"team_id": player_team_id, "team_name": _name(player_team_id, team),
 			"series_id": player_series(), "position": position,
-			"points": tables[player_series()]["teams"][player_team_id]["points"],
-			"next_series_id": next_series_of[player_team_id]},
+			"points": tables[player_series()]["teams"][player_team_id]["points"]},
 	}
-	history.append({"season": season, "champions": champions, "player": last_summary["player"]})
+	history.append({"season": season, "champions": champions, "player": {}})
+	_place_teams(false)
 	phase = SEASON_OVER
+	settled = false
+	return [_season_event(position, team)]
 
+
+## Works out who races where next season. `declined` keeps the player's team where it is.
+func _place_teams(declined: bool) -> void:
+	var promoted := []
+	var relegated := []
+	next_series_of = series_of.duplicate()
+	for i in SeasonFormat.SERIES_ORDER.size() - 1:
+		var upper: String = SeasonFormat.SERIES_ORDER[i + 1]
+		var lower: String = SeasonFormat.SERIES_ORDER[i]
+		var willing: Array = last_summary["standings"][lower].filter(func(id: String) -> bool:
+			return not (declined and id == player_team_id))
+		for team_id: String in willing.slice(0, SeasonFormat.PROMOTION_PLACES):
+			next_series_of[team_id] = upper
+			promoted.append(team_id)
+		for team_id: String in last_summary["standings"][upper].slice(-SeasonFormat.PROMOTION_PLACES):
+			next_series_of[team_id] = lower
+			relegated.append(team_id)
+	last_summary["promoted"] = promoted
+	last_summary["relegated"] = relegated
+	last_summary["player"]["next_series_id"] = next_series_of[player_team_id]
+	history[-1]["player"] = last_summary["player"].duplicate()
+
+
+## Prizes, contracts and new faces, once nothing about the season can change any more.
+func _tell_teams(team: Object) -> Array:
+	if settled:
+		return []
+	settled = true
 	var for_team := last_summary.duplicate(true)
 	for_team["next_series_of"] = next_series_of.duplicate()
 	for_team["next_rules"] = next_rules.duplicate(true)
-	var events: Array = team.on_season_end(for_team)
-	events.append(_season_event(position, team))
-	return events
+	return team.on_season_end(for_team)
 
 
 func _season_event(position: int, team: Object) -> Dictionary:
@@ -522,7 +575,7 @@ func _season_event(position: int, team: Object) -> Dictionary:
 	var text := "%s finished %d of %d in the %s." % [
 		team_name, position, teams_in(before).size(), SeasonFormat.SERIES_NAMES[before]]
 	if SeasonFormat.tier(after) > SeasonFormat.tier(before):
-		text += " You are promoted to the %s." % SeasonFormat.SERIES_NAMES[after]
+		text += " You are invited to join the %s." % SeasonFormat.SERIES_NAMES[after]
 	elif SeasonFormat.tier(after) < SeasonFormat.tier(before):
 		text += " You drop to the %s." % SeasonFormat.SERIES_NAMES[after]
 	elif position == 1:
@@ -536,7 +589,17 @@ func _event(type: String, team_id: String, text: String, data: Dictionary) -> Di
 	return {"type": type, "team_id": team_id, "text": text, "data": data}
 
 
+## Puts what concerns the player in the mailbox, and passes the events on.
+func _filed(events: Array) -> Array:
+	CareerMail.file(mail, events, player_team_id, teams_in(player_series()), season, week)
+	return events
+
+
 func _name(team_id: String, team: Object) -> String:
+	return _name_of(team, team_id)
+
+
+static func _name_of(team: Object, team_id: String) -> String:
 	return String(team.team_info(team_id).get("name", team_id))
 
 

@@ -52,41 +52,37 @@ static func _home(app: UiApp, seen: Array) -> Dictionary:
 	var options := []
 	if "sponsor" in jobs:
 		options.append({"screen": "sponsors", "title": "Find a sponsor"})
-	if "project" in jobs:
-		options.append({"screen": "car", "title": "Build a part"})
+	if "budget" in jobs:
+		options.append({"screen": "car", "title": "Set the budget"})
 	if options.is_empty() or "first_week" in seen:
 		return {"id": "next_week", "title": "Time moves when you say so", "point": ["Next week"], "done": ["next_step"],
-			"text": "Each week parts get built, drivers train and bills are paid. Look around first if you like. Nothing happens until you press Next week."}
+			"text": "Each week the departments work on the car and drivers train. Look around first if you like. Nothing happens until you press Next week."}
 	var weeks: int = int(career.next_race().week) - career.week
 	var when := "in %s" % ("1 week" if weeks == 1 else "%d weeks" % weeks)
 	if options.size() == 1:
 		return {"id": "first_week", "stays": true, "title": "One more job worth doing", "options": options,
-			"text": "The workshop has nothing to build. A part takes weeks, so starting early pays." if options[0].screen == "car"
-				else "There is empty space on your car, and companies will pay for it at every race."}
+			"text": "Your departments are waiting to hear what they may spend. The car improves week by week, so early money pays." if options[0].screen == "car"
+				else "There is empty space on your car, and companies will pay for it every month."}
 	return {"id": "first_week", "stays": true, "title": "Your first week in charge", "options": options,
-		"text": "The first race is %s. Find the money for a faster car, or start building it now?" % when}
+		"text": "The first race is %s. Find the money for a faster car, or decide what to spend on it now?" % when}
 
 
 static func _car(app: UiApp) -> Dictionary:
 	var s := app.screen
-	if not _first_weeks(app) or s._view != "build" or s.data.free_slots < 1:
+	if not _first_weeks(app) or not s.data.changed:
 		return {}
-	if s._pick != "":
-		return {"id": "car_way", "title": "Careful or bold?", "point": ["Careful", "Bold"], "done": ["build_part"],
-			"text": "Careful gives a gain you can count on. Bold might gain more or less, and is likelier to break down at first."}
 	var track: Dictionary = app.game.track(app.game.session.career.next_race().get("track_id", ""))
 	var demands: Dictionary = track.get("demands", {})
 	var power := float(demands.get("power", 0.5))
-	var wants := "rewards power, which comes from the engine" if power > 0.55 \
-		else ("rewards grip, which comes from the wings and floor" if power < 0.45 else "needs power and grip about equally")
+	var wants := "rewards power, which design finds" if power > 0.55 \
+		else ("rewards grip, which aerodynamics finds" if power < 0.45 else "needs power and grip about equally")
 	# What is unusual about a track matters more than its corners.
 	if float(demands.get("reliability", 1.0)) >= UNUSUAL:
-		wants = "breaks cars, so a stronger gearbox helps you finish"
+		wants = "breaks cars, so manufacturing helps you finish"
 	elif float(demands.get("cooling", 1.0)) >= UNUSUAL:
-		wants = "runs engines hot, so better radiators help you finish"
-	return {"id": "car_pick", "title": "What should you build first?",
-		"point": s.data.projects.map(func(p: Dictionary) -> String: return p.title),
-		"text": "Your first track, %s, %s. Closing the gap where rivals are ahead helps everywhere." % [track.get("name", ""), wants]}
+		wants = "runs engines hot, so manufacturing helps you finish"
+	return {"id": "car_budget", "title": "What should they work on?", "point": ["More for", "Less for"], "done": ["set_budget"],
+		"text": "Your first track, %s, %s. Share the budget out, check the money below, then set it." % [track.get("name", ""), wants]}
 
 
 static func _sponsors(app: UiApp) -> Dictionary:
@@ -94,7 +90,7 @@ static func _sponsors(app: UiApp) -> Dictionary:
 		return {}
 	return {"id": "sponsor", "title": "Safe money, or a bet?", "done": ["sign_sponsor"],
 		"point": app.screen.data.offers.map(func(o: Dictionary) -> String: return o.name),
-		"text": "Some sponsors pay the same every race. Others pay less, plus a bonus if you hit a target. How good do you think your team will be?"}
+		"text": "Some sponsors pay mostly by the month. Others pay mostly for goals they set at each race. How good do you think your team will be?"}
 
 
 static func _drivers(app: UiApp) -> Dictionary:

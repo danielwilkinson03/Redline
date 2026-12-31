@@ -1,7 +1,7 @@
 extends UiScreen
-## The three people who make you better at decisions, parts and pit stops.
+## The people who run the three departments, the race forecasts and the pit stops.
 
-## The job being looked at, or "" for all three.
+## The job being looked at, or "" for all of them.
 var _role := ""
 var _pick := ""
 var _seasons := 2
@@ -22,7 +22,7 @@ func build() -> void:
 				Ui.text("%s. %s" % [s.role, "Nobody has this job" if s.empty else "%s a season, %s" % [Look.money(s.pay), s.contract]], "body", Look.MUTED),
 			], 2), Ui.text(str(roundi(s.skill)), "bignum", Look.CREAM, false)]),
 			Gauge.make(s.skill / 100.0),
-			Ui.text(s.effect, "body"),
+			Ui.text(s.effect if s.scores == "" else "%s %s" % [s.effect, s.scores], "body"),
 			Tap.words("Hire someone" if s.empty else "New contract or someone else").then(func() -> void:
 				_role = s.id
 				_pick = ""
@@ -50,6 +50,12 @@ func _show_job(s: Dictionary) -> void:
 			_pick = id
 			refresh())
 		p.add_child(c)
+	if s.list_note != "":
+		p.add_child(Ui.text(s.list_note, "small", Look.MUTED))
+	if s.can_reject:
+		p.add_child(Tap.words("Reject this month's list").then(func() -> void:
+			_pick = ""
+			decide("reject_staff", {"role": s.id})))
 	if s.out_of_reach > 0:
 		p.add_child(Ui.text("%d more want to work for a stronger team." % s.out_of_reach if s.out_of_reach > 1 else "One more wants to work for a stronger team.", "small", Look.MUTED))
 	if chosen.is_empty():

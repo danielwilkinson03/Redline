@@ -7,7 +7,7 @@ extends RefCounted
 static func run_week(w: TeamWorld, team: Dictionary) -> void:
 	_sponsors(w, team)
 	_staff(w, team)
-	_parts(w, team)
+	_budget(w, team)
 	_academy(w, team)
 	_drivers(w, team)
 	_building(w, team)
@@ -26,8 +26,8 @@ static func _sponsors(w: TeamWorld, team: Dictionary) -> void:
 
 static func _staff(w: TeamWorld, team: Dictionary) -> void:
 	var good_enough := TeamBalance.STAFF_MEAN[team.tier] - 8.0
-	var budget := int(TeamBalance.money(TeamBalance.STAFF_PAY, team.tier) * 1.5)
 	for role: String in TeamBalance.STAFF_ROLES:
+		var budget := int(TeamBalance.money(TeamBalance.STAFF_PAY[role], team.tier) * 1.5)
 		var current := w.staff_in(team.id, role)
 		if not current.is_empty():
 			if current.seasons_left == 1 and w.progress() > 0.6 and current.skill >= good_enough \
@@ -35,57 +35,40 @@ static func _staff(w: TeamWorld, team: Dictionary) -> void:
 				StaffRules.renew(w, team, current.id, 2)
 			continue
 		var best := {}
-		for s: Dictionary in w.state.staff.values():
-			if s.team_id != "" or s.role != role:
-				continue
-			var wants := StaffRules.ask(w, team, s)
-			if wants.ok and wants.salary <= budget and (best.is_empty() or s.skill > best.skill):
+		for s: Dictionary in StaffRules.candidates(w, team, role):
+			if StaffRules.ask(w, team, s).salary <= budget:
 				best = s
+				break
 		if not best.is_empty():
 			StaffRules.hire(w, team, best.id, 2)
 
 
-static func _parts(w: TeamWorld, team: Dictionary) -> void:
-	# Bolder teams race parts sooner; careful ones test first.
-	var wants_proven: float = 65.0 - 55.0 * team.habits.aggression
-	var least := {}
-	for area: String in TeamBalance.AREAS:
-		var best := CarRules.best_design(team, area)
-		if best.proven >= wants_proven:
-			for i in team.cars.size():
-				CarRules.fit(w, team, i, best.id)
-		if best.proven < 95.0 and (least.is_empty() or best.proven < least.proven):
-			least = best
-	if not team.designs.has(team.testing) and not least.is_empty() and team.money > 0:
-		CarRules.set_testing(w, team, least.id)
-
-	if team.projects.size() >= CarRules.project_slots(team):
+## Once a month: spend what the season can carry, mostly where there is most to find.
+static func _budget(w: TeamWorld, team: Dictionary) -> void:
+	if w.week() > 1 and not MoneyRules.is_month_end(w, w.week()):
 		return
-	var spare := MoneyRules.spare(w, team)
-	while team.projects.size() < CarRules.project_slots(team):
-		var bold: bool = w.rng.randf() < 0.7 * team.habits.aggression
-		var cost := CarRules.project_cost(team, bold)
-		if spare < cost:
-			return
-		spare -= cost
-		var pick := ""
-		var pick_value := 0.0
-		for area: String in TeamBalance.AREAS:
-			if team.projects.any(func(p): return p.area == area):
-				continue
-			var likely := CarRules.project_range(w, team, area, bold)
-			var value: float = (likely.low + likely.high) * (0.15 + TeamBalance.AREA_WEIGHT[area]) * w.rng.randf_range(0.7, 1.3)
-			if value > pick_value:
-				pick = area
-				pick_value = value
-		if pick == "" or not CarRules.start_project(w, team, pick, bold).ok:
-			return
+	var months_left := maxf(0.5, float(w.season_weeks() - w.week()) * TeamBalance.MONTHS / w.season_weeks())
+	# Money already counted for the departments is there to spend again.
+	var free: float = MoneyRules.spare(w, team) + (0.0 if DepartmentRules.stopped(team) else team.budget * months_left)
+	var usual := float(DepartmentRules.usual_budget(team.tier))
+	var monthly := clampf(free / months_left * (0.75 + 0.3 * team.habits.aggression), usual * 0.25, usual * 1.5)
+	var pull := {}
+	var total := 0.0
+	for department: String in TeamBalance.DEPARTMENTS:
+		var left := 0.0
+		for area: String in TeamBalance.DEPARTMENT_AREAS[department]:
+			left += CarRules.headroom(team, area) * TeamBalance.AREA_WEIGHT[area]
+		pull[department] = (0.12 + left) * w.rng.randf_range(0.75, 1.25)
+		total += pull[department]
+	var split := {"aero": roundi(100.0 * pull.aero / total), "design": roundi(100.0 * pull.design / total)}
+	split.manufacturing = 100 - split.aero - split.design
+	DepartmentRules.set_budget(w, team, TeamBalance.round_money(monthly), split)
 
 
 static func _building(w: TeamWorld, team: Dictionary) -> void:
 	if not team.building.is_empty() or w.rng.randf() > 0.25:
 		return
-	var facility := TeamNames.pick(["workshop", "workshop", "simulator", "test_lab", "academy"], w.rng)
+	var facility := TeamNames.pick(TeamBalance.FACILITIES, w.rng)
 	if BaseRules.level(team, facility) >= team.tier + 2:
 		return
 	if MoneyRules.spare(w, team) > BaseRules.upgrade_cost(team, facility) * 1.5:
@@ -99,7 +82,7 @@ static func _academy(w: TeamWorld, team: Dictionary) -> void:
 
 
 static func seat_budget(team: Dictionary) -> int:
-	var usual: float = TeamBalance.money(TeamBalance.DRIVER_PAY * 1.35, team.tier) * (0.8 + team.reputation / 250.0)
+	var usual: float = TeamBalance.money(TeamBalance.DRIVER_PAY * 1.35, team.tier) * (0.8 + team.popularity / 250.0)
 	# A team sitting on savings can stretch further.
 	return int(usual + 0.04 * maxi(0, team.money - TeamBalance.money(TeamBalance.START_MONEY, team.tier)))
 

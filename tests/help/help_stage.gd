@@ -1,7 +1,7 @@
 extends Control
 ## Shows the help for new players over a real first week or race weekend, for a picture.
 
-@export_enum("home", "car", "car_way", "sponsors", "drivers", "next_week", "track", "cars", "plan", "qualifying", "race", "call", "debrief") var moment := "home"
+@export_enum("home", "car", "sponsors", "drivers", "next_week", "track", "cars", "plan", "qualifying", "race", "call", "debrief") var moment := "home"
 ## Open the "?" list, and then one of its topics.
 @export var guide := false
 @export var topic := ""
@@ -30,10 +30,6 @@ func _ready() -> void:
 	_app.game.start_career("copper_finch")
 	if moment in ["home", "car", "sponsors", "drivers"]:
 		_app.go(moment)
-	elif moment == "car_way":
-		_app.go("car")
-		_app.screen._pick = "power"
-		_app.screen.refresh()
 	elif moment == "next_week":
 		UiSettings.remember("tips_seen", ["first_week"])
 		_app.help._seen = ["first_week"]
