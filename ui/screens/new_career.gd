@@ -104,6 +104,7 @@ func _look_page() -> void:
 	fixed(SeasonPage.subtitle("Step 2 of 3"))
 	var main := Look.col(TeamColors.PAINTS[_main][1])
 	var plan := CarPlan.make(main, "", 300)
+	plan.trim = Look.col(TeamColors.PAINTS[_second][1])
 	fixed(Ui.panel(Ui.row([TeamBadge.make(_badge, main, 280), plan], 24), Look.PANEL, 32, 20))
 	var p := page(28)
 	p.add_child(Ui.text("Main color", "head"))
@@ -124,6 +125,14 @@ func _paints(chosen: int, pick: Callable) -> Control:
 		swatch.custom_minimum_size = Vector2(90, 100)
 		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		swatch.add_theme_stylebox_override("panel", SlantBox.make(Look.col(paint[1]), 18, 18))
+		if i == chosen:
+			# A pale edge, so a red paint still shows on the red button.
+			var edge := Panel.new()
+			edge.show_behind_parent = true
+			edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			edge.add_theme_stylebox_override("panel", SlantBox.make(Look.CREAM, 20, 20))
+			swatch.add_child(edge)
+			edge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, -9)
 		taps.append(Tap.make(swatch, "chosen" if i == chosen else "plain", paint[0] + (", chosen" if i == chosen else "")).then(func() -> void:
 			pick.call(i)
 			refresh()))

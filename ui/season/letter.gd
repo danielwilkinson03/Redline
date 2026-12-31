@@ -4,7 +4,7 @@ class_name Letter
 
 
 static func make(item: Dictionary, extra: Control = null, quiet := false) -> Control:
-	var band := Look.RAISED if quiet else Look.lit(Look.accent).darkened(0.35)
+	var band := Look.RAISED if quiet else Look.lit(Look.accent).darkened(0.12)
 	var ink := Look.ink_on(band)
 	var names := Ui.col([Ui.text(item.get("title", item.from) if item.get("title", "") != "" else item.from, "head", ink)], 0)
 	var under := [item.from] if item.get("title", "") != "" else []

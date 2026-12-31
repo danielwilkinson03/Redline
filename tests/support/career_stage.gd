@@ -52,6 +52,9 @@ func _play(app: UiApp, career: Career, to_week: int) -> void:
 			var setup := career.race_setup(app.game.session.team)
 			career.finish_race(QuickRace.run(career.due_race(), setup.entries, setup.laps, str(setup.seed)), app.game.session.team)
 		else:
+			# Nobody is signing sponsors here, so keep the team from running out of money.
+			var mine: Dictionary = app.game.session.team.team(career.player_team_id)
+			mine.money = maxi(int(mine.money), 500_000)
 			app.game.next_week()
 
 

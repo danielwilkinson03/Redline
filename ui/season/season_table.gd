@@ -6,7 +6,7 @@ extends VBoxContainer
 ## rows: [{pos, name, color, mine?, moved?, cells: [text], out?, opens?, spoken?, after?}]
 ## - moved: places gained (above 0) or lost. The arrows' column shows only when some row has it.
 ## - out: no place to show, so the row is quiet
-## - opens: an id sent with `picked` when the row is pressed. Such rows are tall enough for a thumb.
+## - opens: an id sent with `picked` when the row is pressed. Then every row is tall enough for a thumb.
 ## - after: {text, bad} a line drawn under the row, such as where promotion ends
 
 signal picked(id: String)
@@ -22,9 +22,11 @@ static func make(title: String, columns: Array, rows: Array, tall := TALL) -> Se
 	var arrows := rows.any(func(r: Dictionary) -> bool: return r.has("moved"))
 	var top := {"pos": "Pos", "name": title, "cells": columns.map(func(c: Dictionary) -> String: return c.title)}
 	t.add_child(Line.make(top, columns, arrows, 64, true))
+	if rows.any(func(r: Dictionary) -> bool: return r.has("opens")):
+		tall = maxi(tall, Look.TAP)
 	for i in rows.size():
 		var row: Dictionary = rows[i]
-		var line := Line.make(row, columns, arrows, maxi(tall, Look.TAP) if row.has("opens") else tall)
+		var line := Line.make(row, columns, arrows, tall)
 		line.striped = i % 2 == 0
 		if row.has("opens"):
 			var tap := Tap.make(line, "bare", row.get("spoken", row.name))
