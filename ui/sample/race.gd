@@ -23,7 +23,7 @@ static func get_data() -> Dictionary:
 			"fuel_laps": 10.6 if i == 4 else 9.7, "tire_laps_low": 2.0 if i == 4 else 4.2, "tire_laps_high": 4.0 if i == 4 else 6.8})
 	return {
 		"title": "Cinder Quay race",
-		"radio": {"id": 1, "text": "Okafor passes Brandvik for 5th.", "bad": false, "quiet": true},
+		"radio": {"id": 1, "title": "Overtake!", "text": "Okafor passes Brandvik for 5th.", "bad": false, "quiet": true},
 		"state": {"t": 520.0, "lap": 7, "laps": 16, "phase": "racing", "rain": 0.0, "wetness": 0.0, "cars": running},
 		"cars": cars,
 		"mine": ["kestrel_1", "kestrel_2"],

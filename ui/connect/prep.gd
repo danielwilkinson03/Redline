@@ -40,6 +40,8 @@ func get_data() -> Dictionary:
 		"track": {"name": track["name"], "points": track["points"], "laps": _setup["laps"]},
 		"problem": {"title": track.get("strategy", {}).get("title", track["name"]), "text": track.get("strategy", {}).get("problem", "")},
 		"demands": TrackFacts.demands(track),
+		# Sponsors set no goals for a special event.
+		"goals": app.game.session.team.race_goals(app.game.team_id()) if event.is_empty() else [],
 		"forecast": _forecast(),
 		"practice": _practice(),
 		"cars": cars,

@@ -339,6 +339,44 @@ func test_news_of_your_own_car_is_not_talked_over() -> void:
 	check(wall._radio.text.contains("Safety car"), wall._radio.text)
 
 
+func test_a_place_won_is_announced_with_a_headline() -> void:
+	await _start_race()
+	_run(20.0)
+	var wall: UiConnector = _app.connector
+	var order: Array = wall._state["cars"].map(func(c: Dictionary) -> String: return c["car_id"])
+	var me: String = _app.screen.car
+	var rival: String = order.filter(func(id: String) -> bool: return not id in _app.screen.data.mine)[0]
+	for case: Array in [[me, rival, "Overtake!"], [rival, me, "Place lost"]]:
+		wall._radio = null
+		wall._radio_waiting.clear()
+		wall._hear({"type": "overtake", "car_id": case[0], "other_id": case[1]})
+		wall._show()
+		check(case[2] in _labels(), "no headline: " + case[2])
+
+
+func test_sponsors_goals_are_shown_before_the_race() -> void:
+	var team: TeamWorld = _game.session.team
+	var offers: Array = team.team(_game.team_id()).sponsor_offers
+	check(offers.any(func(o: Dictionary) -> bool: return team.sign_sponsor(_game.team_id(), o.id).ok), "no sponsor would sign")
+	_app.go("prep")
+	var goals: Array = team.race_goals(_game.team_id())
+	check(not goals.is_empty(), "the new sponsor asks for nothing")
+	for goal: Dictionary in goals:
+		check(goal.text in _labels() and Look.money(goal.pay) in _labels(), goal.text)
+
+
+func test_the_grid_shows_championship_places_once_there_are_points() -> void:
+	_app.go("qualifying")
+	await _qualify()
+	check(_app.screen.data.results.all(func(r: Dictionary) -> bool: return r.standing == 0), "places before anyone has scored")
+	var career := _game.session.career
+	var pole: Dictionary = _app.screen.data.results[0]
+	career.tables[career.player_series()]["drivers"][pole.person] = {"points": 25, "finishes": [1], "team_id": ""}
+	_app.refresh()
+	check_equal(int(_app.screen.data.results[0].standing), 1)
+	check("1st in championship" in _labels(), "the grid does not say who leads")
+
+
 func test_the_last_race_of_a_season_shows_what_it_earned() -> void:
 	var career := _game.session.career
 	for race: Dictionary in career.calendar[career.player_series()]:

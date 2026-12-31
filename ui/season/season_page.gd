@@ -34,6 +34,16 @@ static func band(words: String) -> Control:
 	return p
 
 
+## What each sponsor pays for in the next race. list: [{text, sponsor, pay}].
+static func goals(list: Array) -> Control:
+	var rows := Ui.col([], 18)
+	for g: Dictionary in list:
+		var pay := Ui.text(Look.money(g.pay), "strong", Look.GAIN, false)
+		pay.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rows.add_child(Ui.row([Ui.col([Ui.text(g.text, "strong"), Ui.text(g.sponsor, "small", Look.MUTED)], 0), pay]))
+	return Ui.col([band("What sponsors want"), Ui.panel(rows)])
+
+
 ## Three drivers side by side, the winner in the middle and a little larger.
 ## people: up to three {id, name, color}, best first.
 static func podium(people: Array) -> Control:
