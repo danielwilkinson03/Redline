@@ -63,7 +63,7 @@ static func _budget(w: TeamWorld, team: Dictionary, at_once := false) -> void:
 	var free: float = MoneyRules.spare(w, team) + (0.0 if DepartmentRules.stopped(team) else team.budget * months_left)
 	free *= TeamBalance.AI_DRIVE[team.tier]
 	var usual := float(DepartmentRules.usual_budget(team.tier))
-	var monthly := clampf(free / months_left * (0.75 + 0.3 * team.habits.aggression), usual * 0.25, usual * 1.5)
+	var monthly := clampf(free / months_left * (0.75 + 0.3 * team.habits.aggression), usual * TeamBalance.AI_LEAST, usual * 1.5)
 	var pull := {}
 	var total := 0.0
 	for department: String in TeamBalance.DEPARTMENTS:

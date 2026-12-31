@@ -34,13 +34,15 @@ const DEFAULT_RACES: Array[int] = [0, 8, 10, 12]
 const MONTHS := 6
 
 # Average per team per season, multiplied by TIER_MONEY.
-const SPONSOR_POT := 1.5
+const SPONSOR_POT := 1.65
 const RACE_PURSE := 0.5
 const FINAL_PRIZE := 0.8
 const RUNNING_COST := 0.35
 const START_MONEY := 0.9
 ## Share of the money they could put into the car that computer teams do, by series. Small teams play safe.
-const AI_DRIVE := [0.0, 0.3, 0.35, 0.75]
+## They never stop altogether: AI_LEAST is the least they spend, against a usual month.
+const AI_LEAST := 0.15
+const AI_DRIVE := [0.0, 0.2, 0.35, 0.75]
 ## Going broke: the least money the player's next team has, and the popularity it loses by hiring them.
 const NEW_JOB_MONEY := 0.2
 const NEW_JOB_DOUBT := 12.0
