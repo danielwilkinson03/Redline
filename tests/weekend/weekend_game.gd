@@ -31,6 +31,7 @@ static func qualify(app: UiApp) -> void:
 	app.go("qualifying")
 	if app.screen.is_live():
 		app.screen.act("skip")
+		app.connector.run_ahead(60000)
 		app.screen.act("qualifying_done")
 		app.refresh()
 

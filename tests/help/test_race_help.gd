@@ -22,6 +22,7 @@ func test_the_cards_lead_through_the_first_race() -> void:
 	_run(3.0)
 	check(session.t > from, "qualifying did not carry on")
 	_app.screen.act("skip")
+	_app.connector.run_ahead(60000)
 	await _press("See the grid")
 	check_equal(_tip(), "")
 	await _press("Set up for the race")

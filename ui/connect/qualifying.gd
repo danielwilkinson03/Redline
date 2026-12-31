@@ -14,6 +14,8 @@ const TIRES := [
 ]
 ## Seconds of the session between fresh looks at what the engineer would do.
 const ADVICE_EVERY := 10.0
+## Milliseconds of each frame spent running ahead while skipping to the end.
+const SKIP_MS := 12
 
 var _setup: Dictionary
 var _helper := ""
@@ -23,6 +25,7 @@ var _weather_t := -INF
 var _garage := {}
 var _garage_t := -INF
 var _marks := SectorMarks.new()
+var _skipping := false
 
 
 func get_data() -> Dictionary:
@@ -90,6 +93,9 @@ func _begin() -> void:
 func step(delta: float) -> void:
 	if _sim == null:
 		return
+	if _skipping:
+		run_ahead(SKIP_MS)
+		return
 	_set_pace()
 	if not _sim.is_finished():
 		_sim.advance(_clock.tick(delta))
@@ -118,18 +124,32 @@ func _command(call_: Dictionary) -> void:
 	_keep()
 
 
-## The engineer finishes the session for both cars, all at once.
+## The engineer finishes the session for both cars, over a few frames so the phone never freezes.
 func _skip() -> void:
 	for id in _mine:
 		_sim.command({"type": "auto", "car_id": id, "value": "on"})
-	_sim.run_to_end()
+	_skipping = true
+	_paused = false
+	_say("%s is finishing the session..." % _helper)
+
+
+## Runs a skipped session on for this many milliseconds. Tests call it to finish at once.
+func run_ahead(ms: int) -> void:
+	var until := Time.get_ticks_msec() + ms
+	while _skipping and not _sim.is_finished():
+		_sim.advance(QualifyingSim.DT)
+		if Time.get_ticks_msec() >= until:
+			break
+	if not _sim.is_finished():
+		return
+	_skipping = false
 	_sim.take_events()  # Old news by now.
 	_radio_waiting.clear()
 	_state = _sim.state()
 	_marks.look(_sim, _state)
 	_draw_view([])
-	_paused = false
 	_keep()
+	_show()
 
 
 func _finish(sim: QualifyingSim) -> void:

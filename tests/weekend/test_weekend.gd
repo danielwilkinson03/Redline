@@ -122,6 +122,23 @@ func test_a_qualifying_session_run_by_hand() -> void:
 	check(_game.session.live == null, "the session is still open")
 
 
+func test_skipping_qualifying_never_freezes_the_screen() -> void:
+	_app.go("prep")
+	await _press("Go to qualifying")
+	var sim: QualifyingSim = _game.session.live
+	_app.screen.act("skip")
+	check(not sim.is_finished(), "the whole session ran inside one press")
+	check_equal(_app.screen.data.radio.text.right(3), "...")
+	var longest := 0
+	while not sim.is_finished():
+		var began := Time.get_ticks_msec()
+		_app.connector.step(0.016)
+		longest = maxi(longest, Time.get_ticks_msec() - began)
+	check(longest < 150, "one frame took %d ms" % longest)
+	check_equal(_app.screen.data.state.phase, "finished")
+	check(sim.state()["cars"].all(func(c: Dictionary) -> bool: return c["laps_set"] > 0), "a car has no lap")
+
+
 func test_rain_shows_at_once_on_an_open_setup_page() -> void:
 	_app.go("prep")
 	await _press("Go to qualifying")
