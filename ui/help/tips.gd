@@ -126,7 +126,7 @@ static func _qualifying(s: UiScreen) -> Dictionary:
 		return {}
 	return {"id": "windows", "title": "When should each car go out?", "done": ["start_qualifying"],
 		"point": s.data.windows.map(func(w: Dictionary) -> String: return w.title),
-		"text": "One fast lap decides where you start. Late, the track is at its quickest but full of cars. Early, it is slower but clear. Rain can change everything."}
+		"text": "Your fastest lap decides where you start. Late, the track is at its quickest but full of cars. Early, it is slower but clear. Rain can change everything."}
 
 
 static func _race(s: UiScreen, seen: Array) -> Dictionary:

@@ -7,8 +7,6 @@ const RainForecast := preload("res://core/insight/rain_forecast.gd")
 const InsightDoubt := preload("res://core/insight/insight_doubt.gd")
 
 const POINTS := 7
-## Two cars sent at the same moment would spoil each other's lap.
-const APART_S := 9.0
 
 const GRID_WORDS := {"weakest_first": "No qualifying: the strongest cars on paper start last.", "drawn": "No qualifying: these places were drawn at random."}
 
@@ -59,20 +57,15 @@ func _run(windows: Dictionary) -> void:
 	var sim: QualifyingSim = session.start_live("qualifying")
 	if sim == null:
 		return
-	var times := []
-	for car_id: String in windows:
-		times.append([RaceWeekend.WINDOWS[windows[car_id]] * sim.last_call, car_id])
-	times.sort()
-	for i in range(1, times.size()):
-		times[i][0] = maxf(times[i][0], times[i - 1][0] + APART_S)
-	for time: Array in times:
-		sim.advance(time[0] - sim.t)
-		sim.command({"type": "send", "car_id": time[1]})
+	RaceWeekend.run_qualifying(sim, windows)
 	session.career.weekend["windows"] = windows.duplicate()
 	_finish(sim)
 
 
 func _finish(sim: QualifyingSim) -> void:
+	# After a session left partway, the engineer uses whatever attempts the player's cars have.
+	for entry: Dictionary in RaceWeekend.mine(sim.setup):
+		sim.command({"type": "auto", "car_id": entry["car_id"], "value": "on"})
 	sim.run_to_end()
 	var result: Dictionary = app.game.session.finish_live()["result"]
 	app.game.session.career.weekend["qualifying"] = {"rows": result["classification"],
@@ -93,7 +86,8 @@ func _choices() -> Dictionary:
 	var low := []
 	var high := []
 	for i in POINTS:
-		var gain := 0.2 + 0.7 * i / (POINTS - 1.0)
+		var to_go := 1.0 - i / (POINTS - 1.0)
+		var gain := 0.9 - 0.7 * to_go * to_go
 		var doubt := (0.02 + 0.07 * (1.0 - skill / 100.0)) * (0.4 + i / (POINTS - 1.0))
 		low.append(clampf(gain - doubt - 0.7 * rain["high"][i], 0.02, 1.0))
 		high.append(clampf(gain + doubt - 0.7 * rain["low"][i], 0.05, 1.0))
@@ -109,7 +103,9 @@ func _choices() -> Dictionary:
 	return {
 		"phase": "choose", "headline": headline,
 		"grip": {"low": low, "high": high, "words": words,
-			"marks": [{"x": 0, "text": "Early"}, {"x": 3, "text": "Middle"}, {"x": 6, "text": "Late"}]},
+			"marks": [["early", "Early"], ["middle", "Middle"], ["late", "Late"]].map(func(m: Array) -> Dictionary:
+				# Where the last of that choice's three runs begins.
+				return {"x": RaceWeekend.RUNS[m[0]][-1] * (POINTS - 1.0), "text": m[1]})},
 		"cars": mine.map(func(e: Dictionary) -> Dictionary:
 			return {"car_id": e["car_id"], "driver": RaceWeekend.surname(e["driver"]["name"]), "color": e["color"], "window": ""}),
 		"windows": [

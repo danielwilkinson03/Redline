@@ -4,8 +4,9 @@ extends RefCounted
 ## screen the player should be on.
 
 const SETUPS := {"corners": -0.6, "balanced": 0.0, "straights": 0.6}
-## When each qualifying slot sends a car out, as a share of the time up to the last call.
-const WINDOWS := {"early": 0.08, "middle": 0.5, "late": 0.93}
+## When each qualifying choice sends a car out, as shares of the time up to the last call: a safe
+## early lap, then two that should count.
+const RUNS := {"early": [0.02, 0.2, 0.45], "middle": [0.06, 0.4, 0.7], "late": [0.1, 0.5, 0.93]}
 ## What practice can study, and how its runs are shared out. See InsightDoubt.
 const PRACTICE := {
 	"all": {"title": "A bit of everything", "note": "Every forecast gets a little narrower", "runs": {"tires": 1, "rain": 1, "pit": 1}},
@@ -13,6 +14,8 @@ const PRACTICE := {
 	"rain": {"title": "The sky", "note": "See rain coming more clearly", "runs": {"rain": 3}},
 	"pit": {"title": "Pit stops", "note": "Know better where a stop would leave you", "runs": {"pit": 3}},
 }
+## Two cars sent at the same moment would spoil each other's lap.
+const APART_S := 9.0
 const PLAN_NAMES := ["No stops", "One stop", "Two stops", "Three stops"]
 
 
@@ -44,6 +47,23 @@ static func names(entries: Array) -> Dictionary:
 	for entry: Dictionary in entries:
 		found[entry["car_id"]] = surname(entry["driver"]["name"])
 	return found
+
+
+## Plays qualifying to the end for the player's cars. windows is {car_id: a key of RUNS}.
+static func run_qualifying(sim: QualifyingSim, windows: Dictionary) -> void:
+	var last_sent := -APART_S
+	var runs := {}
+	for car_id: String in windows:
+		runs[car_id] = RUNS[windows[car_id]].duplicate()
+	while not sim.is_finished():
+		for car_id: String in runs:
+			if runs[car_id].is_empty() or sim.t < runs[car_id][0] * sim.last_call or sim.t < last_sent + APART_S:
+				continue
+			# Refused until the car is back in the garage and ready.
+			if sim.command({"type": "send", "car_id": car_id}.merged(QualifyingAdvice.run(sim, car_id))):
+				runs[car_id].pop_front()
+				last_sent = sim.t
+		sim.advance(1.0)
 
 
 ## What to call the race engineer.
