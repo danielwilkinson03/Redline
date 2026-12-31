@@ -31,10 +31,10 @@ There are no tabs along the bottom. `home` is the hub, and screens marked `true`
 | `ui/sample/<id>.gd` | Made-up data for that screen, which also documents its keys |
 | `ui/connect/<id>.gd` | Joins that screen to the game's rules |
 | `ui/help/` | The "?" explanations and the cards for new players |
-| `ui/parts/` | Shared pieces: `Tap` (every button), `Choice`, `Tabs`, `CarTabs`, `TimingRow`, `Gauge`, `LineChart`, `StintBar`, `TrackMap`, `TireMark`, `Portrait`, `TeamBadge`, `HubWheel`, `MoneyBar`, `ActionBar`, `Backdrop`, `CarPlan`, `Sheet` |
+| `ui/parts/` | Shared pieces: `Tap` (every button), `Choice`, `Tabs`, `CarTabs`, `TimingRow`, `Gauge`, `LineChart`, `StintBar`, `TrackMap`, `TireMark`, `Portrait`, `TeamBadge`, `HubWheel`, `MoneyBar`, `ActionBar`, `Backdrop`, `CarPlan`, `Sheet`. `TeamPage` is what the team screens extend |
 | `ui/look/ui.gd` | Short builders for words, rows, columns, icons |
 
-Screens: `menu, new_career, home, mail, drivers, car, staff, base, sponsors, money, calendar, standings, event, prep, qualifying, race, debrief, what_if, replay, season_end, job_offers, settings`.
+Screens: `menu, new_career, home, mail, drivers, young, car, staff, base, sponsors, money, calendar, standings, event, prep, qualifying, race, debrief, what_if, replay, season_end, job_offers, settings`.
 
 ## Connecting a screen
 Add `ui/connect/<id>.gd`, and nothing else needs editing. The app finds it by name; without it, the screen shows its sample data. So does a connected screen while no career is open, unless its `needs_career()` returns false.
@@ -62,9 +62,16 @@ func on_action(name: String, payload: Dictionary) -> bool:
 - `app.go("home")` is right after any step: it opens the season end or job offers instead when one is due.
 - If the rules turn the player down, such as when money is short, set `refused = true` in `on_action`, so the player hears the "not allowed" sound.
 - Buttons, back, switches, music and decisions that cost money already make their sounds. To give another decision one, add it to `ACTION_SOUNDS` in `ui/app.gd`.
-- The drivers, car, staff, base, sponsors and money connectors extend `TeamConnector` (`ui/connect/team_connector.gd`), which saves, redraws, explains refusals and blocks changes during a race.
+- The drivers, young, car, staff, base, sponsors and money connectors extend `TeamConnector` (`ui/connect/team_connector.gd`), which saves, redraws, explains refusals and blocks changes during a race.
 - Before a choice is made, show what it costs and what it is likely to change: `UiScreen.money_effect()` for money and `Ui.shift()` for anything else. Work both out with the rules' own functions (`WhatIf`, `DepartmentRules.outlook` and so on), never with a second formula in `ui/`. `tests/ui/test_team_screens.gd` checks that each promise comes true.
 - A screen announces what the player did as `action(name, payload)`. Search the screen's file for `act(` to see them all.
+
+## The team screens
+`drivers`, `young`, `car`, `staff`, `base`, `sponsors` and `money` extend `TeamPage` (`ui/parts/team_page.gd`), after the original's engineers page.
+- `wide_page()` reaches both edges. Fill it with `strip()` (a pale heading), `card()` (a face and name beside a dark panel of scores and facts, with slanted buttons under it) and `loose()` for anything else.
+- `ask()` opens the sheet that shows what a choice costs and changes. Every choice that spends money goes through it, or shows the same above the bottom bar.
+- `young` extends the drivers screen and its connector, for the shared driver card, training and contract talks.
+- A driver's one-line summary compares them with the drivers racing in the player's series.
 
 ## Help
 `ui/help/` lies over the screens and reads them, so a screen needs no wiring for it.

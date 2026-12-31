@@ -3,15 +3,15 @@ extends Control
 ## The five parts of a team around its badge, each with its score.
 ## areas: {drivers, academy, staff, base, car}, each out of 100, or below 0 for no score yet.
 
-signal picked(screen: String, view: String)
+signal picked(screen: String)
 
 ## Where each part sits, as a direction from the middle.
 const PLACES := [
-	{"id": "drivers", "title": "Drivers", "screen": "drivers", "view": "team", "turn": -126.0},
-	{"id": "academy", "title": "Young drivers", "screen": "drivers", "view": "academy", "turn": -54.0},
-	{"id": "staff", "title": "Engineers", "screen": "staff", "view": "", "turn": 18.0},
-	{"id": "base", "title": "Headquarters", "screen": "base", "view": "", "turn": 90.0},
-	{"id": "car", "title": "Car development", "screen": "car", "view": "", "turn": 162.0},
+	{"id": "drivers", "title": "Drivers", "screen": "drivers", "turn": -126.0},
+	{"id": "academy", "title": "Young drivers", "screen": "young", "turn": -54.0},
+	{"id": "staff", "title": "Engineers", "screen": "staff", "turn": 18.0},
+	{"id": "base", "title": "Headquarters", "screen": "base", "turn": 90.0},
+	{"id": "car", "title": "Car development", "screen": "car", "turn": 162.0},
 ]
 const ICONS := {"drivers": "hub_drivers", "academy": "hub_academy", "staff": "hub_engineers", "base": "hub_base", "car": "hub_car"}
 const BUTTON := Vector2(400, 290)
@@ -39,7 +39,7 @@ static func make(areas: Dictionary, badge: Dictionary, color: Color) -> HubWheel
 		var name_label := Ui.text(place.title, "strong")
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var t := Tap.make(Ui.col([icon, name_label], 4), "bare", place.title)
-		t.tapped.connect(func() -> void: w.picked.emit(place.screen, place.view))
+		t.tapped.connect(func() -> void: w.picked.emit(place.screen))
 		w._taps.append(t)
 		w.add_child(t)
 	w._badge = TeamBadge.make(badge, color, int(BADGE))

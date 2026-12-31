@@ -12,14 +12,14 @@ static func get_data() -> Dictionary:
 		},
 		"monthly": 150_000, "usual": 150_000, "can_lower": true, "can_raise": true, "stopped": false, "changed": true,
 		"departments": [
-			_department("aero", "Aerodynamics", 35, 52_500, "Petra Lund", "Wind tunnel level 2", ["grip"]),
-			_department("design", "Design", 40, 60_000, "Ivo Hartnell", "Design studio level 1", ["power"]),
-			_department("manufacturing", "Manufacturing", 25, 37_500, "Nobody runs it", "Factory level 0", ["cooling", "reliability"]),
+			_department("aero", "grip", "Aerodynamics", 35, 52_500, "Petra Lund", "Wind tunnel level 2", ["grip"]),
+			_department("design", "power", "Design", 40, 60_000, "Ivo Hartnell", "Design studio level 1", ["power"]),
+			_department("manufacturing", "wrench", "Manufacturing", 25, 37_500, "Nobody runs it", "Factory level 0", ["cooling", "reliability"]),
 		],
 		"effect": {"now": 1_840_000, "expected": 2_020_000, "before": 2_150_000},
 	}
 
 
-static func _department(id: String, title: String, share: int, spend: int, engineer: String, note: String, areas: Array) -> Dictionary:
-	return {"id": id, "title": title, "share": share, "spend": spend, "engineer": engineer, "note": note, "areas": areas,
+static func _department(id: String, icon: String, title: String, share: int, spend: int, engineer: String, note: String, areas: Array) -> Dictionary:
+	return {"id": id, "icon": icon, "engineer_id": "" if engineer.begins_with("Nobody") else engineer, "title": title, "share": share, "spend": spend, "engineer": engineer, "note": note, "areas": areas,
 		"can_lower": true, "can_raise": true}

@@ -5,4 +5,4 @@
 [node name="Stage" type="Control"]
 script = ExtResource("1")
 screen = "sponsors"
-setup = {"_pick": "voltane"}
+press = "Sign Voltane"

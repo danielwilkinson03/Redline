@@ -10,7 +10,7 @@ const TO_DO := {
 	"staff_contract": ["staff", "Contract ending", "See staff"],
 	"stand_in": ["drivers", "You need a driver", "See drivers"],
 	"driver_contract": ["drivers", "Contract ending", "See drivers"],
-	"prospect": ["drivers", "Young driver found", "See drivers"],
+	"prospect": ["young", "Young driver found", "See young drivers"],
 }
 
 const NOTICE := "notice "
