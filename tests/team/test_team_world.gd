@@ -311,3 +311,22 @@ func test_damaged_saves_are_reported_not_crashed_on() -> void:
 			var broken := saved.duplicate(true)
 			broken[list][id][key] = null
 			check(not TeamWorld.from_dict(broken).validate().is_empty(), "damaged %s %s went unnoticed" % [list, key])
+
+
+## Otherwise the two teams coming down win both promotion places back every year.
+func test_a_relegated_team_starts_level_with_its_new_rivals() -> void:
+	var w := TeamWorld.create(9, [{"id": "low", "tier": 1, "team_count": 4}, {"id": "mid", "tier": 2, "team_count": 4}])
+	var standings := {}
+	for id: String in ["low", "mid"]:
+		standings[id] = w.teams_in(id).map(func(t: Dictionary) -> String: return t.id)
+	var down: String = standings.mid[-1]
+	var before: Array = w.team_drivers(down).map(func(d: Dictionary) -> String: return d.id)
+	var overall_gap := func(d: Dictionary) -> float: return DriverMarket.above_team(w.team(down), DriverRules.overall(d.skills))
+	w.on_season_end({"season": 1, "standings": standings, "next_series_of": {down: "low"}})
+	for id: String in before:
+		check(not w.team_drivers(down).any(func(d: Dictionary) -> bool: return d.id == id and overall_gap.call(d) > TeamBalance.RELEGATION_LEAVE), "left, then came straight back")
+	var most := lerpf(TeamBalance.CAR_FLOOR[1], TeamBalance.CAR_CEILING[1], TeamBalance.RELEGATION_PARTS)
+	check(CarRules.overall(w.team(down).car) <= most + 0.01, "kept a car from the higher series")
+	check_equal(w.team_drivers(down).size(), 2, "an empty seat")
+	for d: Dictionary in w.team_drivers(down):
+		check(DriverMarket.above_team(w.team(down), DriverRules.overall(d.skills)) <= 20.0, "kept a driver far above the series")

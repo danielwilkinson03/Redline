@@ -123,7 +123,7 @@ What the live race and its screens draw, for one moment: `t, lap, laps, phase, r
 | `pit_call` | A rival decided to stop. Reason: `tires`, `weather`, `safety_car` or `habits` (to stop before the player's car `other_id`, whose usual timing it knows) |
 | `rival_waits` | A rival put off its stop because it expects the player's car `other_id` to stop first |
 | `pit_planned` | A stop from the car's `plan` is due this lap. `cancel_pit` calls it off |
-| `plan_dropped` | A stop the player called replaced one planned for the next lap or two |
+| `plan_dropped` | A stop the player called replaced one planned for before the new tires are half worn |
 | `pit_in`, `pit_stop`, `pit_out` | Data: position, tires, seconds stopped, time in the lane. A `pit_stop` with reason `crew_error` went wrong |
 | `order_refused`, `order_held`, `order_broken` | A driver ignored `let_by`, a faster one was held behind a teammate, or one stopped obeying `hold` |
 | `radio` | One of the player's drivers asks for something. Reason: `tires` (stop, they are worn), `stay` (not yet), `release` (let me past) or `swap` (why give up the place?) |

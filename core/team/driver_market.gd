@@ -55,12 +55,12 @@ static func has_lead(w: TeamWorld, team_id: String, start: String, ignoring: Arr
 
 
 ## How far above this team's usual level a driver is.
-static func _above_team(team: Dictionary, overall: float) -> float:
+static func above_team(team: Dictionary, overall: float) -> float:
 	return overall - (TeamBalance.DRIVER_MEAN[team.tier] + (team.popularity - 50.0) * 0.08)
 
 
 static func wants_stronger_team(team: Dictionary, d: Dictionary) -> bool:
-	return _above_team(team, DriverRules.overall(d.skills)) > (30.0 if d.team_id == team.id else 20.0)
+	return above_team(team, DriverRules.overall(d.skills)) > (30.0 if d.team_id == team.id else 20.0)
 
 
 ## What a driver wants, and whether they would come at all: {ok, reason} or {ok, salary, fee, payoff}.
@@ -101,7 +101,7 @@ static func ask(w: TeamWorld, team: Dictionary, driver_id: String, offer: Dictio
 		return w.refuse("Another driver has been promised number one status.")
 
 	var now := DriverRules.overall(d.skills)
-	var gap := _above_team(team, now)
+	var gap := above_team(team, now)
 	if mine and d.status == "race" and d.trust < LEAST_TRUST:
 		return w.refuse("%s doesn't trust the team and won't sign again." % d.name)
 	if wants_stronger_team(team, d):

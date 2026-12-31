@@ -23,6 +23,13 @@ static func catch_up(team: Dictionary, share: float) -> void:
 		team.car[area] = maxf(team.car[area], least)
 
 
+## Lower everything to at most `share` of the way up the series' range.
+static func cut_back(team: Dictionary, share: float) -> void:
+	var most := lerpf(TeamBalance.CAR_FLOOR[team.tier], TeamBalance.CAR_CEILING[team.tier], share)
+	for area: String in TeamBalance.AREAS:
+		team.car[area] = minf(team.car[area], most)
+
+
 ## A new season: rivals catch up with old ideas, and rule changes hit some areas harder.
 static func new_season(team: Dictionary, effects: Dictionary) -> void:
 	var floor_rating := TeamBalance.CAR_FLOOR[team.tier]
