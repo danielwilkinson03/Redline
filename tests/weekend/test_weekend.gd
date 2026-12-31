@@ -121,6 +121,38 @@ func test_a_qualifying_session_run_by_hand() -> void:
 	check(_game.session.live == null, "the session is still open")
 
 
+func test_rain_shows_at_once_on_an_open_setup_page() -> void:
+	_app.go("prep")
+	await _press("Go to qualifying")
+	await _press("Send out %s" % _app.screen.data.cars[_app.screen.car].name)
+	check(not _labels().any(func(l: String) -> bool: return l.begins_with("Raining")), "it is raining already")
+	var sim: QualifyingSim = _game.session.live
+	sim.rain = 0.6
+	_app.connector._hear({"type": "rain_start", "car_id": "", "data": {}})
+	_app.connector._show()
+	check(_app.screen._setup_page._sky_words.text.begins_with("Raining"), "the open Setup page still says %s" % _app.screen._setup_page._sky_words.text)
+
+
+func test_a_quicker_lap_under_way_shows_the_gain() -> void:
+	var marks := SectorMarks.new()
+	for time: float in [28.5, 30.0, 29.0]:
+		marks._count("a", [28.5, 30.0, 29.0].find(time), time)
+	marks._count("a", 0, 28.2)
+	check_equal(marks.split_of({"car_id": "a", "laps_set": 1, "sectors": [28.2]}), "-0.30 so far")
+	marks._count("a", 1, 30.1)
+	check_equal(marks.split_of({"car_id": "a", "laps_set": 1, "sectors": [28.2, 30.1]}), "-0.20 so far")
+
+
+func test_the_whole_track_button_stays_while_zoomed_in() -> void:
+	_app.go("prep")
+	await _press("Go to qualifying")
+	_app.connector._open_view()
+	_app.connector._view._was_whole = false
+	for i in LiveConnector.CAMERAS.size():
+		_app.connector._live_action("camera", {})
+		check_equal(_app.screen._whole.visible, _app.connector._camera == "overhead", _app.connector._camera)
+
+
 func test_an_older_setup_choice_still_counts() -> void:
 	_app.go("prep")
 	var id: String = _app.screen.data.cars[0].car_id
@@ -406,7 +438,12 @@ func test_a_what_if_replay_changes_nothing_real() -> void:
 	check(_saved_files() == files, "the saved game was written during a replay")
 	await _press("Try another moment")
 	check_equal(_app.screen.data.phase, "choose")
-	await _press("Take over from lap 6")
+	_app.screen._to(1)
+	await tree.process_frame
+	await _press("Take over from lap 1")
+	check(_app.connector._lights >= 0.0, "a replay from lap 1 has no start lights")
+	_app.screen.act("skip")
+	check(_app.connector._lights < 0.0, "the lights are still to come after a skip")
 	_app.screen.pause()
 	await _press("Stop the replay")
 	check_equal([_app.current, _app.screen.data.phase], ["what_if", "choose"])

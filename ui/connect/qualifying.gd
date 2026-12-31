@@ -171,6 +171,9 @@ func _hear(event: Dictionary) -> void:
 	var id: String = event["car_id"]
 	var who: String = _names.get(id, "")
 	var data: Dictionary = event.get("data", {})
+	if event["type"] in ["rain_start", "rain_stop"]:
+		_weather_t = -INF
+		_garage_t = -INF
 	match event["type"]:
 		"rain_start":
 			_tell("It has started to rain.", true)

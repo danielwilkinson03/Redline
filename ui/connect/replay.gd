@@ -17,6 +17,7 @@ var _told_laps := {}  # car_id -> the last lap its real stops were mentioned on
 func on_action(name: String, payload: Dictionary) -> bool:
 	if _sim != null and name == "skip":
 		_skipping = true
+		skip_lights()
 		_call = {}
 		_say("Running on to the finish...")
 		_show()

@@ -77,7 +77,7 @@ func _live_action(name: String, payload: Dictionary) -> bool:
 			_camera = CAMERAS.keys()[(CAMERAS.keys().find(_camera) + 1) % CAMERAS.size()]
 			if _view != null:
 				_view.set_camera(_camera)
-			screen.whole_track_shown(true)
+			screen.whole_track_shown(_camera != "overhead" or _view == null or _view.shows_whole_track())
 			_say("Camera: %s" % CAMERAS[_camera].to_lower())
 		"whole_track":
 			if _view != null:

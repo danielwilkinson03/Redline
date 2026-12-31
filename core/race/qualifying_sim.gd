@@ -158,6 +158,8 @@ func command(call_: Dictionary) -> bool:
 			var value := str(call_.get("value", ""))
 			if not value in ["on", "off"]:
 				return false
+			if car["auto"] and value == "off":
+				car["pace"] = Rules.Pace.STEADY  # The engineer's pace goes with the engineer.
 			car["auto"] = value == "on"
 			car["go_at"] = QualifyingCrew.next_run(self, i)
 		_:

@@ -181,6 +181,17 @@ func test_the_engineer_can_run_the_car() -> void:
 	check(laps.any(func(l: Dictionary) -> bool: return l["at"] > sim.duration * 0.6), "it stayed in the garage late on")
 
 
+func test_taking_a_car_back_drops_the_engineers_pace() -> void:
+	var sim := _alone()
+	sim.command({"type": "auto", "car_id": "t1_1", "value": "on"})
+	sim.command({"type": "pace", "car_id": "t1_1", "value": "attack"})
+	check(sim.command({"type": "auto", "car_id": "t1_1", "value": "off"}), "taken back")
+	check_equal(_car(sim)["pace"], "steady")
+	sim.command({"type": "pace", "car_id": "t1_1", "value": "attack"})
+	sim.command({"type": "auto", "car_id": "t1_1", "value": "off"})
+	check_equal(_car(sim)["pace"], "attack", "the player's own choice of pace was undone")
+
+
 func test_rivals_use_the_session() -> void:
 	var sim := QualifyingSim.create(_setup())
 	sim.run_to_end()

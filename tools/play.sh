@@ -10,7 +10,7 @@
 #   scroll PIXELS   moves the page
 #   shot FILE       saves a picture, at an absolute path
 #   wait SECONDS    lets time pass
-#   run SECONDS     runs the race on quickly. "run call" stops at the next question, "run end" at the finish
+#   run SECONDS     runs the race or qualifying on quickly. "run call" stops at the next question, "run end" at the finish
 #   week COUNT      lets weeks pass, settling races from the ratings
 #   reopen          as if Android had ended the game and it was opened again
 #   eval CODE       the value of an expression using app, game, career or team

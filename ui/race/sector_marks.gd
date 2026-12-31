@@ -5,6 +5,8 @@ extends RefCounted
 
 var _best := [INF, INF, INF]
 var _own := {}
+## Each car's bests as they stood when its latest lap began.
+var _before := {}
 var _marks := {}
 ## car_id -> [laps finished, sectors of the next lap] already counted.
 var _seen := {}
@@ -47,10 +49,10 @@ func mark_of(car_id: String) -> String:
 	return _marks.get(car_id, "")
 
 
-## How a lap under way compares with the car's best times in the sectors it has done.
+## How a lap under way compares with the car's best times before it, in the sectors it has done.
 func split_of(car: Dictionary) -> String:
 	var behind := 0.0
-	var own: Array = _own.get(car["car_id"], [])
+	var own: Array = _before.get(car["car_id"], [])
 	var done: Array = car["sectors"]
 	if done.is_empty() or own.is_empty() or car["laps_set"] < 1 or done.size() >= own.size():
 		return ""
@@ -61,6 +63,8 @@ func split_of(car: Dictionary) -> String:
 
 func _count(car_id: String, i: int, time: float) -> void:
 	var own: Array = _own.get_or_add(car_id, [INF, INF, INF])
+	if i == 0:
+		_before[car_id] = own.duplicate()
 	_marks[car_id] = "best" if time < _best[i] else ("better" if time < own[i] else "set")
 	_best[i] = minf(_best[i], time)
 	own[i] = minf(own[i], time)

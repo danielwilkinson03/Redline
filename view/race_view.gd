@@ -266,6 +266,11 @@ func set_camera(mode: String) -> void:
 	_camera.set_mode("overhead" if mode == "map" else mode)
 
 
+## False while the view from above shows only a part of the circuit.
+func shows_whole_track() -> bool:
+	return _was_whole
+
+
 ## Zooms the view from above back out.
 func show_whole_track() -> void:
 	_camera.chasing = false

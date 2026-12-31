@@ -11,6 +11,8 @@ const COLUMNS := [["Lap", 90, "lap"], ["Time", 200, "time"], ["Tire", 110, "tire
 var _car := ""
 var _place: Label
 var _clock: Label
+var _sky: TextureRect
+var _sky_words: Label
 var _setup: SetupChoices
 var _tires: Choice
 var _laps: Choice
@@ -29,8 +31,10 @@ func prepare(over: UiScreen, all: Dictionary, car_id: String, back: Callable) ->
 	_place = Ui.text("", "strong", Look.CREAM, false)
 	_clock = Ui.text("", "strong", Look.CREAM, false)
 	var name_line := DriverPanel._line(who.name, "strong", Look.lit(Look.col(who.color)), HORIZONTAL_ALIGNMENT_LEFT)
+	_sky = Ui.icon(all.weather.icon, 60)
+	_sky_words = DriverPanel._line(all.weather.words, "body", Look.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 	var about := Ui.col([Ui.row([name_line, _place], 20), Ui.rule(),
-		Ui.row([Ui.icon(all.weather.icon, 60), DriverPanel._line(all.weather.words, "body", Look.CREAM, HORIZONTAL_ALIGNMENT_LEFT), _clock], 20)], 16)
+		Ui.row([_sky, _sky_words, _clock], 20)], 16)
 	var top := Ui.row([Portrait.make(who.get("person", who.name), Look.col(who.color), 176), about], 28)
 
 	_setup = SetupChoices.make(garage, garage.advice)
@@ -70,12 +74,15 @@ func _line_of(lap: Dictionary, style: String, color: Color) -> Control:
 	return line
 
 
-## Keeps the place, the time left and the button up to date while the page is open.
+## Keeps the place, the weather, the time left and the button up to date while the page is open.
 func put(all: Dictionary) -> void:
 	for s: Dictionary in all.state.cars:
 		if s.car_id == _car:
 			_place.text = Look.ordinal(int(s.position)) if s.time_s > 0.0 else "No time yet"
 			_send.set_enabled(s.can_send)
+	if _sky_words.text != all.weather.words:
+		_sky_words.text = all.weather.words
+		_sky.texture = load("res://ui/assets/icons/%s.svg" % all.weather.icon)
 	_clock.text = "%s left" % clock_words(all.state.duration - all.state.t)
 
 
