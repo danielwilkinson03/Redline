@@ -12,6 +12,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var filters := OS.get_cmdline_user_args()
+	# PART=2/3 runs every third test, starting with the second. tools/test.sh sets it.
+	var part := OS.get_environment("PART")
+	var parts := maxi(1, part.get_slice("/", 1).to_int()) if part != "" else 1
+	var turn := part.get_slice("/", 0).to_int() - 1 if part != "" else 0
+	var seen := 0
 	var passed := 0
 	var failed := 0
 	for path in _find_tests("res://tests"):
@@ -33,6 +38,9 @@ func _run() -> void:
 			failed += 1
 			_report(path, "has no functions named test_*", [])
 		for test_name in names:
+			seen += 1
+			if (seen - 1) % parts != turn:
+				continue
 			var test: TestCase = script.new()
 			test.tree = self
 			await test.before_each()
@@ -47,9 +55,10 @@ func _run() -> void:
 				failed += 1
 				_report(path, test_name, problems)
 	print("%d passed, %d failed" % [passed, failed])
+	# A part can be left with nothing to do, so tools/test.sh checks that something ran.
 	if passed + failed == 0:
-		print("No tests matched.")
-	quit(0 if failed == 0 and passed > 0 else 1)
+		print("No tests here.")
+	quit(0 if failed == 0 else 1)
 
 
 func _report(path: String, what: String, problems: Array) -> void:
