@@ -1,49 +1,23 @@
-extends UiConnector
-## The pit wall joined to the real race: runs the simulation, draws it, passes on the player's
+extends LiveConnector
+## The race screen joined to the real race: runs the simulation, draws it, passes on the player's
 ## commands, and slows the race while there is something to decide.
 
-## How fast the race runs while the player decides, against real time.
-const DECIDING_SPEED := 0.12
-## Seconds between updates of the words. The 3D race itself is drawn every frame.
-const WORDS_EVERY := 0.1
 ## Race seconds between fresh advice on pit stops and weather, which takes more working out.
 const ADVICE_EVERY := 2.0
-## Race seconds between fresh looks at the weather, unless the rain starts or stops.
-const SKY_EVERY := 10.0
-const RADIO_SECONDS := 5.0
-## How long a message stays when another is waiting.
-const RADIO_LEAST := 2.5
-## Coming back after the phone has been away for this long opens the pause panel.
-var away_ms := 2000
-const CAMERAS := {"auto": "Following the action", "high": "From above", "chase": "Behind the car", "trackside": "Beside the track", "map": "The whole track"}
+## Seconds between the start lights, and from the last one until they go out.
+const LIGHT_EVERY := 0.8
 
-var _sim: RaceSim
-var _state := {}
-var _view: RaceView
-var _clock := RaceClock.new()
 var _calls := RaceCalls.new()
 var _call := {}
-var _speed := 1
-var _fixed := {}  # facts that never change during the race
-var _names := {}
-var _mine: Array[String] = []
 var _advice := {}
 var _advice_t := -INF
 var _weather := {}
 var _engineer: EngineerForecast
 var _sky := {}
 var _sky_t := -INF
-var _radio: Variant = null
-var _radio_left := 0.0
-var _radio_waiting: Array[Array] = []
-var _radio_count := 0
-var _words_wait := 0.0
 var _saved_lap := 0
-var _last_ms := 0
-var _paused := false
-var _camera := "auto"
-var _slows := true
-var _clock_speed := 0.0
+## Seconds since the start lights began, or -1 once the race is running.
+var _lights := -1.0
 
 
 func get_data() -> Dictionary:
@@ -63,61 +37,28 @@ func on_action(name: String, payload: Dictionary) -> bool:
 			# The question on screen may be a moment older than the current one.
 			if payload["id"] == _call.get("id", ""):
 				_answer(payload["option"])
-		"pause":
-			_paused = payload["on"]
-			_set_pace()
-			if _paused:
-				_keep()
-		"speed":
-			_speed = int(payload["value"])
-			_set_pace()
-		"select_car":
-			if _view != null:
-				_view.follow(payload["car_id"])
-		"camera":
-			_camera = CAMERAS.keys()[(CAMERAS.keys().find(_camera) + 1) % CAMERAS.size()]
-			if _view != null:
-				_view.set_camera(_camera)
-			_say("Camera: %s" % CAMERAS[_camera].to_lower())
-		"leave_race":
-			_keep()
 		"race_done":
 			_finish()
 		_:
-			return false
+			if not _live_action(name, payload):
+				return false
 	_show()
 	return true
-
-
-func tick(delta: float) -> void:
-	if _sim == null:
-		return
-	if _view == null:
-		_open_view()
-		return
-	var now := Time.get_ticks_msec()
-	if _last_ms > 0 and now - _last_ms > away_ms and _sim.t > 0.0:
-		screen.pause()
-	_last_ms = now
-	step(delta)
 
 
 ## Moves the race on by one frame. Tests call it directly.
 func step(delta: float) -> void:
 	_set_pace()
-	_sim.advance(_clock.tick(delta))
+	if _lights >= 0.0:
+		_run_lights(delta)
+	else:
+		_sim.advance(_clock.tick(delta))
 	_state = _sim.state()
-	var events := _sim.take_events()
+	var events: Array = _sim.take_events()
 	for event: Dictionary in events:
 		_hear(event)
-	if _view != null:
-		_view.show_events(events)
-		_view.show_state(_state)
-	_radio_left -= delta
-	if not _radio_waiting.is_empty() and _radio_left <= RADIO_SECONDS - RADIO_LEAST:
-		_say.callv(_radio_waiting.pop_front())
-	elif _radio_left <= 0.0:
-		_radio = null
+	_draw_view(events)
+	_run_radio(delta)
 	if not _call.is_empty() and not _calls.still_open(_call, _sim):
 		_call = {}
 	if _call.is_empty():
@@ -132,8 +73,17 @@ func step(delta: float) -> void:
 		_show()
 
 
-func closing() -> void:
-	_clock.halt()
+## Five red lights, one after another. The race starts when they go out.
+func _run_lights(delta: float) -> void:
+	if _paused or screen.is_deciding():
+		return
+	_lights += delta
+	if _lights >= LIGHT_EVERY * (StartLights.COUNT + 1):
+		skip_lights()
+
+
+func skip_lights() -> void:
+	_lights = -1.0
 
 
 # --- Starting and finishing ---------------------------------------------------------------------
@@ -146,71 +96,26 @@ func _race() -> RaceSim:
 	return session.start_live("race") if session.career.weekend.has("grid") else null
 
 
-## Called whenever the race should be safe from being closed.
-func _keep() -> void:
-	app.game.save()
-
-
 func _begin() -> bool:
 	_sim = _race()
 	if _sim == null:
 		return false
-	_slows = UiSettings.get_all()["slow_for_calls"]
-	var road := _sim.track
-	var cars := {}
-	for entry: Dictionary in _sim.setup["entries"]:
-		cars[entry["car_id"]] = {"name": RaceWeekend.surname(entry["driver"]["name"]), "color": entry["color"]}
-		if entry["is_player"]:
-			_mine.append(entry["car_id"])
-	_names = RaceWeekend.names(_sim.setup["entries"])
-	_fixed = {"cars": cars, "mine": _mine, "track_points": _sim.setup["track"]["points"], "track_length_m": road.length}
+	_meet(_sim.setup["entries"])
+	_fixed["title"] = "%s race" % _sim.setup["track"]["name"]
+	_fixed["engineer"] = {"id": app.game.session.team.staff_in(app.game.team_id(), "race_engineer").get("id", "engineer")}
 	for id in _mine:
 		_fixed["tires_" + id] = RaceWeekend.tire_choices(_sim, id)
 	_engineer = EngineerForecast.create(_sim, _mine[0])
 	_state = _sim.state()
 	_saved_lap = int(_state["lap"])
+	if _sim.t <= 0.0:
+		_lights = 0.0
 	return true
 
 
-func _open_view() -> void:
-	_view = load("res://view/race_view.tscn").instantiate()
-	screen.mount_view(_view)
-	_view.setup(_sim.setup)
-	_view.covered_top = screen.strip_height()
-	_view.car_tapped.connect(func(id: String) -> void:
-		if id in _mine:
-			screen.choose_car(id)
-		_view.follow(id))
-	_view.follow(screen.car)
-	_view.show_state(_state)
-	if _sim.t > 0.0 and not _sim.is_finished():
-		screen.pause()  # A race picked up again waits until the player is ready.
-
-
 func _finish() -> void:
-	var session := app.game.session
-	if session.live != _sim or not _sim.is_finished():
-		return
-	var team: Dictionary = session.team.team(session.career.player_team_id)
-	var before: Dictionary = team["ledger"].duplicate()
-	var race_id: String = _sim.setup["race_id"]
-	var series := session.career.player_series()
-	var done := session.finish_live()
-	var earned := {}
-	var after: Dictionary = team["ledger"]
-	for source: String in after:
-		var change := int(after[source]) - int(before.get(source, 0))
-		if change != 0:
-			earned[source] = change
-	var points := {}
-	for race: Dictionary in session.career.calendar[series]:
-		if race["race_id"] == race_id:
-			for row: Dictionary in race.get("order", []):
-				points[row["driver_id"]] = int(row["points"])
-	app.game.last_race = {"result": done["result"], "setup": _sim.setup, "earned": earned, "points": points,
-		"event": _sim.setup.get("event", ""), "tier": SeasonFormat.tier(series)}
-	app.game.news(done["events"])
-	_keep()
+	if app.game.session.live == _sim:
+		app.game.finish_race()
 
 
 # --- Decisions ----------------------------------------------------------------------------------
@@ -235,38 +140,7 @@ func _answer(option: String) -> void:
 				_command(call_)
 
 
-## Eases between full speed, slow and stopped.
-func _set_pace() -> void:
-	var speed := float(_speed)
-	if _slows and screen.is_deciding():
-		speed = DECIDING_SPEED
-	if _clock.is_paused() != _paused:
-		if _paused:
-			_clock.pause()
-		else:
-			_clock.resume()
-	# Only on a change, because each call starts the easing again.
-	if speed != _clock_speed:
-		_clock_speed = speed
-		_clock.set_speed(speed)
-
-
 # --- What the player hears ----------------------------------------------------------------------
-
-## Shows a message at once. News of the race goes through _tell() instead.
-func _say(words: String, bad := false) -> void:
-	_radio_count += 1
-	_radio = {"id": _radio_count, "text": words, "bad": bad}
-	_radio_left = RADIO_SECONDS
-
-
-## Shows a message after any that came just before it, so none is missed.
-func _tell(words: String, bad := false) -> void:
-	if _radio == null:
-		_say(words, bad)
-	else:
-		_radio_waiting.append([words, bad])
-
 
 func _hear(event: Dictionary) -> void:
 	var id: String = event["car_id"]
@@ -280,6 +154,8 @@ func _hear(event: Dictionary) -> void:
 		"pit_call":
 			if event.get("reason", "") == "habits" and event.get("other_id", "") in _mine:
 				_tell("%s are stopping before %s. They seem to know when you like to stop." % [_team_of(id), _names[event["other_id"]]])
+		"overtake":
+			_place_changed(id, event.get("other_id", ""))
 	if not id in _mine:
 		return
 	match event["type"]:
@@ -307,6 +183,15 @@ func _hear(event: Dictionary) -> void:
 			_tell("%s is out of the race: %s." % [who, "a crash" if data.get("cause", "") == "crash" else "the car failed"], true)
 
 
+## A car of the player's has passed someone, or been passed.
+func _place_changed(passer: String, passed: String) -> void:
+	for car: Dictionary in _state["cars"]:
+		if car["car_id"] == passer and passer in _mine:
+			_mention("%s passes %s for %s." % [_names[passer], _names.get(passed, "a rival"), Look.ordinal(car["position"])])
+		elif car["car_id"] == passed and passed in _mine and not passer in _mine:
+			_mention("%s gets past %s, who drops to %s." % [_names[passer], _names[passed], Look.ordinal(car["position"])])
+
+
 ## Whether the driver was right, once the crew has looked at the old tires.
 func _checked_words(who: String, about: String, data: Dictionary) -> String:
 	if about == "silent":
@@ -328,11 +213,6 @@ func _team_of(car_id: String) -> String:
 
 # --- What the screen shows ----------------------------------------------------------------------
 
-func _show() -> void:
-	_words_wait = WORDS_EVERY
-	screen.show_data(_data())
-
-
 func _data() -> Dictionary:
 	if _sim.t - _advice_t >= ADVICE_EVERY or _advice_t > _sim.t:
 		_advice_t = _sim.t
@@ -350,7 +230,8 @@ func _data() -> Dictionary:
 		can_let_by[id] = _mine.all(func(other: String) -> bool:
 			return other == id or RaceForecast.car_of(_sim, other).position > RaceForecast.car_of(_sim, id).position)
 	d.merge({"quick": app.game.is_quick(), "state": _state, "weather": _weather, "paused": _paused, "speed": _speed, "orders": orders,
-		"can_let_by": can_let_by, "pit": _advice, "radio": _radio, "call": _call if not _call.is_empty() else null})
+		"can_let_by": can_let_by, "pit": _advice, "radio": _radio, "call": _call if not _call.is_empty() else null,
+		"lights": -1 if _lights < 0.0 else mini(floori(_lights / LIGHT_EVERY), StartLights.COUNT)})
 	if _state["phase"] == "finished":
 		d["finish"] = _finish_words()
 	return d
@@ -378,6 +259,7 @@ func _pit(id: String) -> Dictionary:
 		"hint": "%s if no one else stops" % back if info["can_stop"] else "No more stops this race",
 		"rejoin": "If no one else stops, %s comes back out %s, %s." % [_names[id], back, where],
 		"when": "Pit at the end of this lap" if this_lap else "Pit at the end of the next lap",
+		"soon": "Pits this lap" if this_lap else "Pits next lap",
 		"can_stop": info["can_stop"], "booked": info["booked"], "suggested": info["tire"],
 		"careful": "About %.1f seconds" % info["careful_s"],
 		"quick": "About %.1f, goes wrong %s" % [info["quick_s"], "1 time in %d" % maxi(2, roundi(1.0 / maxf(risk, 0.01)))],
@@ -386,13 +268,13 @@ func _pit(id: String) -> Dictionary:
 
 
 func _weather_words() -> Dictionary:
-	var raining := _sim.rain > 0.03
+	var raining: bool = _sim.rain > 0.03
 	if _sky.is_empty() or _sim.t - _sky_t >= SKY_EVERY or raining != _sky["raining"]:
 		_sky_t = _sim.t
 		_sky = _engineer.outlook()
 	var seen := _sky
 	var wet: float = _state["wetness"]
-	var now := "Raining" if raining else ("Wet track" if wet > 0.3 else ("Damp track" if wet > 0.08 else "Dry"))
+	var now := sky_words(raining, wet)
 	var next := ""
 	if seen["change"] != "none":
 		var from := int(seen["from_lap"])

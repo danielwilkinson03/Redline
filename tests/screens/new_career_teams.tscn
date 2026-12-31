@@ -4,5 +4,5 @@
 
 [node name="Stage" type="Control"]
 script = ExtResource("1")
-screen = "race"
-then_call = "_open_pit"
+screen = "new_career"
+setup = {"_step": "teams", "_name": "Quarry Lane Racing"}

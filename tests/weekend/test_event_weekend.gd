@@ -49,17 +49,16 @@ func test_an_event_from_invitation_to_prize() -> void:
 	check_equal(RaceWeekend.screen_for(_game.session), "prep")
 	_app.go("home")
 	await _press("Go to %s" % _app.game.track(career.event.track_id).name)
-	for button: String in ["Set up the cars", "Make the plan", "Go to qualifying"]:
-		await _press(button)
-	var cars: Array = _app.screen.data.cars
-	_app.screen.act("start_qualifying", {"windows": {cars[0].car_id: "late", cars[1].car_id: "middle"}})
+	await _press("Go to qualifying")
+	WeekendGame.qualify(_app)
 	await tree.process_frame
-	await _press("Start the race")
+	await _press("Start now")
 	await _reopen()
 	check_equal(RaceWeekend.screen_for(_game.session), "race", "the event was lost by closing the app")
 	_app.go("race")
 	_race_to_the_end()
 	money = _mine().money
+	await _press("See the result")
 	await _press("See what decided it")
 	career = _game.session.career
 	check_equal(career.phase, Career.MANAGE)
@@ -68,7 +67,7 @@ func test_an_event_from_invitation_to_prize() -> void:
 	check(_labels().has("Entry fee, already paid"), "the debrief hides the fee")
 	check(not _labels().has("Points"), "the debrief talks of points")
 	await _check_fits("debrief")
-	await _press("Back to the team")
+	await _leave_results()
 	_app.go("calendar")
 	await _check_fits("calendar")
 	check(not _names().has("See the event"), "a finished event is still offered")
@@ -80,18 +79,16 @@ func test_an_event_without_qualifying_goes_straight_to_the_grid() -> void:
 		_app.go("event")
 		await _check_fits(id)
 		await _press("Enter for %s" % Look.money(_app.screen.data.fee))
-		for button: String in ["Set up the cars", "Make the plan", "See the grid"]:
-			await _press(button)
+		await _press("See the grid")
 		check_equal(_app.screen.data.phase, "results", id)
-		check(_labels().has("The grid"), "the page is still called qualifying")
+		check(_labels().has("Starting grid"), "the grid is not shown")
 		var grid: Dictionary = _game.session.career.weekend.grid
 		var places := grid.values()
 		places.sort()
 		check_equal(places, range(1, 21), id)
 		await _check_fits("grid")
-		await _press("Change tires and plan")
+		await _press("Set up for the race")
 		await _press("Make the plan")
-		await _press("Back to the grid")
 		await _press("Start the race")
 		for car: Dictionary in _game.session.live.setup.entries:
 			check_equal(int(car.grid), grid[car.car_id], id)
@@ -113,6 +110,7 @@ func test_every_event_can_be_raced_and_explained() -> void:
 		_app.go("race")
 		_game.session.live.run_to_end()
 		_app.connector.step(0.1)
+		await _press("See the result")
 		await _press("See what decided it")
 		check_equal(_app.current, "debrief", special.id)
 		check(not _app.screen.data.moments.is_empty(), "%s: nothing decided the race" % special.id)
@@ -255,3 +253,14 @@ func _check_fits(where: String) -> void:
 			if (part is Label or part is Button) and part.is_visible_in_tree() and part.size.x > 0:
 				var box := part.get_global_rect()
 				check(box.position.x >= -1 and box.end.x <= 1281, "%s: %s runs off the side" % [where, part.text if part is Label else part.accessibility_name])
+
+
+## From the debrief or the results, through every page after a race, to wherever that leads.
+func _leave_results() -> void:
+	if _app.current == "debrief":
+		await _press("Back to the result")
+	for i in 5:
+		if _app.current != "results":
+			return
+		await _press(_app.screen.data.done if _app.screen._page == _app.screen.data.pages.size() - 1 else "Continue")
+	check(false, "the results never end")

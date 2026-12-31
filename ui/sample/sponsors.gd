@@ -4,10 +4,8 @@
 static func get_data() -> Dictionary:
 	return {
 		"money": 1_840_000,
-		"deals": [{"name": "Larkspur Tools", "pays": 60_000, "note": "Main sponsor. Next race: finish a car 6th or higher for $25k more. Met 2 of 3 so far."}],
-		"spaces": [{"id": "main", "title": "Main"}, {"id": "side_a", "title": "Left side"}, {"id": "side_b", "title": "Right side"}],
-		"offers_title": "Two spaces on the car are empty",
-		"none_note": "Every space is sold. New offers come when the season ends.",
+		"deals": [{"slot": "main", "name": "Larkspur Tools", "pays": 60_000, "goal": "Finish a car 6th or higher", "goal_pay": 25_000, "met": "2 of 3 so far", "note": ""}],
+		"spaces": [{"id": "main", "title": "Main sponsor"}, {"id": "side_a", "title": "Left side sponsor"}, {"id": "side_b", "title": "Right side sponsor"}],
 		"standing": "On paper, your team is 5th of 10 in this series.",
 		"offers": [
 			{"id": "brightwell", "slot": "side_a", "name": "Brightwell Tea", "kind": "safe", "pays": 45_000, "bonus": 12_000, "low": 225_000, "expected": 270_000, "high": 300_000},

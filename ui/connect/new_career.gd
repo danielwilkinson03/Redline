@@ -1,4 +1,9 @@
 extends UiConnector
+## Starting a career, with a team of the player's own or one that already races.
+
+## Names offered to anyone who can't think of one. None belongs to a team in data/.
+const NAMES: Array[String] = ["Red Kite Racing", "Longshot Motorsport", "Second Gear", "Tin Roof Racing", "Night Shift Motors",
+	"Blue Heron Racing", "Harbor Street", "Ninth Hour Racing", "Loose Wheel", "Granite & Sons"]
 
 
 func needs_career() -> bool:
@@ -26,16 +31,31 @@ func get_data() -> Dictionary:
 		"problem": app.game.problem,
 		"intro": "Every career begins in the %s, with a small team and a long way to go." % SeasonFormat.SERIES_NAMES[SeasonFormat.SERIES_ORDER[0]],
 		"teams": teams,
+		"own": _own(world),
 		"replaces": app.game.about() if app.game.has_career() else "",
 	}
 
 
 func on_action(name: String, payload: Dictionary) -> bool:
-	if name == "start_career":
-		if app.game.start_career(payload.id):
+	if name == "check_team":
+		screen.problem = OwnTeam.problem(app.game.draft(), payload)
+		refused = screen.problem != ""
+		return true
+	if name in ["start_career", "start_own_team"]:
+		if app.game.start_career(payload.get("id", ""), payload.spec if name == "start_own_team" else {}):
 			app.go("home")
 		else:
 			refused = true
 			app.refresh.call_deferred()
 		return true
 	return false
+
+
+func _own(world: TeamWorld) -> Dictionary:
+	var first: String = SeasonFormat.SERIES_ORDER[0]
+	var seller := OwnTeam.seller(world, first)
+	var series := []
+	for s: Dictionary in app.game.world().series:
+		series.append({"id": s.id, "name": s.name, "blurb": s.blurb, "open": s.id == first})
+	return {"names": NAMES, "longest": OwnTeam.LONGEST_NAME, "series": series,
+		"seller": {"name": seller.name, "money": seller.money, "drivers": world.team_drivers(seller.id).map(func(d: Dictionary) -> String: return d.name)}}

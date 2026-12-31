@@ -21,9 +21,9 @@ func get_data() -> Dictionary:
 	for i in range(SeasonFormat.SERIES_ORDER.size() - 1, -1, -1):
 		var series := SeasonFormat.SERIES_ORDER[i]
 		var c: Dictionary = end.champions[series]
-		champions.append({"series": SeasonFormat.SERIES_NAMES[series], "team": c.team_name, "driver": c.driver_name,
+		champions.append({"series_id": series, "series": SeasonFormat.SERIES_NAMES[series], "team": c.team_name, "driver": c.driver_name,
 			"color": team.team_info(c.team_id).color})
-	return {"title": "Season %d" % end.season, "headline": headline, "good": move > 0 or (place == 1 and move == 0), "bad": move < 0,
+	return {"title": "Season %d" % end.season, "subtitle": SeasonFormat.SERIES_NAMES[me.series_id], "series": me.series_id, "headline": headline, "good": move > 0 or (place == 1 and move == 0), "bad": move < 0,
 		"text": text, "table": rows, "champions": champions,
 		"rules": career.next_rules.get("changes", []), "button": "Start season %d" % (int(end.season) + 1), "next": next_name,
 		"invitation": _invitation(career, me)}

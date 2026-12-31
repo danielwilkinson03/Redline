@@ -1,43 +1,39 @@
-extends UiScreen
-## The car: how good it is, and the monthly budget three departments share to improve it.
+extends TeamPage
+## Car development: how good the car is, and the monthly budget three departments share to improve it.
 
 const NAMES := {"power": "Power", "grip": "Grip", "cooling": "Cooling", "reliability": "Reliability"}
 
 
 func build() -> void:
-	header("Car development", false, balance(data.money))
-	var p := page()
-	p.add_child(CarPlan.make(Look.col(data.color), "", 300))
-	var stats := Ui.col([], 24)
-	for a: String in NAMES:
-		stats.add_child(_stat(NAMES[a], data.car[a]))
-	p.add_child(stats)
-	p.add_child(Ui.text("In brackets, your rivals' average. In green, what this budget should add in a month.", "small", Look.MUTED))
+	header("Car development", true, balance(data.money))
+	var p := wide_page()
+	p.add_child(Ui.pad(CarPlan.make(Look.col(data.color), "", 250), Look.MARGIN, 8, Look.MARGIN))
+	var ratings := NAMES.keys().map(func(a: String) -> Control:
+		return score("%s (%d)" % [NAMES[a], roundi(data.car[a].rivals)], data.car[a].value))
+	p.add_child(_box(Ui.col([pairs(ratings), Ui.text("Your rivals' average is in brackets.", "small", Look.MUTED)], 14), Look.DEEP, 28))
 	if data.stopped:
-		p.add_child(Ui.panel(Ui.text("The departments have stopped work until the team is out of debt.", "body", Look.LIMIT)))
-	p.add_child(Ui.col([
-		Ui.text("Budget each month", "head"),
+		p.add_child(loose(Ui.text("The departments have stopped work until the team is out of debt.", "body", Look.LIMIT)))
+	p.add_child(strip("Budget each month"))
+	p.add_child(loose(Ui.col([
 		_stepper(Look.money(data.monthly), "budget", data.can_lower, data.can_raise, func(by: int) -> void: act("try_budget", {"by": by})),
 		Ui.text("Teams in this series usually spend %s." % Look.money(data.usual), "small", Look.MUTED),
-	], 16))
-	p.add_child(Ui.text("Share it out", "head"))
+	], 16)))
+	p.add_child(strip("Departments", "In green, what this budget should add in a month"))
 	for d: Dictionary in data.departments:
-		p.add_child(Ui.panel(Ui.col([
-			Ui.fact(d.title, Look.money(d.spend)),
-			Ui.text("%s. %s. Improves %s." % [d.engineer, d.note, " and ".join(d.areas)], "small", Look.MUTED),
-			_stepper("%d%%" % d.share, d.title, d.can_lower, d.can_raise, func(by: int) -> void: act("try_share", {"id": d.id, "by": by})),
-		], 16)))
+		p.add_child(_department(d))
 	footer([money_effect(data.effect),
 		Tap.words("Set the budget" if data.changed else "The budget is set", "main" if data.changed else "plain")
 			.set_enabled(data.changed).then(func() -> void: decide("set_budget"))])
 
 
-func _stat(label: String, s: Dictionary) -> Control:
-	var top := Ui.row([Ui.text(label, "body", Look.MUTED)], 16)
-	if s.gain >= 0.05:
-		top.add_child(Ui.text("+%.1f" % s.gain, "strong", Look.GAIN, false))
-	top.add_child(Ui.text("%d (%d)" % [roundi(s.value), roundi(s.rivals)], "num", Look.CREAM, false))
-	return Ui.col([top, Gauge.make(s.value / 100.0)], 4)
+func _department(d: Dictionary) -> Control:
+	var rows: Array = [Ui.text(d.note, "small", Look.MUTED)]
+	for a: String in d.areas:
+		rows.append(Ui.fact(NAMES[a], "+%.1f" % data.car[a].gain, Look.GAIN if data.car[a].gain >= 0.05 else Look.CREAM))
+	var c := card(face_of(d.engineer_id, "staff") if d.engineer_id != "" else emblem("help", "", true), {
+		"name": d.engineer, "icon": d.icon, "title": d.title, "rows": rows, "facts": [["Each month", Look.money(d.spend)]]})
+	var share := _stepper("%d%%" % d.share, d.title, d.can_lower, d.can_raise, func(by: int) -> void: act("try_share", {"id": d.id, "by": by}))
+	return Ui.col([c, loose(share)], 0)
 
 
 ## Less, a number, and More.
@@ -45,8 +41,5 @@ func _stepper(value: String, what: String, can_lower: bool, can_raise: bool, mov
 	var number := Ui.text(value, "bignum")
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var less := Tap.words("Less").set_enabled(can_lower).then(moved.bind(-1))
-	var more := Tap.words("More").set_enabled(can_raise).then(moved.bind(1))
-	less.button.accessibility_name = "Less for %s" % what
-	more.button.accessibility_name = "More for %s" % what
-	return Ui.row([less, number, more], 24)
+	return Ui.row([button("Less", "for %s" % what, moved.bind(-1), "plain").set_enabled(can_lower), number,
+		button("More", "for %s" % what, moved.bind(1), "plain").set_enabled(can_raise)], 24)

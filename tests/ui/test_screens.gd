@@ -3,7 +3,8 @@ extends TestCase
 ## and survives every button being pressed.
 
 const PHONE := Vector2(1280, 2856)
-const VARIANTS := {"drivers": ["get_data", "get_talks"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"]}
+const VARIANTS := {"drivers": ["get_data", "get_talks"], "young": ["get_data", "get_none"], "race": ["get_data", "get_call", "get_stops", "get_start"],
+	"prep": ["get_data", "get_grid_set"], "qualifying": ["get_data", "get_over", "get_results"], "what_if": ["get_data", "get_result"], "round": ["get_data", "get_result"]}
 
 var _frame: SubViewport
 
@@ -80,7 +81,7 @@ func test_every_button_can_be_pressed() -> void:
 					await tree.process_frame
 					# Whatever opened, press everything in it once too.
 					for n in s.get_children():
-						if n is Sheet:
+						if n is Sheet or (s is LiveScreen and n == s._pages):
 							for b in _buttons(n):
 								if is_instance_valid(b) and not b.disabled:
 									b.pressed.emit()
@@ -99,8 +100,8 @@ func test_live_race_updates_without_rebuilding_buttons() -> void:
 	s.show_data(next)
 	await tree.process_frame
 	check(_buttons(s) == before, "buttons were replaced")
-	check_equal(s._lap.text, "Lap 8 of 16")
-	check_equal(s._tire_words.text, "Tires worn out")
+	check_equal(s._plate.text, "Lap 8 of 16")
+	check_equal(s._panels.kestrel_1._facts[1].text, "Tires worn out")
 	check(s.view_rect().size.y > 1200, "the 3D window is only %s tall" % s.view_rect().size.y)
 
 
@@ -116,7 +117,7 @@ func test_pit_choice_becomes_a_command() -> void:
 	var s := await _open("race", "get_data")
 	var sent := []
 	s.action.connect(func(n: String, p: Dictionary) -> void: sent.append([n, p]))
-	_press(s, "Pit stop")
+	_press(s, "Strategy for Okafor")
 	await tree.process_frame
 	_press(s, "Soft")
 	await tree.process_frame
@@ -124,6 +125,68 @@ func test_pit_choice_becomes_a_command() -> void:
 	await tree.process_frame
 	_press(s, "Pit at the end of this lap")
 	check_equal(sent, [["command", {"type": "pit", "car_id": "kestrel_1", "tire": "sprint", "crew": "quick"}]])
+
+
+func test_a_car_in_the_pits_no_longer_has_a_stop_to_change() -> void:
+	var s := await _open("race", "get_stops")
+	check_equal([s._panels.kestrel_1._note.text, s._panels.kestrel_2._note.text], ["Pits this lap", "In the pits"])
+	s.car = "kestrel_2"
+	s._open_strategy()
+	await tree.process_frame
+	check(_buttons(s).any(func(b: Button) -> bool: return b.accessibility_name.begins_with("Pit at the end") and b.disabled), "a stop can be ordered during a stop")
+	check(not _buttons(s).any(func(b: Button) -> bool: return b.accessibility_name in ["Change the stop", "Cancel the stop"]), "a stop under way can be changed")
+
+
+func test_live_timings_lists_every_car_and_keeps_up() -> void:
+	for id: String in ["race", "qualifying"]:
+		var s := await _open(id, "get_data")
+		_press(s, "Live timings")
+		await tree.process_frame
+		check(not s._root.visible, "%s is still drawn behind the page" % id)
+		var next := _sample(id, "get_data")
+		next.state.cars.reverse()
+		for i in next.state.cars.size():
+			next.state.cars[i].position = i + 1
+		s.show_data(next)
+		await tree.process_frame
+		var names := _controls(s._pages).filter(func(c: Control) -> bool: return c is Label).map(func(l: Label) -> String: return l.text)
+		for car: Dictionary in next.cars.values():
+			check(car.name in names, "%s: %s is not listed" % [id, car.name])
+		check(names.find(next.cars[next.state.cars[0].car_id].name) < names.find(next.cars[next.state.cars[-1].car_id].name), "%s: the order did not change" % id)
+		check(s.handle_back(), "back left the %s" % id)
+		await tree.process_frame
+		check(s._root.visible, "%s did not come back" % id)
+
+
+func test_the_setup_page_sends_a_car_out() -> void:
+	var s := await _open("qualifying", "get_data")
+	var sent := []
+	s.action.connect(func(n: String, p: Dictionary) -> void: sent.append([n, p]))
+	_press(s, "Cancel lap for Okafor")
+	check_equal(sent, [["command", {"type": "cancel_lap", "car_id": "kestrel_1"}]])
+	_press(s, "Send out Vrel")
+	await tree.process_frame
+	check(s.is_deciding(), "the clock runs on while the player chooses")
+	for choice: String in ["Top speed", "Straights", "Hard", "3 laps", "Send out"]:
+		_press(s._pages, choice)
+		await tree.process_frame
+	check_equal(sent[-1], ["command", {"type": "send", "car_id": "kestrel_2", "laps": 3, "tire": "steady", "gears": "top_speed", "aero": "straights"}])
+	await tree.process_frame
+	check(not s.is_deciding(), "the page stayed open")
+
+
+func test_giving_up_a_last_lap_is_asked_first() -> void:
+	var s := await _open("qualifying", "get_data")
+	var next := _sample("qualifying", "get_data")
+	next.state.cars[4].cancel_is_final = true
+	s.show_data(next)
+	var sent := []
+	s.action.connect(func(n: String, _p: Dictionary) -> void: sent.append(n))
+	_press(s, "Cancel lap for Okafor")
+	await tree.process_frame
+	check_equal(sent, [])
+	_press(s, "Give up the lap")
+	check_equal(sent, ["command"])
 
 
 func test_leaving_a_race_needs_a_choice() -> void:
@@ -139,14 +202,14 @@ func test_leaving_a_race_needs_a_choice() -> void:
 	over.state.phase = "finished"
 	s.show_data(over)
 	await tree.process_frame
-	_press(s, "See what decided it")
-	check_equal(sent[-1], ["go", {"screen": "debrief"}])
+	_press(s, "See the result")
+	check_equal(sent[-1], ["go", {"screen": "results"}])
 
 
 func test_back_closes_a_sheet_before_leaving_a_finished_race() -> void:
 	var s := await _open("race", "get_data")
 	var sent := []
-	s._open_pit()
+	s._open_strategy()
 	var over := _sample("race", "get_data")
 	over.state.phase = "finished"
 	s.show_data(over)
@@ -167,28 +230,28 @@ func test_fuel_does_not_run_short_during_a_lap() -> void:
 	me.lap_m = 3800.0
 	me.fuel_laps = 15.05
 	s.show_data(d)
-	check_equal(s._fuel_words.text, "Fuel +0.0")
+	s._open_strategy()
+	check_equal(s._strategy._fuel_words.text, "Fuel +0.0")
 
 
 func test_paying_twice_is_not_possible() -> void:
-	for step: Array in [["base", "simulator", "Expand for $700k"], ["sponsors", "voltane", "Sign for this season"]]:
+	for step: Array in [["base", "Expand Simulator", "Expand for $700k"], ["sponsors", "Sign Voltane", "Sign for this season"]]:
 		var s := await _open(step[0], "get_data")
 		var sent := []
 		s.action.connect(func(n: String, _p: Dictionary) -> void: sent.append(n))
-		s._pick = step[1]
-		s.refresh()
+		_press(s, step[1])
 		await tree.process_frame
+		# Two taps before the game has had time to redraw.
+		_press(s, step[2])
 		_press(s, step[2])
 		await tree.process_frame
-		for b in _buttons(s):
-			if b.accessibility_name == step[2]:
-				check(b.disabled, "%s can be pressed again" % step[2])
+		check(not _buttons(s).any(func(b: Button) -> bool: return b.accessibility_name == step[2]), "%s can be pressed again" % step[2])
 		check_equal(sent.size(), 1)
 
 
 func test_mail_can_be_read_and_answered() -> void:
 	var s := await _open("mail", "get_data")
-	var plain: Dictionary = s.data.items.filter(func(i: Dictionary) -> bool: return i.options.is_empty())[0]
+	var plain: Dictionary = s.data.items.filter(func(i: Dictionary) -> bool: return i.part == "asks" and i.options.is_empty())[0]
 	var asks: Dictionary = s.data.items.filter(func(i: Dictionary) -> bool: return not i.options.is_empty())[0]
 	var sent := []
 	s.action.connect(func(n: String, p: Dictionary) -> void: sent.append([n, p]))
@@ -220,14 +283,16 @@ func test_standings_before_the_first_race() -> void:
 	check(_controls(s).any(func(c: Control) -> bool: return c is Label and c.text == d.season.headline), "the headline is missing")
 
 
-func test_back_from_the_debrief_goes_home() -> void:
+func test_back_from_the_debrief_goes_to_the_results_then_home() -> void:
 	var app := UiApp.new()
 	_frame.add_child(app)
 	await tree.process_frame
-	for id: String in ["home", "race", "debrief"]:
+	for id: String in ["home", "race", "results", "debrief"]:
 		app.go(id)
 	app.back()
-	check_equal(app.current, "home")
+	check_equal(app.current, "results")
+	app.back()
+	check_equal(app.current, "home", "back must not reopen the race")
 	app.queue_free()
 
 
@@ -248,7 +313,7 @@ func test_very_long_names_still_fit() -> void:
 
 func test_empty_lists_do_not_break() -> void:
 	for change: Array in [["mail", "items"], ["drivers", "drivers"], ["drivers", "market"], ["car", "departments"],
-			["staff", "staff"], ["base", "buildings"], ["sponsors", "offers"], ["sponsors", "deals"], ["calendar", "rounds"], ["debrief", "moments"], ["debrief", "learned"]]:
+			["staff", "staff"], ["base", "buildings"], ["sponsors", "offers"], ["sponsors", "deals"], ["calendar", "rounds"], ["debrief", "moments"], ["debrief", "learned"], ["results", "order"], ["results", "podium"], ["round", "goals"], ["popularity", "posts"], ["history", "seasons"], ["history", "events"]]:
 		var d := _sample(change[0], "get_data")
 		d[change[1]] = [] if d[change[1]] is Array else ""
 		var s := UiApp.new_screen(change[0])
@@ -314,10 +379,11 @@ func test_moving_around() -> void:
 	app.back()
 	check_equal(app.current, "home", "back from a part of the team")
 	app.go("prep")
-	app.screen._to("cars")
+	app.screen.show_data(_sample("prep", "get_grid_set"))
+	app.screen._to("plan")
 	await tree.process_frame
 	app.back()
-	check_equal(app.screen._step, "track", "back goes one step first")
+	check_equal(app.screen._step, "cars", "back goes one step first")
 	app.back()
 	check_equal(app.current, "home")
 	app.back()
@@ -407,3 +473,47 @@ func _controls(n: Node) -> Array[Control]:
 			out.append(c)
 			out.append_array(_controls(c))
 	return out
+
+
+func test_the_results_lead_from_the_order_to_both_tables_and_the_money() -> void:
+	var s := await _open("results", "get_data")
+	var sent := []
+	s.action.connect(func(n: String, _p: Dictionary) -> void: sent.append(n))
+	var shown := []
+	for i in 4:
+		shown.append(_controls(s).filter(func(c: Control) -> bool: return c is Label).map(func(l: Label) -> String: return l.text))
+		check_equal(sent, [], "left early")
+		_press(s, "Continue")
+		await tree.process_frame
+	check("A. Kinvara" in shown[0] and "Out" in shown[0], "not the whole order")
+	check("Drivers' championship" in shown[1] and "Teams' championship" in shown[2], "a table is missing")
+	check("Voltane Batteries" in shown[3] and "Missed" in shown[3], "no sponsor pay")
+	check_equal(sent, ["results_done", "go"])
+
+
+func test_a_new_team_is_checked_before_moving_on() -> void:
+	var s := await _open("new_career", "get_data")
+	var sent := []
+	s.action.connect(func(n: String, p: Dictionary) -> void:
+		sent.append([n, p])
+		if n == "check_team" and p.name == "":
+			s.problem = "The team needs a name.")
+	_press(s, "Colors and badge")
+	await tree.process_frame
+	check_equal(s._step, "name")
+	check(_controls(s).any(func(c: Control) -> bool: return c is Label and c.text == "The team needs a name."), "no reason given")
+	_press(s, "Suggest a name")
+	await tree.process_frame
+	_press(s, "Colors and badge")
+	await tree.process_frame
+	for button: String in ["Teal", "Hexagon", "Star"]:
+		_press(s, button)
+		await tree.process_frame
+	_press(s, "Championship")
+	await tree.process_frame
+	_press(s, "Start your career")
+	await tree.process_frame
+	_press(s, "Erase it and start")
+	var spec: Dictionary = sent[-1][1].spec
+	check_equal([sent[-1][0], spec.name, spec.badge, spec.colors.primary], ["start_own_team", "Red Kite Racing", {"shape": "hexagon", "mark": "star"}, "#23b5ae"])
+	check(s.handle_back() and s.handle_back(), "back left the page")

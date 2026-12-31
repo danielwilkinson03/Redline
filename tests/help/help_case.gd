@@ -61,11 +61,10 @@ func _to_the_race_week() -> void:
 func _start_race() -> void:
 	await _to_the_race_week()
 	_app.go("prep")
-	_app.go("qualifying")
-	var cars: Array = _app.screen.data.cars
-	_app.screen.act("start_qualifying", {"windows": {cars[0].car_id: "late", cars[1].car_id: "middle"}})
+	WeekendGame.qualify(_app)
 	await _settle()
 	_app.go("race")
+	_app.connector.skip_lights()
 	await _settle()  # The 3D race opens on the first frames, and later would pause the race.
 
 

@@ -3,9 +3,10 @@ extends RefCounted
 ## What the race weekend screens share: whose cars they are, how forecasts are worded, and which
 ## screen the player should be on.
 
-const SETUPS := {"corners": -0.6, "balanced": 0.0, "straights": 0.6}
-## When each qualifying choice sends a car out, as shares of the time up to the last call: a safe
+## For the career check in tools/career, which has nobody to press buttons: a car's setup as one
+## number, and when to send it out in qualifying, as shares of the time up to the last call: a safe
 ## early lap, then two that should count.
+const SETUPS := {"corners": -0.6, "balanced": 0.0, "straights": 0.6}
 const RUNS := {"early": [0.02, 0.2, 0.45], "middle": [0.06, 0.4, 0.7], "late": [0.1, 0.5, 0.93]}
 ## What practice can study, and how its runs are shared out. See InsightDoubt.
 const PRACTICE := {

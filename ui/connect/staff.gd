@@ -3,6 +3,9 @@ extends TeamConnector
 
 const TITLES := {"aero": "Aerodynamics engineer", "design": "Design engineer", "manufacturing": "Manufacturing engineer",
 	"race_engineer": "Race engineer", "crew_chief": "Crew chief"}
+const RECRUITS := {"aero": "Recruit an engineer", "design": "Recruit an engineer", "manufacturing": "Recruit an engineer",
+	"race_engineer": "Recruit a race engineer", "crew_chief": "Recruit a crew chief"}
+const ICONS := {"aero": "grip", "design": "power", "manufacturing": "wrench", "race_engineer": "radio", "crew_chief": "pit"}
 const EFFECTS := {
 	"aero": "Runs aerodynamics, which finds grip.",
 	"design": "Runs design, which finds power.",
@@ -52,9 +55,9 @@ func _job(role: String) -> Dictionary:
 	if not holder.is_empty():
 		free.push_front(_person(holder, holder, StaffRules.ask(w, t, holder).salary, 0))
 	return {
-		"id": role, "role": TITLES[role], "effect": EFFECTS[role], "empty": holder.is_empty(), "out_of_reach": out_of_reach, "can_reject": can_reject,
+		"id": role, "role": TITLES[role], "title": RECRUITS[role], "icon": ICONS[role], "department": listed, "person_id": holder.get("id", ""), "effect": EFFECTS[role], "empty": holder.is_empty(), "out_of_reach": out_of_reach, "can_reject": can_reject,
 		"list_note": "" if not listed else "New names come each month." if can_reject else "Nobody is left on this month's list. New names come next month.",
-		"scores": _about(holder) if holder.has("leadership") else "",
+		"leadership": holder.get("leadership", -1), "technical": holder.get("technical", -1), "trait": TRAITS.get(holder.get("trait", ""), ""),
 		"name": holder.get("name", "Nobody"), "skill": holder.get("skill", StaffRules.STAND_IN_SKILL), "pay": holder.get("salary", 0),
 		"contract": "" if holder.is_empty() else contract_words(holder.seasons_left), "candidates": free,
 	}
@@ -63,7 +66,7 @@ func _job(role: String) -> Dictionary:
 func _person(s: Dictionary, holder: Dictionary, salary: int, payoff: int) -> Dictionary:
 	var renewal: bool = s.id == holder.get("id", "")
 	return {
-		"id": s.id, "name": s.name, "skill": s.skill, "note": _about(s), "pay": salary, "cost": payoff, "renewal": renewal,
+		"id": s.id, "name": s.name, "skill": s.skill, "leadership": s.get("leadership", -1), "technical": s.get("technical", -1), "trait": TRAITS.get(s.trait, ""), "pay": salary, "cost": payoff, "renewal": renewal,
 		"changes": [] if renewal else _changes(s),
 		"effect": effect({"cost": payoff, "season_pay": salary - int(holder.get("salary", 0))}),
 	}
@@ -81,9 +84,3 @@ func _changes(s: Dictionary) -> Array:
 		"crew_chief":
 			return [["Pit crew in a race", str(roundi(w.crew_skill(t, now))), str(roundi(w.crew_skill(t, s.skill))), better]]
 	return gain_rows(s.role, s, -1)
-
-
-func _about(s: Dictionary) -> String:
-	if s.has("leadership"):
-		return "Leadership %d, technical %d." % [roundi(s.leadership), roundi(s.technical)]
-	return TRAITS.get(s.trait, "")

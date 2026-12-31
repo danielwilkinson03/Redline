@@ -39,13 +39,6 @@ func get_data() -> Dictionary:
 	return data
 
 
-func on_action(name: String, _payload: Dictionary) -> bool:
-	if name == "debrief_done":
-		app.game.last_race = {}
-		return true
-	return false
-
-
 func closing() -> void:
 	if not _tasks.is_empty():
 		app.tree_exiting.disconnect(_stop)

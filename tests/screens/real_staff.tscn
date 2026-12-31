@@ -6,4 +6,4 @@
 script = ExtResource("1")
 screen = "staff"
 weeks = 0
-press = "New contract"
+press = "Change"

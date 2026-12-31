@@ -5,7 +5,7 @@ extends Control
 ## Open the "?" list, and then one of its topics.
 @export var guide := false
 @export var topic := ""
-## Open the pit stop panel first.
+## Open the Strategy panel first.
 @export var pit := false
 @export var text_scale := 1.0
 
@@ -39,7 +39,7 @@ func _ready() -> void:
 	if pit:
 		_app.help._seen = ["race_pace"]
 		_app.help.look()
-		_app.screen._open_pit()
+		_app.screen._open_strategy()
 	if guide:
 		_app.help.open_guide()
 	if topic != "":
@@ -50,14 +50,16 @@ func _weekend() -> void:
 	while _app.game.session.career.phase == Career.MANAGE:
 		_app.game.next_week()
 	_app.go("prep")
-	if moment in ["track", "cars", "plan"]:
+	if moment == "track":
+		return
+	if moment == "qualifying":
+		_app.go("qualifying")
+		return
+	WeekendGame.qualify(_app)
+	if moment in ["cars", "plan"]:
+		_app.go("prep")
 		_app.screen._to(moment)
 		return
-	_app.go("qualifying")
-	if moment == "qualifying":
-		return
-	var cars: Array = _app.screen.data.cars
-	_app.screen.act("start_qualifying", {"windows": {cars[0].car_id: "late", cars[1].car_id: "middle"}})
 	_app.go("race")
 	if moment != "race":
 		_app.help._seen = ["race_pace"]

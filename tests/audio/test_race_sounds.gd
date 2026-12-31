@@ -48,6 +48,19 @@ func test_engines_and_music_are_heard_and_stop() -> void:
 	check(Sound._engines.is_empty(), "engines carried on after the race")
 
 
+func test_a_car_in_its_garage_is_silent_and_hidden() -> void:
+	var state := race.state(31.0)
+	for car: Dictionary in state["cars"]:
+		car["status"] = "garage"
+	view.show_state_after(state, FRAME)
+	check(Sound._engines.is_empty(), "an engine runs in the garage")
+	check(view._discs._discs.is_empty(), "a car in the garage is drawn")
+	state = race.state(31.0 + FRAME)
+	view.show_state_after(state, FRAME)
+	check_equal(Sound._engines.size(), state["cars"].size(), "engines after leaving the garage")
+	check_equal(view._discs._discs.size(), state["cars"].size())
+
+
 func test_events_sound_right() -> void:
 	var cases := [
 		[{"type": "retired", "car_id": own, "data": {"cause": "crash"}}, ["tire_screech", "impact"]],

@@ -6,36 +6,40 @@ var _table := "teams"
 
 func build() -> void:
 	header(data.title)
-	var c := Choice.make([{"id": "teams", "title": "Teams"}, {"id": "drivers", "title": "Drivers"}], _table)
-	c.picked.connect(func(id: String) -> void:
+	fixed(SeasonPage.subtitle(data.subtitle))
+	var tabs := Choice.make([{"id": "teams", "title": "Teams"}, {"id": "drivers", "title": "Drivers"}], _table)
+	tabs.picked.connect(func(id: String) -> void:
 		_table = id
+		_scroll.scroll_vertical = 0
 		refresh())
-	fixed(c, 16)
-	var p := page(0)
+	fixed(tabs)
+	var p := page(40)
+	p.add_child(SeriesCrest.make(data.series, 230))
+	var table := SeasonTable.make("Team" if _table == "teams" else "Driver", [{"title": "Points", "wide": 200}], _rows())
+	table.picked.connect(func(id: String) -> void:
+		for team: Dictionary in data.teams:
+			if team.id == id:
+				_open_notebook(team))
+	p.add_child(table)
 	if _table == "teams":
+		p.add_child(Ui.text("Tap a rival to read your notes on how they race.", "small", Look.MUTED))
 		p.add_child(_goal())
-		p.add_child(Ui.space(40))
-		p.add_child(Ui.pad(Ui.text("Tap a rival to read your notes on how they race.", "small", Look.MUTED), 0, 0, 0, 14))
-	var rows: Array = data[_table]
-	for i in rows.size():
-		var r: Dictionary = rows[i]
-		var car := r.duplicate()
-		car.gap = "%d" % r.points
-		var line := TimingRow.make(car, 124)
+
+
+func _rows() -> Array:
+	var rows: Array = data[_table].map(func(r: Dictionary) -> Dictionary: return r.merged({"cells": ["%d" % r.points]}))
+	if _table == "drivers":
+		return rows
+	for r: Dictionary in rows:
 		if r.has("notebook"):
-			var open := Tap.make(line, "bare", "Your notes on %s" % r.name).then(_open_notebook.bind(r))
-			open.custom_minimum_size.y = Look.TAP
-			p.add_child(open)
-		else:
-			p.add_child(line)
-		p.add_child(Ui.rule())
-		if _table == "teams" and i + 1 == data.get("promoted", 0):
-			p.add_child(Ui.pad(Ui.text(data.promoted_note, "small", Look.GAIN), 0, 14, 0, 14))
-			p.add_child(Ui.rule())
-		var falling := int(data.get("relegated", 0))
-		if _table == "teams" and falling > 0 and i + 1 == rows.size() - falling:
-			p.add_child(Ui.pad(Ui.text(data.relegated_note, "small", Look.LIMIT), 0, 14, 0, 14))
-			p.add_child(Ui.rule())
+			r.merge({"opens": r.id, "spoken": "Your notes on %s" % r.name})
+	var rising := int(data.get("promoted", 0))
+	var falling := int(data.get("relegated", 0))
+	if rising > 0 and rows.size() >= rising:
+		rows[rising - 1].after = {"text": data.promoted_note, "bad": false}
+	if falling > 0 and rows.size() > falling:
+		rows[rows.size() - falling - 1].after = {"text": data.relegated_note, "bad": true}
+	return rows
 
 
 func _open_notebook(team: Dictionary) -> void:
