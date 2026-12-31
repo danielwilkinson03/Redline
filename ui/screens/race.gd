@@ -131,7 +131,7 @@ func _update_call() -> void:
 			_ask(call_)
 		_hide_what_is_behind()
 	if _dilemma != null:
-		_dilemma.put(data.state.cars.map(func(s: Dictionary) -> Dictionary: return _row(s).merged({"car_id": s.car_id})))
+		_dilemma.put(data.state.cars.map(func(s: Dictionary) -> Dictionary: return _row(s).merged({"car_id": s.car_id})), plate_words(), data.weather)
 
 
 func _ask(call_: Dictionary) -> void:

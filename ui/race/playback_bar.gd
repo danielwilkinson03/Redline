@@ -1,19 +1,21 @@
 class_name PlaybackBar
 extends PanelContainer
 ## The bottom of a live screen: Live timings on the left, pause and three speeds in the middle, and
-## Swap on the right, which moves the view to the player's other car.
+## Swap on the right, which moves the view to the player's other car and names the one it is on.
 
 signal timings
 signal paused
 signal played(speed: int)
 signal swapped
 
-const TALL := 184
+const TALL := 208
+const LABEL := 48
 const SIDE := 304
 
 ## What the three play buttons run at, against real time.
 var speeds: Array = [1, 2, 4]
 var _marks: Array[SpeedMark] = []
+var _following: Label
 
 
 static func make(play_speeds: Array, can_swap: bool, under: int) -> PlaybackBar:
@@ -35,6 +37,7 @@ func _build(can_swap: bool, under: int) -> void:
 		var mark := SpeedMark.new()
 		mark.bars = i
 		mark.under = under
+		mark.over = LABEL
 		_marks.append(mark)
 		var t := Tap.make(mark, "bare", "Pause" if i == 0 else "Play at %dx" % speeds[i - 1])
 		t.custom_minimum_size.x = 150
@@ -43,19 +46,38 @@ func _build(can_swap: bool, under: int) -> void:
 		else:
 			t.tapped.connect(func() -> void: played.emit(speeds[i - 1]))
 		middle.add_child(t)
-	var right := _side("Swap", true, under)
+	# The label lies over the buttons and lets touches through, so each button stays tall.
+	var label := Ui.text("Playback speed", "small", Look.MUTED, false)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var speeds_box := PanelContainer.new()
+	speeds_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	speeds_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speeds_box.add_theme_stylebox_override("panel", Look.box(Color.TRANSPARENT, 0, 0, 0))
+	speeds_box.add_child(middle)
+	speeds_box.add_child(label)
+	_following = Ui.text("", "small")
+	var right := _side("Swap", true, under, _following)
 	right.tapped.connect(func() -> void: swapped.emit())
 	right.set_enabled(can_swap)
-	add_child(Ui.row([left, middle, right], 0))
+	add_child(Ui.row([left, speeds_box, right], 0))
 
 
-static func _side(words: String, on_right: bool, under: int) -> Tap:
+static func _side(words: String, on_right: bool, under: int, note: Label = null) -> Tap:
 	var l := Ui.text(words, "strong")
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var inside: Control = l
+	if note != null:
+		l.size_flags_vertical = Control.SIZE_FILL
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		note.autowrap_mode = TextServer.AUTOWRAP_OFF
+		note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		inside = Ui.col([l, note], 0)
+		inside.alignment = BoxContainer.ALIGNMENT_CENTER
 	# Kept clear of the leaning edge.
-	var t := Tap.make(Ui.pad(l, 88 if on_right else 24, 0, 24 if on_right else 88), "bare", words)
+	var t := Tap.make(Ui.pad(inside, 88 if on_right else 24, 0, 24 if on_right else 88), "bare", words)
 	t.pad_bottom(under)
 	var lean := Look.SLANT * 2.0
 	for state in ["normal", "hover", "disabled", "pressed", "hover_pressed"]:
@@ -66,7 +88,9 @@ static func _side(words: String, on_right: bool, under: int) -> Tap:
 	return t
 
 
-func put(is_paused: bool, speed: int) -> void:
+## following: the driver the view is on.
+func put(is_paused: bool, speed: int, following: String) -> void:
+	_following.text = following.get_slice(" ", following.get_slice_count(" ") - 1)
 	for i in 4:
 		_marks[i].put(is_paused if i == 0 else not is_paused and speed == speeds[i - 1])
 
@@ -76,6 +100,7 @@ class SpeedMark extends Control:
 	const REACH := 58.0
 	var bars := 0
 	var under := 0
+	var over := 0
 	var _on := false
 
 	func _init() -> void:
@@ -89,7 +114,7 @@ class SpeedMark extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		var c := Vector2(size.x, size.y - under) / 2.0
+		var c := Vector2(size.x / 2.0, (over + size.y - under) / 2.0)
 		if _on:
 			draw_circle(c, REACH, Look.ACTION, true, -1.0, true)
 		else:

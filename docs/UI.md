@@ -89,7 +89,7 @@ The race, qualifying and replays share their parts, in `ui/race/`:
 - `LiveScreen` is the screen: both drivers with one button each, the circuit, three timing rows, the radio and the playback bar. Each screen fills in the functions at its top. `LiveConnector` is the other half: the clock, the live view, the radio and the cameras.
 - `show_data()` can run every frame. It changes words and gauges in place and never rebuilds a button.
 - `open_page()` puts a page over everything, such as Live timings or Setup, and hides the circuit behind it. `is_deciding()` is true while the player has a choice open, and time slows to about an eighth. `UiSettings.get_all().slow_for_calls` turns that off.
-- `data.radio` is a short message, `{id, text, bad, quiet}`. `_say()` shows one now, `_tell()` after the one before it, and `_mention()` only if nothing else is waiting, without a sound.
+- `data.radio` is a short message, `{id, title, text, bad, quiet}`, with `title` as its headline. `_say()` shows one now, `_tell()` after the one before it, and `_mention()` only if nothing else is waiting, without a sound.
 - `mount_view(control)` puts the live view in `RaceWindow`. Until then a flat map of ribbons stands in.
 - Pausing sends `pause`; `leave_race` means the player is going to the menu and expects everything to be kept.
 - `ui/connect/race_weekend.gd` says which weekend screen the player is on (`screen_for`) and holds what those screens share.

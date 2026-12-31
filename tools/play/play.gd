@@ -96,6 +96,17 @@ func _do(line: String) -> void:
 		"run":
 			_run(rest)
 			await _frames(3)
+		"type":
+			for box: LineEdit in _app.find_children("*", "LineEdit", true, false):
+				if box.is_visible_in_tree():
+					box.grab_focus()
+					box.clear()
+					for letter in rest:
+						var key := InputEventKey.new()
+						key.unicode = letter.unicode_at(0)
+						key.pressed = true
+						root.push_input(key)
+			await _frames(3)
 		"reopen":
 			# As if Android had ended the game without a word: whatever was saved is all there is.
 			await _open()
@@ -126,6 +137,8 @@ func _list(n: Node, inside_button: bool) -> void:
 			var words: Array = c.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.is_visible_in_tree()).map(func(l: Label) -> String: return l.text)
 			_say("  [%s]%s%s %s" % [c.button.accessibility_name, " (off)" if c.button.disabled else "", " (chosen)" if c.kind == "chosen" else "", " | ".join(words)])
 			continue
+		if c is LineEdit:
+			_say("  typed: \"%s\"" % c.text)
 		if c is Label and c.text != "" and not inside_button:
 			_say("  " + c.text.replace("\n", "\n  "))
 		_list(c, inside_button)

@@ -148,9 +148,9 @@ func _hear(event: Dictionary) -> void:
 	var data: Dictionary = event.get("data", {})
 	match event["type"]:
 		"safety_car_out":
-			_tell("Safety car. Everyone slows down and closes up.")
+			_tell("Safety car. Everyone slows down and closes up.", false, "Safety car")
 		"safety_car_in":
-			_tell("The safety car is in. Racing again.")
+			_tell("The safety car is in. Racing again.", false, "Green flag")
 		"pit_call":
 			if event.get("reason", "") == "habits" and event.get("other_id", "") in _mine:
 				_tell("%s are stopping before %s. They seem to know when you like to stop." % [_team_of(id), _names[event["other_id"]]])
@@ -161,35 +161,35 @@ func _hear(event: Dictionary) -> void:
 	match event["type"]:
 		"pit_stop":
 			if event.get("reason", "") == "crew_error":
-				_tell("Trouble in %s's stop: %.1f seconds." % [who, data["seconds"]], true)
+				_tell("Trouble in %s's stop: %.1f seconds." % [who, data["seconds"]], true, "Slow pit stop")
 			else:
-				_tell("%s's stop took %.1f seconds." % [who, data["seconds"]])
+				_tell("%s's stop took %.1f seconds." % [who, data["seconds"]], false, "Pit stop")
 		"pit_out":
-			_tell("%s is back out in %s." % [who, Look.ordinal(int(data["position"]))])
+			_tell("%s is back out in %s." % [who, Look.ordinal(int(data["position"]))], false, "Back on track")
 		"order_refused":
 			# The first time, the driver argues instead, as a question.
 			if event.get("reason", "") == "insisted":
-				_tell("%s still refuses to give up the place." % who, true)
+				_tell("%s still refuses to give up the place." % who, true, "Order refused")
 		"order_broken":
-			_tell("%s is ignoring the order to hold position." % who, true)
+			_tell("%s is ignoring the order to hold position." % who, true, "Order ignored")
 		"radio_checked":
 			_tell(_checked_words(who, event["reason"], data))
 		"mistake":
 			if float(data.get("seconds", 0.0)) >= 1.0:
-				_tell("%s made a mistake and lost about %.1f seconds." % [who, data["seconds"]], true)
+				_tell("%s made a mistake and lost about %.1f seconds." % [who, data["seconds"]], true, "Mistake")
 		"trouble":
-			_tell("Something is wrong with %s's car." % who, true)
+			_tell("Something is wrong with %s's car." % who, true, "Car trouble")
 		"retired":
-			_tell("%s is out of the race: %s." % [who, "a crash" if data.get("cause", "") == "crash" else "the car failed"], true)
+			_tell("%s is out of the race: %s." % [who, "a crash" if data.get("cause", "") == "crash" else "the car failed"], true, "Out of the race")
 
 
 ## A car of the player's has passed someone, or been passed.
 func _place_changed(passer: String, passed: String) -> void:
 	for car: Dictionary in _state["cars"]:
 		if car["car_id"] == passer and passer in _mine:
-			_mention("%s passes %s for %s." % [_names[passer], _names.get(passed, "a rival"), Look.ordinal(car["position"])])
+			_mention("%s passes %s for %s." % [_names[passer], _names.get(passed, "a rival"), Look.ordinal(car["position"])], "Overtake!")
 		elif car["car_id"] == passed and passed in _mine and not passer in _mine:
-			_mention("%s gets past %s, who drops to %s." % [_names[passer], _names[passed], Look.ordinal(car["position"])])
+			_mention("%s gets past %s, who drops to %s." % [_names[passer], _names[passed], Look.ordinal(car["position"])], "Place lost")
 
 
 ## Whether the driver was right, once the crew has looked at the old tires.

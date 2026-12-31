@@ -62,6 +62,6 @@ static func get_results() -> Dictionary:
 	for i in Race.ORDER.size():
 		var id: String = Race.ORDER[i]
 		var who: Array = {"kestrel_1": ["Ines Okafor", SampleWorld.COLOR], "kestrel_2": ["Tomas Vrel", SampleWorld.COLOR]}.get(id, SampleWorld.RIVALS.get(id, []))
-		d.results.append({"pos": i + 1, "name": who[0], "color": who[1], "mine": id.begins_with("kestrel"), "gap": "1:21.43" if i == 0 else "+%.2f" % (i * 0.17),
+		d.results.append({"pos": i + 1, "name": who[0], "color": who[1], "mine": id.begins_with("kestrel"), "standing": (i * 7 + 3) % Race.ORDER.size() + 1, "gap": "1:21.43" if i == 0 else "+%.2f" % (i * 0.17),
 			"person": {"kestrel_1": "okafor", "kestrel_2": "vrel"}.get(id, id), "team": teams.get(id.get_slice("_", 0), "Kestrel"), "tire": "sprint" if i % 3 != 1 else "steady"})
 	return d

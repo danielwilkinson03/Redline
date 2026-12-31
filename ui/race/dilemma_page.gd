@@ -9,6 +9,9 @@ const SHOWN := 7
 
 var _timing: TimingTable
 var _car := ""
+var _lap: Label
+var _sky: Label
+var _sky_icon: TextureRect
 
 
 ## call_: as RaceCalls gives it. asking: {name, color, person, job, place, tire, tire_left}.
@@ -25,6 +28,11 @@ func ask(over: UiScreen, call_: Dictionary, asking: Dictionary, columns: Array) 
 	if call_.get("trust", "") != "":
 		said.add_child(Ui.text(call_.trust, "body", Look.MUTED))
 	body.add_child(Ui.pad(Ui.panel(Ui.row([face, said], 32), Look.PANEL, 32, 32), 32, 8, 32))
+	_lap = Ui.text("", "strong", Look.CREAM, false)
+	_sky = Ui.text("", "body")
+	_sky.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_sky_icon = Ui.icon("cloud", 60)
+	body.add_child(Ui.pad(Ui.panel(Ui.row([_lap, _sky, _sky_icon], 20), Look.PANEL, 32, 14), 32, 0, 32))
 	var answers := Ui.col([], 24)
 	for o: Dictionary in call_.options:
 		answers.add_child(_answer(o))
@@ -49,8 +57,11 @@ func _answer(o: Dictionary) -> Tap:
 	return t
 
 
-## rows: every car in order, with `car_id`.
-func put(rows: Array) -> void:
+## rows: every car in order, with `car_id`. weather: {icon, words}. The race runs on behind the page.
+func put(rows: Array, lap: String, weather: Dictionary) -> void:
+	_lap.text = lap
+	_sky.text = weather.words
+	Ui.change_icon(_sky_icon, weather.icon)
 	var at := rows.find_custom(func(r: Dictionary) -> bool: return r.car_id == _car)
 	var from := TimingTable.window(maxi(at, 0), SHOWN, rows.size())
 	_timing.put(rows.slice(from, from + SHOWN))

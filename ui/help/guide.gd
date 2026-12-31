@@ -182,7 +182,7 @@ const TOPICS := {
 		"text": "You choose the name, colors and badge. The team takes the place of the weakest one in the Foundry Cup, with its people and money, so expect a hard first season. None of these choices changes how fast the car is."},
 	"popularity": {"group": "The team", "title": "Popularity", "on": ["popularity", "home", "results"], "words": "popularity|popular|likes you",
 		"text": "How many people like your team, from 0 to 100%. It rises when you finish higher than expected and falls when you disappoint. Sponsors offer popular teams more, and drivers ask them for less pay. Some decisions in the mail change it too."},
-	"goals": {"group": "The team", "title": "Sponsors' goals", "on": ["results", "round"], "words": "sponsors' goals|what sponsors want",
+	"goals": {"group": "The team", "title": "Sponsors' goals", "on": ["results", "round", "prep"], "words": "sponsors' goals|what sponsors want",
 		"text": "Before each race every sponsor asks for one thing, such as finishing 8th or higher. Do it and they pay the extra sum. Miss it and nothing is taken away. Their monthly payments carry on either way."},
 	"mail": {"group": "The season", "title": "Mail", "on": ["mail", "home"], "words": "mail|open talks|ask to wait|see offers|see staff|see drivers|set the budget|have a look|not now",
 		"text": "News, and jobs that need you. A button takes you straight to the right place. Not now hides a job until next week. It never decides anything for you, and time does not pass while you read."},

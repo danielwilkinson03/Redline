@@ -105,6 +105,28 @@ func test_live_race_updates_without_rebuilding_buttons() -> void:
 	check(s.view_rect().size.y > 1200, "the 3D window is only %s tall" % s.view_rect().size.y)
 
 
+func test_a_question_keeps_up_with_the_lap_and_the_weather() -> void:
+	var s := await _open("race", "get_call")
+	var d: Dictionary = _sample("race", "get_call")
+	d.state.lap = 8
+	d.weather = {"icon": "rain", "words": "Raining hard"}
+	s.show_data(d)
+	var words: Array = s._dilemma.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	check("Lap 8 of 16" in words and "Raining hard" in words, "the page still shows the old lap or weather")
+
+
+func test_grid_cards_stay_inside_their_slots() -> void:
+	for text_scale: float in [1.0, 1.12]:
+		Look.text_scale = text_scale
+		var s := await _open("qualifying", "get_results")
+		var slots := s.find_children("*", "GridSlot", true, false)
+		check(not slots.is_empty(), "no grid to look at")
+		for slot: GridSlot in slots:
+			for card: Control in slot.get_children():
+				check(card.position.y >= 0 and card.position.y + card.size.y <= slot.size.y, "a card is %s tall in a slot of %s" % [card.size.y, slot.size.y])
+		s.queue_free()
+
+
 func test_the_live_race_can_be_put_in_its_window() -> void:
 	var s := await _open("race", "get_data")
 	var live := Control.new()
