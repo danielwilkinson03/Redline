@@ -184,7 +184,8 @@ static func _put(kind: String, key: String, sim: RaceSim, car: Car, state: Dicti
 			pit["title"] = "Stop as planned"
 			if tire == info["booked"]["tire"]:
 				pit["commands"] = []
-			elif _suits(sim, car.tire) and not _worth_stopping(sim, car, sim.pit_loss, 1):
+			elif _suits(sim, car.tire) and not _worth_stopping(sim, car,
+					sim.pit_loss * (RaceForecast.SAFETY_CAR_COST if sim.safety_car else 1.0), 1):
 				# The tires on the car already suit the track, so a stop now only loses places.
 				text = "The plan says stop now, but %s tires are wrong for this track. The ones I have are still good, so I would stay out." \
 					% Rules.TIRE_WORDS[info["booked"]["tire"]]
