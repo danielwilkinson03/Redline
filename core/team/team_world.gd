@@ -615,8 +615,8 @@ func names_taken() -> Dictionary:
 func forget_person(person: Dictionary) -> void:
 	state.names.erase(person.name)
 
-func pick_sponsor(kind: String, tier: int) -> Dictionary:
-	var fits: Array = state.sponsor_book.filter(func(s): return s.kind == kind and s.min_tier <= tier)
+func pick_sponsor(kind: String, tier: int, taken: Array = []) -> Dictionary:
+	var fits: Array = state.sponsor_book.filter(func(s): return s.kind == kind and s.min_tier <= tier and s.id not in taken)
 	if fits.is_empty():
 		return {"id": "", "name": TeamNames.sponsor(rng)}
 	return fits[rng.randi_range(0, fits.size() - 1)]

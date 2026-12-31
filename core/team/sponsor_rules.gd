@@ -30,7 +30,7 @@ static func new_offers(w: TeamWorld, team: Dictionary) -> void:
 
 
 static func _offer(w: TeamWorld, team: Dictionary, slot: String, kind: String, pot: float) -> Dictionary:
-	var backer := w.pick_sponsor(kind, team.tier)
+	var backer := w.pick_sponsor(kind, team.tier, team.sponsor_offers.map(func(o: Dictionary) -> String: return o.sponsor_id))
 	# One bold sponsor leans more on goals than the next.
 	var tilt := w.rng.randf_range(-0.1, 0.1) if kind == "bold" else 0.0
 	var races := w.season_races(team.series_id)
