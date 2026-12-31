@@ -223,6 +223,9 @@ func test_going_broke_in_the_bottom_series_still_brings_offers() -> void:
 		career.advance_week(team)
 		check_equal(career.team_offers().size(), 3)
 		check(not id in career.team_offers(), "offered the lost team")
+		var ranked := Standings.ranked_ids(career.tables["foundry_cup"], "teams")
+		ranked.erase(id)
+		check_equal(career.team_offers(), ranked.slice(-3), "only the weakest teams should want them")
 
 
 func test_fifty_seasons_stay_sound() -> void:
