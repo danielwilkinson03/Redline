@@ -1,27 +1,27 @@
 extends Control
-## Smoothness test: one minute of a real race, with the same 3D view and the same rules
-## as the game, a frame rate counter, and a plain verdict at the end.
+## Smoothness test: one minute of a real race on the game's own race screen, with everything
+## on it, a frame rate counter, and a plain verdict at the end.
 ##
 ## "Worst case" is heavy rain on a soaked road, at the highest picture quality, on the
 ## track with the most detailed 3D model. Change WORST_TRACK when a heavier one is made.
 
+const SmoothnessGame := preload("res://perf/smoothness_game.gd")
 const TARGET_FPS := 60.0
 const TRACK := "cinder_quay"
 const WORST_TRACK := "aurel_crown"
-const SERIES := "foundry_cup"
-const CAMERAS: Array[String] = ["overhead", "high", "chase", "trackside"]
+## The view from above is what players see unless they change it, so it gets half the time.
+const CAMERAS: Array[String] = ["overhead", "high", "overhead", "chase", "overhead", "trackside"]
 const CAMERA_SECONDS := 10.0
-## The space the race screen leaves for the 3D view on a Pixel 9 Pro.
-const VIEW_HEIGHT := 1600.0
 
 ## Every camera is shown once before timing starts, because the first look at anything
 ## new can be slow and would hide how the rest of the race runs.
-@export var warmup_seconds := 6.0
+@export var warmup_seconds := 9.0
 @export var test_seconds := 60.0
 @export var worst_case := false
 
-var _view: RaceView
-var _sim: RaceSim
+var _app: UiApp
+var _game: SmoothnessGame
+var _tips_were_muted := HelpLayer.muted
 var _screens: Array[RID] = []
 var _recorder := FrameRecorder.new()
 var _running := false
@@ -31,22 +31,26 @@ var _last_frame_usec := 0
 var _recent_frames := 0
 var _label_timer := 0.0
 var _gpu_ms_sum := 0.0
-var _rules_usec_sum := 0
+var _game_usec_sum := 0
 
 var _fps_label := Label.new()
 var _status_label := Label.new()
 var _verdict_label := Label.new()
 var _detail_label := Label.new()
-var _choices := HBoxContainer.new()
+var _counter := VBoxContainer.new()
+var _results := Control.new()
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	HelpLayer.muted = true
 	_build_screen()
 	_start(worst_case)
 
 
 func _exit_tree() -> void:
+	_close_race()
+	HelpLayer.muted = _tips_were_muted
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
 
 
@@ -54,46 +58,55 @@ func _exit_tree() -> void:
 
 func _start(worst: bool) -> void:
 	worst_case = worst
-	var race := _make_race()
-	_sim = RaceSim.create(race)
-	_view.setup(race)
-	_view.set_quality("high" if worst else "medium")
-	# From the middle of the field, so there are cars both ahead and behind.
-	_view.follow(_sim.state()["cars"][9]["car_id"])
+	_close_race()
+	_open_race()
 	_recorder = FrameRecorder.new()
 	_gpu_ms_sum = 0.0
-	_rules_usec_sum = 0
+	_game_usec_sum = 0
 	_elapsed = 0.0
 	_camera = ""
 	_running = true
 	_last_frame_usec = Time.get_ticks_usec()
-	_verdict_label.text = ""
-	_detail_label.text = ""
-	_choices.hide()
+	_results.hide()
+	_counter.show()
 
 
-## A full field of the game's own teams.
-func _make_race() -> Dictionary:
-	var world := {}
-	for list: String in ["teams", "drivers", "staff", "sponsors"]:
-		world[list] = _read("res://data/%s.json" % list)[list]
-	var series: Array = []
-	for item: Dictionary in _read("res://data/series.json")["series"]:
-		series.append({"id": item["id"], "tier": int(item["tier"]), "team_count": 10})
-	var teams := TeamWorld.create(1, series, world)
-	var in_series: Array = world["teams"].filter(
-		func(team: Dictionary) -> bool: return team["series_id"] == SERIES)
-	teams.set_player_team(in_series[0]["id"])
-	var track := _read("res://data/tracks/%s.json" % (WORST_TRACK if worst_case else TRACK))
-	return {
-		"race_id": "smoothness_test", "series_id": SERIES, "seed": 1, "laps": int(track["race_laps"]),
-		"rules": {}, "player_team_id": in_series[0]["id"], "track": track,
-		"entries": teams.race_entries(in_series.map(func(team: Dictionary) -> String: return team["id"])),
-	}
+## Opens the real race screen, but with this test's race and folder instead of the player's.
+func _open_race() -> void:
+	_app = UiApp.new()
+	_app.current = "smoothness_test"  # Anything but "", so it doesn't open the menu.
+	add_child(_app)
+	move_child(_app, 0)
+	# Moved on from _process here, to time it.
+	_app.set_process(false)
+	_game = SmoothnessGame.new()
+	_app.game = _game
+	_game.app = _app
+	_game.opened()
+	_game.start_race(WORST_TRACK if worst_case else TRACK, worst_case)
+	_app.go("race")
+	var race := _app.connector as LiveConnector
+	race.skip_lights()
+	race.away_ms = 1 << 40  # A slow frame is for the results, not a reason to pause.
+	race.tick(0.0)  # Opens the 3D view.
+	race._view.set_quality("high" if worst_case else "medium")
+	# From the middle of the field, so there are cars both ahead and behind.
+	race._view.follow(_game.session.live.state()["cars"][9]["car_id"])
+	_screens = [get_viewport().get_viewport_rid()]
+	for screen: SubViewport in race._view.find_children("*", "SubViewport", true, false):
+		_screens.append(screen.get_viewport_rid())
+	for screen in _screens:
+		RenderingServer.viewport_set_measure_render_time(screen, true)
 
 
-func _read(path: String) -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string(path))
+func _close_race() -> void:
+	if _app == null:
+		return
+	_screens.clear()
+	_app.free()
+	_app = null
+	_game.clean_up()
+	_game = null
 
 
 func _process(delta: float) -> void:
@@ -112,21 +125,20 @@ func _process(delta: float) -> void:
 		_elapsed += minf(frame_seconds, 0.1) if _elapsed < warmup_seconds else frame_seconds
 	if _running and _elapsed >= warmup_seconds + test_seconds:
 		_finish()
-	_show_camera()
-	_show_race(delta)
+	if _running:
+		_show_camera()
+		_show_race(delta)
 
 
 func _show_race(delta: float) -> void:
 	var before := Time.get_ticks_usec()
-	_sim.advance(minf(delta, 0.1))
-	_sim.take_events()
-	var state := _sim.state()
-	if _running and _elapsed > warmup_seconds:
-		_rules_usec_sum += Time.get_ticks_usec() - before
-	if worst_case:
-		state["rain"] = 1.0
-		state["wetness"] = 1.0
-	_view.show_state(state)
+	_app._process(delta)
+	# A question hides the race until it is answered, so answer at once.
+	var question: Variant = _app.screen.data.get("call")
+	if question != null:
+		_app.screen.act("call", {"id": question.id, "option": question.options[0].id, "car_id": question.car_id})
+	if _elapsed > warmup_seconds:
+		_game_usec_sum += Time.get_ticks_usec() - before
 
 
 func _show_camera() -> void:
@@ -136,7 +148,7 @@ func _show_camera() -> void:
 	var wanted := CAMERAS[step % CAMERAS.size()]
 	if wanted != _camera:
 		_camera = wanted
-		_view.set_camera(wanted)
+		(_app.connector as LiveConnector)._view.set_camera(wanted)
 
 
 ## If the phone sleeps or the app is switched away, the long gap is not a slow
@@ -144,6 +156,8 @@ func _show_camera() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED and _running:
 		_start.call_deferred(worst_case)
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_leave.call_deferred()
 
 
 func _finish() -> void:
@@ -156,17 +170,18 @@ func _finish() -> void:
 	var refresh := DisplayServer.screen_get_refresh_rate()
 	var refresh_text := " at %.0f Hz" % refresh if is_finite(refresh) and refresh > 0.0 else ""
 	_detail_label.text = "\n".join([
-		"%s, %d cars, %d seconds" % [_name(), _sim.state()["cars"].size(), roundi(test_seconds)],
+		"%s, %d cars, %d seconds" % [_name(), _game.session.live.state()["cars"].size(), roundi(test_seconds)],
 		"Average: %.0f frames per second" % _recorder.average_fps(),
 		"Slowest 1%%: %.0f frames per second" % _recorder.low_fps(),
 		"Held 60 for %.1f%% of the time" % (_recorder.on_time_share(TARGET_FPS) * 100.0),
 		"Slow frames: %s" % _slow_frames(),
 		"Longest frame: %.0f ms" % (_recorder.longest() * 1000.0),
-		"Drawing %s, race rules %.1f ms per frame" % [drawing, _rules_usec_sum / 1000.0 / frames],
+		"Drawing %s, game %.1f ms per frame" % [drawing, _game_usec_sum / 1000.0 / frames],
 		"Screen: %d x %d%s" % [get_window().size.x, get_window().size.y, refresh_text],
 	])
-	_status_label.text = "Done. A screenshot of this is all Claude needs."
-	_choices.show()
+	_counter.hide()
+	_results.show()
+	_close_race()
 
 
 func _name() -> String:
@@ -178,8 +193,8 @@ func _slow_frames() -> String:
 	var late := _recorder.late_by_moment(TARGET_FPS)
 	var parts: Array[String] = []
 	var total := 0
-	for camera in CAMERAS:
-		if late.get(camera, 0) > 0:
+	for camera: String in late:
+		if late[camera] > 0:
 			total += late[camera]
 			parts.append("%s %d" % [camera, late[camera]])
 	return "none" if total == 0 else "%d (%s)" % [total, ", ".join(parts)]
@@ -188,51 +203,42 @@ func _slow_frames() -> String:
 # --- On-screen text -----------------------------------------------------------
 
 func _build_screen() -> void:
+	# Over the race screen, so a stray touch can't pause or change the race.
+	var guard := Control.new()
+	guard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(guard)
+	_style(_fps_label, 80)
+	_style(_status_label, 44)
+	for label: Label in [_fps_label, _status_label]:
+		_counter.add_child(label)
+	_counter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_counter)
+	_counter.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_counter.offset_left = 40
+	# Under the race screen's line about the weather.
+	_counter.offset_top = 880
+
 	var back := ColorRect.new()
 	back.color = Color("0a0f14")
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(back)
-	_view = preload("res://view/race_view.tscn").instantiate()
-	add_child(_view)
-	_view.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_view.offset_bottom = VIEW_HEIGHT
-	_screens.append(get_viewport().get_viewport_rid())
-	for screen: SubViewport in _view.find_children("*", "SubViewport", true, false):
-		_screens.append(screen.get_viewport_rid())
-	for screen in _screens:
-		RenderingServer.viewport_set_measure_render_time(screen, true)
-
-	var top := MarginContainer.new()
-	top.add_theme_constant_override("margin_left", 56)
-	top.add_theme_constant_override("margin_top", 140)
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_style(_fps_label, 104)
-	top.add_child(_fps_label)
-	add_child(top)
-	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-
-	var panel := MarginContainer.new()
-	for edge: String in ["left", "right", "top"]:
-		panel.add_theme_constant_override("margin_" + edge, 56)
-	panel.add_theme_constant_override("margin_bottom", 80)
-	add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.offset_top = VIEW_HEIGHT
+	_results.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_results.add_child(back)
+	add_child(_results)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 20)
-	panel.add_child(column)
-	_style(_status_label, 48)
-	column.add_child(_status_label)
-	_style(_verdict_label, 84)
-	column.add_child(_verdict_label)
-	_style(_detail_label, 46)
-	_detail_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(_detail_label)
-
-	_choices.add_theme_constant_override("separation", 28)
-	column.add_child(_choices)
-	_choices.add_child(_make_button("Normal race", _start.bind(false)))
-	_choices.add_child(_make_button("Worst case", _start.bind(true)))
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 56)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 40)
+	_results.add_child(column)
+	var note := Label.new()
+	note.text = "Done. A screenshot of this is all Claude needs."
+	for pair: Array in [[note, 48], [_verdict_label, 100], [_detail_label, 50]]:
+		_style(pair[0], pair[1])
+		column.add_child(pair[0])
+	var choices := HBoxContainer.new()
+	choices.add_theme_constant_override("separation", 28)
+	column.add_child(choices)
+	choices.add_child(_make_button("Normal race", _start.bind(false)))
+	choices.add_child(_make_button("Worst case", _start.bind(true)))
 	column.add_child(_make_button("Back to the game", _leave))
 
 
