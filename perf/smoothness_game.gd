@@ -20,9 +20,14 @@ func start_race(track_id: String, soaked: bool) -> void:
 	var career := Career.create(1, ids[0], data.tracks, teams)
 	session = GameSession.start(_store, SLOT, _parts(), career, teams).session
 	var place := track(track_id)
+	var entries: Array = teams.race_entries(ids)
+	if soaked:
+		# Tires are chosen as the race is made, before the rain below.
+		for entry: Dictionary in entries:
+			entry["start_tire"] = "wet"
 	var sim := RaceSim.create({
 		"race_id": "smoothness_test", "series_id": SERIES, "seed": 1, "laps": int(place["race_laps"]),
-		"rules": {}, "player_team_id": ids[0], "track": place, "entries": teams.race_entries(ids),
+		"rules": {}, "player_team_id": ids[0], "track": place, "entries": entries,
 	})
 	if soaked:
 		sim.weather.showers.assign([{"start": -100.0, "end": INF, "intensity": 1.0}])

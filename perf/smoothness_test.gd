@@ -27,6 +27,7 @@ var _recorder := FrameRecorder.new()
 var _running := false
 var _elapsed := 0.0
 var _camera := ""
+var _followed := ""
 var _last_frame_usec := 0
 var _recent_frames := 0
 var _label_timer := 0.0
@@ -50,6 +51,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_close_race()
+	get_tree().quit_on_go_back = true
 	HelpLayer.muted = _tips_were_muted
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
 
@@ -91,7 +93,8 @@ func _open_race() -> void:
 	race.tick(0.0)  # Opens the 3D view.
 	race._view.set_quality("high" if worst_case else "medium")
 	# From the middle of the field, so there are cars both ahead and behind.
-	race._view.follow(_game.session.live.state()["cars"][9]["car_id"])
+	_followed = _game.session.live.state()["cars"][9]["car_id"]
+	race._view.follow(_followed)
 	_screens = [get_viewport().get_viewport_rid()]
 	for screen: SubViewport in race._view.find_children("*", "SubViewport", true, false):
 		_screens.append(screen.get_viewport_rid())
@@ -105,6 +108,8 @@ func _close_race() -> void:
 	_screens.clear()
 	_app.free()
 	_app = null
+	# The app hands the back button to Android as it goes, but here it leads to the game.
+	get_tree().quit_on_go_back = false
 	_game.clean_up()
 	_game = null
 
@@ -137,6 +142,7 @@ func _show_race(delta: float) -> void:
 	var question: Variant = _app.screen.data.get("call")
 	if question != null:
 		_app.screen.act("call", {"id": question.id, "option": question.options[0].id, "car_id": question.car_id})
+		(_app.connector as LiveConnector)._view.follow(_followed)  # The question moved it.
 	if _elapsed > warmup_seconds:
 		_game_usec_sum += Time.get_ticks_usec() - before
 

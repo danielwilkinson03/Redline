@@ -10,8 +10,9 @@ parts=4
 python3 tools/world/build_tracks.py --check
 tools/import.sh
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
 running=()
+# Ctrl-C doesn't reach the copies by itself.
+trap 'kill "${running[@]}" 2>/dev/null || true; rm -rf "$work"' EXIT
 for part in $(seq $parts); do
   # Each copy gets its own folder for saved games and settings, so none disturbs another.
   PART="$part/$parts" XDG_DATA_HOME="$work/data-$part" timeout 600 tools/godot.sh --headless \

@@ -15,6 +15,7 @@ func test_it_runs_the_real_race_screen_to_a_verdict() -> void:
 		check_equal(race._view._camera.mode(), "overhead", "the first camera")
 		check_equal(race._state["cars"].size(), 20, "cars")
 		check_equal(race._sim.rain > 0.9, worst, "heavy rain")
+		check_equal(race._state["cars"].filter(func(car: Dictionary) -> bool: return car["tire"] == "wet").size(), 20 if worst else 0, "cars on wet tires")
 		race = null
 		for frame in 2000:
 			if not test._running:
@@ -23,6 +24,7 @@ func test_it_runs_the_real_race_screen_to_a_verdict() -> void:
 		check(not test._running, "the test should finish")
 		check(test._verdict_label.text != "", "the test should give a verdict")
 		check(test._app == null, "the race should be closed")
+		check(not tree.quit_on_go_back, "back should lead to the game, not close it")
 		test.free()
 	check(not DirAccess.dir_exists_absolute("user://smoothness_test/career"), "its save should be erased")
 
@@ -36,6 +38,7 @@ func test_a_whole_test_answers_questions_and_never_stops() -> void:
 		test._show_race(0.1)
 		check(test._app.screen.data.get("call") == null, "a question was left open")
 		check(not test._app.screen.data.paused, "the race was paused")
+		check_equal(test._app.connector._view.followed_car(), test._followed)
 	check(test._app.connector._sim.t > 60.0, "the race should have run for a minute")
 	test.free()
 
