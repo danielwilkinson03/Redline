@@ -43,6 +43,9 @@ const MISTAKE_PER_LAP := 0.016
 const FAILURE_PER_LAP := 0.0032
 const TROUBLE_LOSS := 1.3
 
+## Seconds a stop usually costs on top of the time in the lane, in slower cars to get past again.
+const TRAFFIC_S := 3.0
+
 
 static func tire_loss(tire: int, wear: float) -> float:
 	var over := maxf(0.0, wear - TIRE_CLIFF_AT)

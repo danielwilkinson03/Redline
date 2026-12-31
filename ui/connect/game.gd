@@ -128,6 +128,11 @@ func save_now() -> void:
 	_save(false)
 
 
+func finish_saving() -> void:
+	if _store != null:
+		_store.wait()
+
+
 func _save(in_background: bool) -> void:
 	if session == null or _quick:
 		return

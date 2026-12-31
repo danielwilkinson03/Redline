@@ -9,7 +9,7 @@ const TARGET_FPS := 60.0
 const TRACK := "cinder_quay"
 const WORST_TRACK := "aurel_crown"
 const SERIES := "foundry_cup"
-const CAMERAS: Array[String] = ["high", "chase", "trackside", "map"]
+const CAMERAS: Array[String] = ["overhead", "high", "chase", "trackside"]
 const CAMERA_SECONDS := 10.0
 ## The space the race screen leaves for the 3D view on a Pixel 9 Pro.
 const VIEW_HEIGHT := 1600.0

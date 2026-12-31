@@ -26,6 +26,12 @@ func save_now() -> void:
 	pass
 
 
+## Finishes any save still being written. The app calls it as it closes: Godot crashes
+## on the way out if a background save was never waited for.
+func finish_saving() -> void:
+	pass
+
+
 ## Adds events from the rules to the news on the home screen.
 func news(_events: Array) -> void:
 	pass

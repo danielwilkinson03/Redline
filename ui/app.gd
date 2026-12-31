@@ -242,6 +242,9 @@ func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> voi
 
 
 func _exit_tree() -> void:
+	# A race can start a background save in the moment after _leave().
+	if game != null:
+		game.finish_saving()
 	# Whatever follows, such as the smoothness test, gets the normal back button.
 	get_tree().quit_on_go_back = true
 	get_tree().auto_accept_quit = true
