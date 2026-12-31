@@ -3,7 +3,8 @@ extends TestCase
 ## and survives every button being pressed.
 
 const PHONE := Vector2(1280, 2856)
-const VARIANTS := {"drivers": ["get_data", "get_talks"], "race": ["get_data", "get_call"], "qualifying": ["get_data", "get_results"], "what_if": ["get_data", "get_result"]}
+const VARIANTS := {"drivers": ["get_data", "get_talks"], "race": ["get_data", "get_call", "get_stops", "get_start"],
+	"prep": ["get_data", "get_grid_set"], "qualifying": ["get_data", "get_over", "get_results"], "what_if": ["get_data", "get_result"]}
 
 var _frame: SubViewport
 
@@ -80,7 +81,7 @@ func test_every_button_can_be_pressed() -> void:
 					await tree.process_frame
 					# Whatever opened, press everything in it once too.
 					for n in s.get_children():
-						if n is Sheet:
+						if n is Sheet or (s is LiveScreen and n == s._pages):
 							for b in _buttons(n):
 								if is_instance_valid(b) and not b.disabled:
 									b.pressed.emit()
@@ -99,8 +100,8 @@ func test_live_race_updates_without_rebuilding_buttons() -> void:
 	s.show_data(next)
 	await tree.process_frame
 	check(_buttons(s) == before, "buttons were replaced")
-	check_equal(s._lap.text, "Lap 8 of 16")
-	check_equal(s._tire_words.text, "Tires worn out")
+	check_equal(s._plate.text, "Lap 8 of 16")
+	check_equal(s._panels.kestrel_1._facts[1].text, "Tires worn out")
 	check(s.view_rect().size.y > 1200, "the 3D window is only %s tall" % s.view_rect().size.y)
 
 
@@ -116,7 +117,7 @@ func test_pit_choice_becomes_a_command() -> void:
 	var s := await _open("race", "get_data")
 	var sent := []
 	s.action.connect(func(n: String, p: Dictionary) -> void: sent.append([n, p]))
-	_press(s, "Pit stop")
+	_press(s, "Strategy for Okafor")
 	await tree.process_frame
 	_press(s, "Soft")
 	await tree.process_frame
@@ -124,6 +125,68 @@ func test_pit_choice_becomes_a_command() -> void:
 	await tree.process_frame
 	_press(s, "Pit at the end of this lap")
 	check_equal(sent, [["command", {"type": "pit", "car_id": "kestrel_1", "tire": "sprint", "crew": "quick"}]])
+
+
+func test_a_car_in_the_pits_no_longer_has_a_stop_to_change() -> void:
+	var s := await _open("race", "get_stops")
+	check_equal([s._panels.kestrel_1._note.text, s._panels.kestrel_2._note.text], ["Pits this lap", "In the pits"])
+	s.car = "kestrel_2"
+	s._open_strategy()
+	await tree.process_frame
+	check(_buttons(s).any(func(b: Button) -> bool: return b.accessibility_name.begins_with("Pit at the end") and b.disabled), "a stop can be ordered during a stop")
+	check(not _buttons(s).any(func(b: Button) -> bool: return b.accessibility_name in ["Change the stop", "Cancel the stop"]), "a stop under way can be changed")
+
+
+func test_live_timings_lists_every_car_and_keeps_up() -> void:
+	for id: String in ["race", "qualifying"]:
+		var s := await _open(id, "get_data")
+		_press(s, "Live timings")
+		await tree.process_frame
+		check(not s._root.visible, "%s is still drawn behind the page" % id)
+		var next := _sample(id, "get_data")
+		next.state.cars.reverse()
+		for i in next.state.cars.size():
+			next.state.cars[i].position = i + 1
+		s.show_data(next)
+		await tree.process_frame
+		var names := _controls(s._pages).filter(func(c: Control) -> bool: return c is Label).map(func(l: Label) -> String: return l.text)
+		for car: Dictionary in next.cars.values():
+			check(car.name in names, "%s: %s is not listed" % [id, car.name])
+		check(names.find(next.cars[next.state.cars[0].car_id].name) < names.find(next.cars[next.state.cars[-1].car_id].name), "%s: the order did not change" % id)
+		check(s.handle_back(), "back left the %s" % id)
+		await tree.process_frame
+		check(s._root.visible, "%s did not come back" % id)
+
+
+func test_the_setup_page_sends_a_car_out() -> void:
+	var s := await _open("qualifying", "get_data")
+	var sent := []
+	s.action.connect(func(n: String, p: Dictionary) -> void: sent.append([n, p]))
+	_press(s, "Cancel lap for Okafor")
+	check_equal(sent, [["command", {"type": "cancel_lap", "car_id": "kestrel_1"}]])
+	_press(s, "Send out Vrel")
+	await tree.process_frame
+	check(s.is_deciding(), "the clock runs on while the player chooses")
+	for choice: String in ["Top speed", "Straights", "Hard", "3 laps", "Send out"]:
+		_press(s._pages, choice)
+		await tree.process_frame
+	check_equal(sent[-1], ["command", {"type": "send", "car_id": "kestrel_2", "laps": 3, "tire": "steady", "gears": "top_speed", "aero": "straights"}])
+	await tree.process_frame
+	check(not s.is_deciding(), "the page stayed open")
+
+
+func test_giving_up_a_last_lap_is_asked_first() -> void:
+	var s := await _open("qualifying", "get_data")
+	var next := _sample("qualifying", "get_data")
+	next.state.cars[4].cancel_is_final = true
+	s.show_data(next)
+	var sent := []
+	s.action.connect(func(n: String, _p: Dictionary) -> void: sent.append(n))
+	_press(s, "Cancel lap for Okafor")
+	await tree.process_frame
+	check_equal(sent, [])
+	_press(s, "Give up the lap")
+	check_equal(sent, ["command"])
 
 
 func test_leaving_a_race_needs_a_choice() -> void:
@@ -146,7 +209,7 @@ func test_leaving_a_race_needs_a_choice() -> void:
 func test_back_closes_a_sheet_before_leaving_a_finished_race() -> void:
 	var s := await _open("race", "get_data")
 	var sent := []
-	s._open_pit()
+	s._open_strategy()
 	var over := _sample("race", "get_data")
 	over.state.phase = "finished"
 	s.show_data(over)
@@ -167,7 +230,8 @@ func test_fuel_does_not_run_short_during_a_lap() -> void:
 	me.lap_m = 3800.0
 	me.fuel_laps = 15.05
 	s.show_data(d)
-	check_equal(s._fuel_words.text, "Fuel +0.0")
+	s._open_strategy()
+	check_equal(s._strategy._fuel_words.text, "Fuel +0.0")
 
 
 func test_paying_twice_is_not_possible() -> void:
@@ -314,10 +378,11 @@ func test_moving_around() -> void:
 	app.back()
 	check_equal(app.current, "home", "back from a part of the team")
 	app.go("prep")
-	app.screen._to("cars")
+	app.screen.show_data(_sample("prep", "get_grid_set"))
+	app.screen._to("plan")
 	await tree.process_frame
 	app.back()
-	check_equal(app.screen._step, "track", "back goes one step first")
+	check_equal(app.screen._step, "cars", "back goes one step first")
 	app.back()
 	check_equal(app.current, "home")
 	app.back()

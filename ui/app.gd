@@ -233,7 +233,7 @@ func _on_action(action_name: String, payload: Dictionary, from: UiScreen) -> voi
 			go("new_career")
 		"next_step", "quick_race":
 			go("prep")
-		"start_qualifying":
+		"qualifying_done":
 			# Only reached while qualifying shows sample data.
 			screen.show_data.call_deferred(load("res://ui/sample/qualifying.gd").get_results())
 		"smoothness_test":

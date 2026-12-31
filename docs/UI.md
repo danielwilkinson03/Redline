@@ -31,6 +31,7 @@ There are no tabs along the bottom. `home` is the hub, and screens marked `true`
 | `ui/sample/<id>.gd` | Made-up data for that screen, which also documents its keys |
 | `ui/connect/<id>.gd` | Joins that screen to the game's rules |
 | `ui/help/` | The "?" explanations and the cards for new players |
+| `ui/race/` | What the live screens and the grid are made of |
 | `ui/parts/` | Shared pieces: `Tap` (every button), `Choice`, `Tabs`, `CarTabs`, `TimingRow`, `Gauge`, `LineChart`, `StintBar`, `TrackMap`, `TireMark`, `Portrait`, `TeamBadge`, `HubWheel`, `MoneyBar`, `ActionBar`, `Backdrop`, `CarPlan`, `Sheet` |
 | `ui/look/ui.gd` | Short builders for words, rows, columns, icons |
 
@@ -70,24 +71,28 @@ func on_action(name: String, payload: Dictionary) -> bool:
 `ui/help/` lies over the screens and reads them, so a screen needs no wiring for it.
 - **The "?" button** is in every header, in the race window and above every sheet. `Guide` finds the topics whose `words` appear on the screen. A new term or choice needs a topic in `ui/help/guide.gd`, or `tests/help/test_guide.gd` fails.
 - **Cards for new players** are in `ui/help/tips.gd`: one real choice each, in the first week and the first race weekend. They sit under the screen, or over the race picture, and mark the buttons they are about. Making the choice, "Got it" or leaving the screen ends one; "No more tips" ends them all. `Tips.next()` names screens' fields such as `_step`, so change it when they change.
-- The race is paused while a card or an explanation is open.
+- The race or qualifying is paused while a card or an explanation is open.
 - Tests and pictures of anything else set `HelpLayer.muted`, which hides the cards. `tests/help/help_stage.gd` photographs them; its pictures start with `help_`.
 
-## The race screen
+## The live screens
+The race, qualifying and replays share their parts, in `ui/race/`:
+- `LiveScreen` is the screen: both drivers with one button each, the circuit, three timing rows, the radio and the playback bar. Each screen fills in the functions at its top. `LiveConnector` is the other half: the clock, the live view, the radio and the cameras.
 - `show_data()` can run every frame. It changes words and gauges in place and never rebuilds a button.
-- `data.state` is a `race_state` and the `command` action's payload is a `command`, both from `docs/ARCHITECTURE.md`.
-- `ui/connect/race.gd` runs the real race. Every pit wall choice goes through `RaceSim.command()`. The race slows while a call or panel is open and stops while paused.
+- `open_page()` puts a page over everything, such as Live timings or Setup, and hides the circuit behind it. `is_deciding()` is true while the player has a choice open, and time slows to about an eighth. `UiSettings.get_all().slow_for_calls` turns that off.
+- `data.radio` is a short message, `{id, text, bad, quiet}`. `_say()` shows one now, `_tell()` after the one before it, and `_mention()` only if nothing else is waiting, without a sound.
+- `mount_view(control)` puts the live view in `RaceWindow`. Until then a flat map of ribbons stands in.
+- Pausing sends `pause`; `leave_race` means the player is going to the menu and expects everything to be kept.
 - `ui/connect/race_weekend.gd` says which weekend screen the player is on (`screen_for`) and holds what those screens share.
-- `data.radio` is a short message, `{id, text, bad}`, shown over the bottom of the race.
-- `mount_view(control)` puts the live 3D race in `RaceWindow`, about 1280 x 1600 px, with the lap and weather over its top 330 px. Until then a flat map of ribbons stands in.
-- When `state.phase` is `finished`, the controls give way to a button that sends `race_done` and opens the debrief.
-- Pausing sends `pause`; `leave_race` means the player is going to the menu and expects the race to be kept.
-- While `data.call` is set, the question replaces the controls. `call.trust` is the line under it, such as how often that driver has been right.
-- `UiSettings.get_all().slow_for_calls` says whether to slow the race for a call.
+
+A weekend goes `prep` (track and practice), `qualifying` (the session, then the grid), `prep` again (cars and plan), `race`. The grid also offers to start at once.
+
+**The race.** `data.state` is a `race_state` and the `command` action's payload is a `command`, both from `docs/ARCHITECTURE.md`. Every pit wall choice goes through `RaceSim.command()`. `StrategyPanel` holds them all for one driver. While `data.call` is set, `DilemmaPage` takes over the screen. `data.lights` counts the start lights, and is -1 once the race runs; tests call `skip_lights()`. When `state.phase` is `finished`, a button sends `race_done` and opens `done_screen`.
+
+**Qualifying.** `data.phase` is `live` or `results` (the grid). `data.state` is a `qualifying_state` with a `mark` and `split` for each car from `SectorMarks`. `data.garage` has what `SetupPage` shows for each of the player's cars. `skip` lets the engineers finish at once, and `qualifying_done` moves on to the grid. Cars in the garage reach the live view with the status `garage`, which hides them.
 
 ## What-if replays
 - The debrief opens `what_if`, where the player picks a lap. `replay` then runs the race from there, and `what_if` compares the two.
-- `replay` is the race screen and its connector, extended. Change the pit wall in `race.gd` and replays follow.
+- `replay` is the race screen and its connector, extended. Change the pit wall and replays follow.
 - A replay lives only in `app.game.last_race`. It never touches `session` and never saves. `test_a_what_if_replay_changes_nothing_real` checks this byte for byte.
 
 ## Checking

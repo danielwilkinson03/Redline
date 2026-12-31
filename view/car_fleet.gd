@@ -82,12 +82,18 @@ func has_car(car_id: String) -> bool:
 	return _cars.has(car_id)
 
 
+## A car in its garage, during qualifying, can't be seen.
+func is_away(car_id: String) -> bool:
+	return not _cars[car_id].body.visible
+
+
 func _show_car(car: Car, state: Dictionary, race_time: float, seconds: float) -> void:
 	var road := _places.road
 	var lap_m := float(state["lap_m"])
 	var status: String = state["status"]
 	var speed := float(state["speed"])
 	var in_pits := _places.in_pits(state)
+	car.body.visible = status != "garage"
 	var moved := fposmod(lap_m - car.lap_m + road.length / 2.0, road.length) - road.length / 2.0
 	var side := _places.road_side(lap_m, float(state["lateral"]))
 	var along := lap_m

@@ -514,7 +514,7 @@ func car_at(at: Vector2) -> String:
 	var nearest := TAP_REACH
 	for id in _fleet.car_ids():
 		var spot := _fleet.place_of(id).origin
-		if _camera.is_position_in_frustum(spot):
+		if not _fleet.is_away(id) and _camera.is_position_in_frustum(spot):
 			var away := at.distance_to(_camera.unproject_position(spot) * shrink)
 			if away < nearest:
 				nearest = away

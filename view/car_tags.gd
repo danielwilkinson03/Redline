@@ -29,7 +29,7 @@ func show_cars(cars: Array, followed: String, camera: Camera3D, fleet: CarFleet,
 			middle = i
 	for i in cars.size():
 		var id: String = cars[i]["car_id"]
-		if cars[i]["status"] == "out" or not (_own.get(id, false) or absi(i - middle) <= 2):
+		if cars[i]["status"] in ["out", "garage"] or not (_own.get(id, false) or absi(i - middle) <= 2):
 			continue
 		var spot := fleet.place_of(id).origin + Vector3.UP * 1.6
 		if not camera.is_position_in_frustum(spot):

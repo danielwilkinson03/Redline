@@ -1,6 +1,6 @@
 extends UiConnector
 ## Race preparation: the real track, forecast, tires and plans. Every choice is kept in the career
-## as it is made. After qualifying the player may come back to change tires and plan, but not setup.
+## as it is made. The track and practice come before qualifying, and the cars and plan after it.
 
 ## Rain has to be at least this likely before "wait for rain" is worth offering.
 const RAIN_PLAN_CHANCE := 0.3
@@ -30,7 +30,8 @@ func get_data() -> Dictionary:
 		plans[id] = _plans(id, chosen["start_tire"]).map(func(p: Dictionary) -> Dictionary:
 			return {"id": p["id"], "title": p["title"], "note": p["note"], "stints": p["stints"]})
 		cars.append({"car_id": id, "driver": RaceWeekend.surname(entry["driver"]["name"]), "color": entry["color"],
-			"note": _driver_note(entry["driver"]), "setup": chosen["setup_id"], "start_tire": chosen["start_tire"],
+			"note": _driver_note(entry["driver"]), "gears": chosen["gears"], "aero": chosen["aero"], "advice": _advice(id),
+			"start_tire": chosen["start_tire"],
 			"plan": chosen["plan_id"]})
 	var event := SpecialEvents.find(_setup.get("event", ""))
 	return {
@@ -42,14 +43,9 @@ func get_data() -> Dictionary:
 		"forecast": _forecast(),
 		"practice": _practice(),
 		"cars": cars,
-		"setups": [
-			{"id": "corners", "title": "Corners", "note": "Faster in turns and kinder to the tires, slower on the straight"},
-			{"id": "balanced", "title": "Balanced", "note": "No strong side, no weak side"},
-			{"id": "straights", "title": "Straights", "note": "Easier passing, harder on the tires"},
-		],
 		"tires": tires,
 		"plans": plans,
-		"setup_locked": career.weekend.has("grid"),
+		"grid_set": career.weekend.has("grid"),
 	}
 
 
@@ -57,7 +53,7 @@ func on_action(name: String, payload: Dictionary) -> bool:
 	var session := app.game.session
 	match name:
 		"setup":
-			RaceWeekend.choose(session, payload["car_id"], {"setup_id": payload["setup"], "setup": RaceWeekend.SETUPS[payload["setup"]]})
+			RaceWeekend.choose(session, payload["car_id"], {"gears": payload["gears"], "aero": payload["aero"]})
 			# Setup changes how fast tires wear, so the plans have to be worked out again.
 			_ask_again()
 			_use_tire(payload["car_id"], session.career.weekend["cars"][payload["car_id"]]["start_tire"])
@@ -95,9 +91,12 @@ func _fill_choices() -> void:
 	var session := app.game.session
 	for entry: Dictionary in RaceWeekend.mine(_setup):
 		var id: String = entry["car_id"]
-		if session.career.weekend.get("cars", {}).get(id, {}).has("plan_id"):
+		var chosen: Dictionary = session.career.weekend.get("cars", {}).get(id, {})
+		if not chosen.has("gears"):
+			# Also for a weekend saved when a setup was one choice, which the rules still understand.
+			RaceWeekend.choose(session, id, _sim_setup(id))
+		if chosen.has("plan_id"):
 			continue
-		RaceWeekend.choose(session, id, {"setup_id": "balanced", "setup": 0.0})
 		var quickest := "steady"
 		var least := INF
 		for suggestion: Dictionary in _sim.suggest_plans(id):
@@ -105,6 +104,25 @@ func _fill_choices() -> void:
 				least = suggestion["cost"]
 				quickest = suggestion["start_tire"]
 		_use_tire(id, quickest)
+
+
+## What the car would race with now: the engineer's idea, or the choice in an older save.
+func _sim_setup(car_id: String) -> Dictionary:
+	for car: Dictionary in QualifyingSim.create(_setup).state()["cars"]:
+		if car["car_id"] == car_id:
+			return {"gears": car["gears"], "aero": car["aero"]}
+	return {"gears": "neutral", "aero": "neutral"}
+
+
+## The engineer's view, which gets surer with every lap the car did in qualifying.
+func _advice(car_id: String) -> Dictionary:
+	var laps := 0
+	for row: Dictionary in app.game.session.career.weekend.get("qualifying", {}).get("rows", []):
+		if row["car_id"] == car_id:
+			laps = row.get("laps", []).size()
+	var found := QualifyingAdvice.race_setup(_sim, car_id, laps)
+	found["who"] = RaceWeekend.engineer_name(app.game.session)
+	return found
 
 
 func _use_tire(car_id: String, tire: String) -> void:

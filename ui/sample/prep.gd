@@ -3,6 +3,7 @@
 
 static func get_data() -> Dictionary:
 	return {
+		"grid_set": false,
 		"track": {"name": "Cinder Quay", "points": SampleWorld.loop("cinder_quay"), "laps": 16},
 		"problem": {"title": "One stop or two?", "text": "Both take almost the same time here. Choose the one that keeps your cars out of traffic, and be ready to switch if a rival commits first."},
 		"demands": [
@@ -20,13 +21,8 @@ static func get_data() -> Dictionary:
 			{"id": "pit", "title": "Pit stops", "note": "Know better where a stop would leave you"},
 		]},
 		"cars": [
-			{"car_id": "kestrel_1", "driver": "Okafor", "color": SampleWorld.COLOR, "note": "Hard on tires", "setup": "balanced", "start_tire": "sprint", "plan": "two"},
-			{"car_id": "kestrel_2", "driver": "Vrel", "color": SampleWorld.COLOR, "note": "Easy on tires", "setup": "corners", "start_tire": "steady", "plan": "one"},
-		],
-		"setups": [
-			{"id": "corners", "title": "Corners", "note": "Faster in turns, slower on the straight"},
-			{"id": "balanced", "title": "Balanced", "note": "No strong side, no weak side"},
-			{"id": "straights", "title": "Straights", "note": "Easier passing, harder on the tires"},
+			{"car_id": "kestrel_1", "driver": "Okafor", "color": SampleWorld.COLOR, "note": "Hard on tires", "gears": "acceleration", "aero": "cornering", "advice": _advice("guess", "likely"), "start_tire": "sprint", "plan": "two"},
+			{"car_id": "kestrel_2", "driver": "Vrel", "color": SampleWorld.COLOR, "note": "Easy on tires", "gears": "neutral", "aero": "cornering", "advice": _advice("likely", "certain"), "start_tire": "steady", "plan": "one"},
 		],
 		"tires": {"kestrel_1": _tires(), "kestrel_2": _tires()},
 		"plans": {
@@ -40,6 +36,15 @@ static func get_data() -> Dictionary:
 			],
 		},
 	}
+
+
+## Once qualifying is over.
+static func get_grid_set() -> Dictionary:
+	return get_data().merged({"grid_set": true}, true)
+
+
+static func _advice(gears_sure: String, aero_sure: String) -> Dictionary:
+	return {"who": "Petra", "gears": "acceleration", "aero": "cornering", "gears_sure": gears_sure, "aero_sure": aero_sure}
 
 
 static func _tires() -> Array:
