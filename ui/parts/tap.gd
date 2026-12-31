@@ -23,6 +23,8 @@ static func make(inside: Control, tap_kind := "plain", spoken := "") -> Tap:
 	if tap_kind == "main":
 		t.sound = "ui_confirm"
 	t.content = inside
+	if tap_kind == "chosen":
+		_brighten(inside)
 	t.button.accessibility_name = spoken
 	t._build()
 	return t
@@ -57,6 +59,14 @@ static func glyph(icon_name: String, spoken: String, tap_kind := "bare") -> Tap:
 
 static func ink_for(tap_kind: String) -> Color:
 	return Look.LIMIT if tap_kind == "limit" else Look.CREAM
+
+
+## Grey, green and pale red are hard to read on solid red.
+static func _brighten(n: Node) -> void:
+	if n is Label and n.get_theme_color("font_color") in [Look.MUTED, Look.GAIN, Look.LIMIT]:
+		n.add_theme_color_override("font_color", Look.CREAM)
+	for c in n.get_children():
+		_brighten(c)
 
 
 func _build() -> void:

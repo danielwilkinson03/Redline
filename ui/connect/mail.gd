@@ -2,6 +2,7 @@ extends UiConnector
 
 
 func get_data() -> Dictionary:
+	app.game.news_shown = app.game.latest_news()
 	return {"items": Mailbox.items(app.game)}
 
 

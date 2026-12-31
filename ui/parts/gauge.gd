@@ -40,7 +40,8 @@ func _draw() -> void:
 	var tall := minf(size.y * 0.42, 16.0)
 	var top := (size.y - tall) / 2.0
 	var in_red := limit_is_low and limit >= 0.0 and low <= limit
-	var c := Look.LIMIT if in_red else color
+	# Some team colors are close to red, so a bar that can turn red starts out cream.
+	var c := Look.LIMIT if in_red else Look.CREAM if limit >= 0.0 else color
 	draw_rect(Rect2(0, top, size.x, tall), Look.LINE)
 	draw_rect(Rect2(0, top, size.x * high, tall), Color(c, 0.45))
 	draw_rect(Rect2(0, top, size.x * low, tall), c)

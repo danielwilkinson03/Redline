@@ -13,6 +13,8 @@ const TO_DO := {
 	"prospect": ["drivers", "Young driver found", "See drivers"],
 }
 
+const NOTICE := "notice "
+
 ## To-do items put off this week, kept while the game is open.
 static var _later := {}
 
@@ -22,7 +24,7 @@ static func items(game: UiGame) -> Array:
 	var team: TeamWorld = game.session.team
 	var letters := []
 	for notice: String in game.notices:
-		letters.append({"id": "notice", "title": "Saved game", "text": notice, "options": []})
+		letters.append({"id": NOTICE + notice, "title": "Saved game", "text": notice, "options": []})
 	var asked := team.dilemma()
 	if not asked.is_empty():
 		letters.append({"id": "dilemma", "title": asked.title, "text": "%s: \"%s\"" % [asked.from, asked.text],
@@ -38,8 +40,9 @@ static func items(game: UiGame) -> Array:
 			"text": "%s, at %s. This week only, and yours to take or leave." % [event.twist, game.track(offer.track_id).get("name", "")],
 			"options": [{"id": "event", "title": "See the event"}, {"id": "later", "title": "Not now"}]})
 	for job: Dictionary in team.to_do(career.player_team_id):
-		var id := "%s %s" % [job.type, job.id]
-		if _later.get(id) == _this_week(career):
+		# One letter covers every empty sponsor space, since they all lead to the same screen.
+		var id := "sponsor" if job.type == "sponsor" else "%s %s" % [job.type, job.id]
+		if _later.get(id) == _this_week(career) or letters.any(func(l: Dictionary) -> bool: return l.id == id):
 			continue
 		var how: Array = TO_DO.get(job.type, ["staff", "To do", "Have a look"])
 		letters.append({"id": id, "title": how[1], "text": job.text,
@@ -47,10 +50,10 @@ static func items(game: UiGame) -> Array:
 	return letters
 
 
-## True when there is something the player should not miss: their own team's news, or an
-## invitation that lasts only this week.
+## True when there is something the player should not miss: news that concerns their own
+## team, or an invitation that lasts only this week.
 static func has_news(game: UiGame) -> bool:
-	return not game.notices.is_empty() or not game.session.team.dilemma().is_empty() or not game.session.career.open_event().is_empty() or game.session.career.news.any(func(n: Dictionary) -> bool: return n.team_id == game.team_id())
+	return not game.notices.is_empty() or not game.session.team.dilemma().is_empty() or not game.session.career.open_event().is_empty() or game.session.career.news.any(func(n: Dictionary) -> bool: return n.team_id in ["", game.team_id()])
 
 
 ## Returns why the answer could not be taken, or "".
@@ -62,8 +65,8 @@ static func answer(game: UiGame, id: String, option: String) -> String:
 		if not result.ok:
 			return result.reason
 		game.save()
-	elif id == "notice":
-		game.notices.pop_front()
+	elif id.begins_with(NOTICE):
+		game.notices.erase(id.trim_prefix(NOTICE))
 	elif id == "news":
 		game.news_read()
 		game.save()

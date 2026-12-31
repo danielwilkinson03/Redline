@@ -5,6 +5,8 @@ const SLOT := "career"
 ## Holds a new career until the one it replaces is gone.
 const NEXT_SLOT := "career_next"
 const NEWS_AT_ONCE := 6
+## How many unread stories about rivals are kept.
+const RIVAL_NEWS_KEPT := 9
 ## News that the season end, job offers, mail and money screens already tell.
 const TOLD_ELSEWHERE: Array[String] = ["season_over", "season_started", "team_lost", "team_taken_over", "final_prize",
 	"dilemma", "dilemma_settled", "month_end"]
@@ -25,6 +27,8 @@ static var fixed_seed := -1
 
 ## Things to tell the player once: how a save was recovered, or that saving failed.
 var notices: Array[String] = []
+## News the player has had in front of them, which the next week clears away.
+var news_shown: Array = []
 ## Why the saved career would not open, or "".
 var problem := ""
 
@@ -218,6 +222,7 @@ func color() -> Color:
 func money_a_month() -> int:
 	return session.team.money_month(team_id()).profit
 
+
 func series_name() -> String:
 	return SeasonFormat.SERIES_NAMES[session.career.player_series()]
 
@@ -243,6 +248,14 @@ func latest_news() -> Array:
 	return (own + all.filter(func(n: Dictionary) -> bool: return not n in own)).slice(0, NEWS_AT_ONCE)
 
 
+## Rivals' news nobody opened does not pile up for ever. The player's own is always kept.
+func _drop_old_news() -> void:
+	var news_now: Array = session.career.news
+	var rivals := news_now.filter(func(n: Dictionary) -> bool: return not n.team_id in ["", team_id()])
+	for item: Dictionary in rivals.slice(0, maxi(0, rivals.size() - RIVAL_NEWS_KEPT)):
+		news_now.erase(item)
+
+
 func news_read() -> void:
 	for item: Dictionary in latest_news():
 		session.career.news.erase(item)
@@ -251,7 +264,10 @@ func news_read() -> void:
 # --- Moving on ---
 
 func next_week() -> void:
-	news_read()
+	for item: Dictionary in news_shown:
+		session.career.news.erase(item)
+	news_shown = []
+	_drop_old_news()
 	news(session.career.advance_week(session.team))
 	save()
 

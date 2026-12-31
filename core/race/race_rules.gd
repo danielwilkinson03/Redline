@@ -4,6 +4,8 @@ extends RefCounted
 ## These are game balance values, not measurements of real racing.
 
 const TIRES: Array[String] = ["sprint", "steady", "wet"]
+## What players read. The ids above are in saved games, so they never change.
+const TIRE_WORDS := {"sprint": "soft", "steady": "hard", "wet": "wet"}
 const PACES: Array[String] = ["save", "steady", "attack"]
 enum Tire { SPRINT, STEADY, WET }
 enum Pace { SAVE, STEADY, ATTACK }
