@@ -142,5 +142,5 @@ static func _race(s: UiScreen, seen: Array) -> Dictionary:
 			"text": "The race waits while this card is open. Compare what each answer gives you and what it costs. Neither one is always right."}
 	if state.t < AFTER_START or "race_pace" in seen or s._state_of(s.car).get("status", "") != "racing":
 		return {}
-	return {"id": "race_pace", "title": "How hard should %s push?" % s.data.cars[s.car].name, "point": ["Conserve", "Neutral", "Push"], "done": ["command pace"], "tap": true,
-		"text": "The race is waiting for you. Push is faster but wears out the tires. Conserve makes them last. Change it whenever you like."}
+	return {"id": "race_pace", "title": "Your drivers are waiting for orders", "point": ["Strategy for"], "done": ["command pace"], "tap": true,
+		"text": "Strategy is where you tell a driver to push or save the tires, and when to stop for new ones. Open it whenever you like."}
