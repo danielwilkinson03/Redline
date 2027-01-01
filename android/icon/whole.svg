@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="18 18 72 72">
+  <defs><radialGradient id="night" gradientUnits="userSpaceOnUse" cx="54" cy="48.6" r="54"><stop offset="0" stop-color="#333c4f"/><stop offset="1" stop-color="#12161f"/></radialGradient></defs>
+  <circle cx="54" cy="54" r="36" fill="url(#night)"/>
+  <path d="M33.32 73.36A27 27 0 1 1 77.38 42.50" fill="none" stroke="#f4f1ea" stroke-width="6"/>
+  <path d="M78.47 44.59A27 27 0 0 1 74.68 73.36" fill="none" stroke="#f0392f" stroke-width="8"/>
+  <path d="M37.53 69.82L40.59 67.25M32.68 58.81L36.65 58.28M34.51 46.91L38.14 48.60M42.45 37.87L44.60 41.24M54.00 34.50L54.00 38.50M65.55 37.87L63.40 41.24" fill="none" stroke="#f4f1ea" stroke-width="2.2"/>
+  <path d="M73.49 46.91L69.86 48.60M75.32 58.81L71.35 58.28M70.47 69.82L67.41 67.25" fill="none" stroke="#f0392f" stroke-width="2.2"/>
+  <path d="M79.68 51.93L54.66 60.15L53.34 51.85Z" fill="#f0392f"/>
+  <circle cx="54" cy="56" r="5.5" fill="#f4f1ea"/>
+  <circle cx="54" cy="56" r="2.2" fill="#1b202c"/>
+</svg>

@@ -23,6 +23,7 @@ GitHub runs the tests and pictures on every pull request (`.github/workflows/che
 - `assets/models/README.md`: the 3D models, how to use them, and how they stay fast. Read before changing or adding a model.
 - `docs/UI.md`: the visual style, the shared pieces and how to connect a screen to the rules. Read before touching `ui/`.
 - `data/`: the starting world (teams, drivers, staff, sponsors, tracks). Fields are listed in `data/DATA_FORMAT.md`.
+- `android/icon/`: the app icon. `foreground.svg` sits on `background.svg`, `tinted.svg` is the one-color version for Android's themed icons, and `whole.svg` is for old phones. Keep the drawing the same in all of them, and inside the middle 66 of 108 units so no phone cuts it off.
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
 - `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
 
